@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Tenant\Api\V1\Dj;
 
 use App\Http\Controllers\Controller;
+use App\Http\Queries\Tenant\Api\V1\Dj\GigListQuery;
+use App\Http\Requests\Tenant\Api\V1\Dj\GigListRequest;
 use App\Http\Resources\Tenant\Api\V1\Dj\PublicGigResource;
+use App\Http\Resources\Tenant\Api\V1\Dj\PublicGigSummaryResource;
 use App\Models\Dj\Gig;
 use App\Services\Crm\FormSpamCheck;
 use App\Services\Dj\Api\DjApiCache;
@@ -13,11 +16,35 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * What a site needs to show a request form: the gig and its request settings
+ * The gigs a website lists, and what a site needs to show a request form: the gig and its request
+ * settings
  */
 class GigController extends Controller
 {
     public function __construct(protected DjApiCache $cache) {}
+
+    /**
+     * The gigs listed on the website, filtered by time, a page at a time
+     */
+    public function index(GigListRequest $request, GigListQuery $query): JsonResponse
+    {
+        $parameters = $request->validated();
+        ksort($parameters);
+
+        return response()->json($this->cache->remember('gigs|'.http_build_query($parameters), function () use ($request, $query): array {
+            $gigs = $query->handle($request);
+
+            return [
+                'data' => PublicGigSummaryResource::collection($gigs->getCollection())->resolve($request),
+                'meta' => [
+                    'current_page' => $gigs->currentPage(),
+                    'last_page' => $gigs->lastPage(),
+                    'per_page' => $gigs->perPage(),
+                    'total' => $gigs->total(),
+                ],
+            ];
+        }));
+    }
 
     /**
      * The current gig (pinned as live, on now, or up next), or null when there isn't one

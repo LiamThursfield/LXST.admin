@@ -80,6 +80,8 @@ Route::prefix('v1')
                 ->middleware(['auth.tenant-token:dj:now-playing', 'throttle:tenant-api-token'])
                 ->name('now-playing.store');
 
+            // The gigs a website lists: ?starts_at_after=…&ends_at_before=…&order_by=starts_at&order=asc&per_page=20
+            Route::get('gigs', [DjGigController::class, 'index'])->name('gigs.index');
             // What a request form needs: the current gig or a given one (by its public ID), and library search
             Route::get('gigs/current', [DjGigController::class, 'current'])->name('gigs.current');
             // What's playing now, and what played before it, when the gig shows its tracklist

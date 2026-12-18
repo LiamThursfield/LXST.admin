@@ -12,8 +12,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A gig's public details and request settings, for a site to show a request form. Private fields
- * (notes, the database ID and the pending request limit) are left out.
+ * A gig's public details, what a website shows about it, and its request settings, for a site to
+ * show a request form. Private fields (notes, the database ID and the pending request limit) are
+ * left out.
  */
 class PublicGigResource extends JsonResource
 {
@@ -40,6 +41,7 @@ class PublicGigResource extends JsonResource
             'ends_at' => $gig->ends_at->toIso8601String(),
             'timezone' => $gig->timezone,
             'is_on_now' => $gig->isOnAt($now),
+            ...PublicGigSummaryResource::websiteDetails($gig),
             'requests' => [
                 'open' => $gig->requestsOpenAt($now),
                 'mode' => $settings->requests_mode->value,
