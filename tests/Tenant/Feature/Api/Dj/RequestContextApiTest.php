@@ -185,6 +185,7 @@ test('a DJ admin change refreshes the DJ API\'s cached responses at once, but no
         'starts_at' => $gig->starts_at->setTimezone('Europe/London')->format('Y-m-d\TH:i'),
         'ends_at' => $gig->ends_at->setTimezone('Europe/London')->format('Y-m-d\TH:i'),
         'timezone' => 'Europe/London',
+        'is_listed' => true,
     ])->assertSessionHasNoErrors();
 
     $this->getJson(route('api.v1.dj.gigs.current'))->assertJsonPath('data.name', 'Wedding Reception');

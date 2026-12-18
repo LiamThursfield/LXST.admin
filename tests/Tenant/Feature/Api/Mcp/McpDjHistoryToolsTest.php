@@ -166,8 +166,8 @@ test('a user who can only view gigs can\'t call the linking tools', function () 
         ->and(Gig::count())->toBe(0);
 });
 
-test('a gig\'s details are filled in, keeping its times and request settings, even when its timezone changes', function () {
-    $gig = Gig::factory()->create([
+test('a gig\'s details are filled in, keeping its times, request settings and website details, even when its timezone changes', function () {
+    $gig = Gig::factory()->withWebsiteDetails()->create([
         'name' => 'Set on 1 Aug 2026',
         'venue' => null,
         'starts_at' => '2026-08-01 20:00',
@@ -186,6 +186,9 @@ test('a gig\'s details are filled in, keeping its times and request settings, ev
         ->and($gig->starts_at->equalTo(CarbonImmutable::parse('2026-08-01 20:00', 'UTC')))->toBeTrue()
         ->and($gig->ends_at->equalTo(CarbonImmutable::parse('2026-08-02 01:00', 'UTC')))->toBeTrue()
         ->and($gig->request_settings->allow_upvotes)->toBeFalse()
+        ->and($gig->is_listed)->toBeTrue()
+        ->and($gig->tags)->toBe(['Afro House', 'R&B', 'Hip-Hop'])
+        ->and($gig->end_time_label)->toBe('Late')
         ->and(McpAuditLog::query()->where('tool', 'update_gig')->sole()->changes)->toHaveKeys(['name', 'venue', 'timezone']);
 
     $invalid = djCall($this, 'update_gig', ['id' => $gig->id, 'name' => '', 'timezone' => 'Mars/Olympus']);

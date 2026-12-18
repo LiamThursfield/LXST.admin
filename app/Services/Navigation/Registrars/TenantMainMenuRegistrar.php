@@ -643,6 +643,15 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         activePatterns: ['admin.dj.annual-drop'],
                     ))->gate(DjPermission::ViewStats),
                     (new MenuItem(
+                        key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_TAG_SETS,
+                        sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_TAG_SETS]),
+                        label: 'navigation.tag_sets',
+                        type: MenuItemType::LINK,
+                        to: 'admin.dj.tag-sets.index',
+                        icon: 'i-lucide-tags',
+                        activePatterns: ['admin.dj.tag-sets.*'],
+                    ))->gate(DjPermission::ViewGigs),
+                    (new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_SETTINGS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_SETTINGS]),
                         label: 'navigation.dj_settings',

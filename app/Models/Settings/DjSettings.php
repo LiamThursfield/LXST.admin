@@ -56,6 +56,12 @@ class DjSettings extends Settings
     /** How long a track is held back from the public tracklist, e.g. to keep the next track a surprise */
     public int $tracklist_delay_minutes;
 
+    /** Shown on websites in place of a gig's start time, unless the gig has its own label */
+    public ?string $default_start_time_label;
+
+    /** Shown on websites in place of a gig's end time (e.g. "Late"), unless the gig has its own label */
+    public ?string $default_end_time_label;
+
     public static function group(): string
     {
         return 'dj';

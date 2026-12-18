@@ -6,6 +6,7 @@ use App\Data\Dj\EffectiveRequestSettings;
 use App\Data\Dj\GigRequestSettings;
 use App\Enums\Dj\RequestsMode;
 use App\Enums\Dj\SongListKind;
+use App\Models\FileManager\File;
 use App\Models\Settings\DjSettings;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -31,6 +33,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $timezone
  * @property string|null $notes
  * @property bool $is_pinned Pinned as live: the current gig, whatever the time
+ * @property bool $is_listed Shown in the website's list of gigs
+ * @property list<string>|null $tags e.g. genres
+ * @property string|null $description
+ * @property int|null $image_file_id
+ * @property string|null $link_label e.g. "Tickets"
+ * @property string|null $link_url
+ * @property string|null $start_time_label Shown in place of the start time; blank uses the DJ settings default
+ * @property string|null $end_time_label Shown in place of the end time, e.g. "Late"; blank uses the DJ settings default
  * @property GigRequestSettings|null $request_settings Only the settings this gig overrides
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -57,6 +67,14 @@ class Gig extends Model
         'notes',
         'is_pinned',
         'request_settings',
+        'is_listed',
+        'tags',
+        'description',
+        'image_file_id',
+        'link_label',
+        'link_url',
+        'start_time_label',
+        'end_time_label',
     ];
 
     /**
@@ -79,6 +97,8 @@ class Gig extends Model
             'ends_at' => 'datetime',
             'is_pinned' => 'boolean',
             'request_settings' => GigRequestSettings::class,
+            'is_listed' => 'boolean',
+            'tags' => 'array',
         ];
     }
 
@@ -117,6 +137,33 @@ class Gig extends Model
                 'label' => $gig->name.' · '.$gig->starts_at->setTimezone($gig->timezone)->format('j M Y'),
             ])
             ->all());
+    }
+
+    /**
+     * The gig's image, from the file manager
+     *
+     * @return BelongsTo<File, $this>
+     */
+    public function image(): BelongsTo
+    {
+        return $this->belongsTo(File::class, 'image_file_id');
+    }
+
+    /**
+     * What the website shows in place of the start time: the gig's own label, otherwise the DJ
+     * settings default, otherwise nothing (show the time)
+     */
+    public function startTimeLabel(): ?string
+    {
+        return $this->start_time_label ?? app(DjSettings::class)->default_start_time_label;
+    }
+
+    /**
+     * What the website shows in place of the end time, e.g. "Late", as startTimeLabel() does
+     */
+    public function endTimeLabel(): ?string
+    {
+        return $this->end_time_label ?? app(DjSettings::class)->default_end_time_label;
     }
 
     /**

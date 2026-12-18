@@ -4,6 +4,8 @@ use App\Data\Dj\GigRequestSettings;
 use App\Enums\Dj\RequestsMode;
 use App\Enums\TenantModule;
 use App\Models\Dj\Gig;
+use App\Models\Dj\TagSet;
+use App\Models\FileManager\File;
 use App\Models\Settings\DjSettings;
 use App\Services\Authorisation\Enums\DjPermission;
 use App\Services\Dj\CurrentGig;
@@ -128,6 +130,7 @@ test('a gig is created with its times on its own clock, and only the request set
         'starts_at' => '2026-07-10T22:00',
         'ends_at' => '2026-07-11T04:00',
         'notes' => null,
+        'is_listed' => true,
         'request_settings' => [
             'requests_mode' => 'open',
             'max_requests_per_visitor' => null,
@@ -163,6 +166,7 @@ test('a gig with no overrides follows every default', function () {
         'timezone' => 'UTC',
         'starts_at' => '2026-07-10T22:00',
         'ends_at' => '2026-07-11T04:00',
+        'is_listed' => false,
         'request_settings' => ['requests_mode' => null, 'allow_upvotes' => null],
     ])->assertRedirect(route('admin.dj.gigs.edit', $gig));
 
@@ -175,9 +179,16 @@ test('gig details are validated', function (array $data, string $error) {
         'timezone' => 'Europe/London',
         'starts_at' => '2026-07-10T22:00',
         'ends_at' => '2026-07-11T04:00',
+        'is_listed' => true,
         ...$data,
     ])->assertSessionHasErrors($error);
 })->with([
+    'no choice of showing it on the website' => [['is_listed' => null], 'is_listed'],
+    'a button link that isn\'t a web address' => [['link_url' => 'javascript:alert(1)'], 'link_url'],
+    'too many tags' => [['tags' => array_map(fn (int $n) => "Tag {$n}", range(1, 21))], 'tags'],
+    'a tag that is too long' => [['tags' => [str_repeat('a', 41)]], 'tags.0'],
+    'a time label that is too long' => [['end_time_label' => str_repeat('a', 31)], 'end_time_label'],
+    'an image that isn\'t one' => [fn () => ['image_file_id' => File::factory()->create(['mime_type' => 'application/pdf'])->id], 'image_file_id'],
     'no name' => [['name' => ''], 'name'],
     'ending before it starts' => [['ends_at' => '2026-07-10T21:00'], 'ends_at'],
     'an unknown timezone' => [['timezone' => 'Mars/Olympus'], 'timezone'],
@@ -185,6 +196,72 @@ test('gig details are validated', function (array $data, string $error) {
     'a negative limit' => [['request_settings' => ['max_requests_per_visitor' => -1]], 'request_settings.max_requests_per_visitor'],
     'an unknown requests mode' => [['request_settings' => ['requests_mode' => 'sometimes']], 'request_settings.requests_mode'],
 ]);
+
+test('a gig\'s website details are saved, with repeated tags left out', function () {
+    $image = File::factory()->create(['mime_type' => 'image/png']);
+
+    $this->post(route('admin.dj.gigs.store'), [
+        'name' => 'Moss & Field x Blame Frida',
+        'timezone' => 'Europe/London',
+        'starts_at' => '2026-07-10T18:30',
+        'ends_at' => '2026-07-11T01:00',
+        'is_listed' => true,
+        'tags' => ['Afro House', 'R&B', 'afro house', 'Hip-Hop'],
+        'description' => 'Christmas weekend special.',
+        'image_file_id' => $image->id,
+        'link_label' => 'Tickets',
+        'link_url' => 'https://example.com/tickets',
+        'start_time_label' => null,
+        'end_time_label' => 'Late',
+    ])->assertSessionHasNoErrors();
+
+    expect(Gig::sole())
+        ->is_listed->toBeTrue()
+        ->tags->toBe(['Afro House', 'R&B', 'Hip-Hop'])
+        ->description->toBe('Christmas weekend special.')
+        ->image_file_id->toBe($image->id)
+        ->link_label->toBe('Tickets')
+        ->link_url->toBe('https://example.com/tickets')
+        ->start_time_label->toBeNull()
+        ->end_time_label->toBe('Late');
+});
+
+test('a new gig starts with the default tag set\'s tags, and any set can be added', function () {
+    TagSet::factory()->create(['name' => 'Wedding', 'tags' => ['Pop', 'Motown']]);
+    TagSet::factory()->default()->create(['name' => 'Club night', 'tags' => ['Afro House', 'R&B']]);
+
+    $this->get(route('admin.dj.gigs.create'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('defaultTags', ['Afro House', 'R&B'])
+            ->where('tagSets', [
+                ['name' => 'Club night', 'tags' => ['Afro House', 'R&B']],
+                ['name' => 'Wedding', 'tags' => ['Pop', 'Motown']],
+            ])
+        );
+
+    $this->get(route('admin.dj.gigs.edit', Gig::factory()->create()))
+        ->assertInertia(fn (Assert $page) => $page->has('tagSets', 2));
+});
+
+test('a new gig has no tags without a default tag set', function () {
+    TagSet::factory()->create();
+
+    $this->get(route('admin.dj.gigs.create'))
+        ->assertInertia(fn (Assert $page) => $page->where('defaultTags', []));
+});
+
+test('a gig\'s time labels fall back to the DJ settings defaults', function () {
+    $settings = app(DjSettings::class);
+    $settings->default_end_time_label = 'Late';
+    $settings->save();
+
+    $ownLabel = Gig::factory()->create(['end_time_label' => 'Till 3am']);
+    $noLabel = Gig::factory()->create();
+
+    expect($ownLabel->endTimeLabel())->toBe('Till 3am')
+        ->and($noLabel->endTimeLabel())->toBe('Late')
+        ->and($noLabel->startTimeLabel())->toBeNull();
+});
 
 test('overlapping gigs are listed on the edit page', function () {
     $gig = Gig::factory()->between(at('2026-07-10 20:00'), at('2026-07-11 02:00'))->create();
@@ -263,6 +340,8 @@ test('DJ settings can be changed', function () {
         'show_tracklist' => true,
         'tracklist_per_page' => 20,
         'tracklist_delay_minutes' => 5,
+        'default_start_time_label' => '',
+        'default_end_time_label' => 'Late',
     ])->assertRedirect(route('admin.site-settings.dj.edit'));
 
     $settings = app(DjSettings::class)->refresh();
@@ -276,7 +355,9 @@ test('DJ settings can be changed', function () {
         ->and($settings->hosted_page_enabled)->toBeFalse()
         ->and($settings->show_tracklist)->toBeTrue()
         ->and($settings->tracklist_per_page)->toBe(20)
-        ->and($settings->tracklist_delay_minutes)->toBe(5);
+        ->and($settings->tracklist_delay_minutes)->toBe(5)
+        ->and($settings->default_start_time_label)->toBeNull()
+        ->and($settings->default_end_time_label)->toBe('Late');
 
     $this->get(route('admin.dj.gigs.create'))->assertInertia(fn (Assert $page) => $page->where('defaultTimezone', 'Europe/Berlin'));
 

@@ -208,6 +208,25 @@ export type RequestDefaults = {
     show_tracklist: boolean;
     tracklist_per_page: number;
     tracklist_delay_minutes: number;
+    /** Shown on websites in place of a gig's times, unless the gig has its own. */
+    start_time_label: string | null;
+    end_time_label: string | null;
+};
+
+/** A named set of gig tags, as returned by `TagSetResource`. */
+export type TagSetData = {
+    id: number;
+    name: string;
+    tags: string[];
+    /** New gigs start with its tags. */
+    is_default: boolean;
+    actions?: any[];
+};
+
+/** A tag set a gig's tags can be added from. */
+export type TagSetOption = {
+    name: string;
+    tags: string[];
 };
 
 /** A gig, as returned by `GigResource`. */
@@ -225,6 +244,16 @@ export type GigData = {
     starts_at_local: string;
     ends_at_local: string;
     notes: string | null;
+    /** Shown in the website's list of gigs. */
+    is_listed: boolean;
+    tags: string[];
+    description: string | null;
+    image_file_id: number | null;
+    link_label: string | null;
+    link_url: string | null;
+    /** Shown in place of the time, e.g. "Late"; null uses the DJ settings default. */
+    start_time_label: string | null;
+    end_time_label: string | null;
     is_pinned: boolean;
     is_current: boolean;
     is_on_now: boolean;

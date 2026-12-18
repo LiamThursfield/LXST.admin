@@ -69,6 +69,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\RequestQueueController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistItemController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongController;
+use App\Http\Controllers\Tenant\Admin\Dj\TagSetController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileManagerController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FilePickerController;
@@ -230,6 +231,8 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::get('gigs/{gig}/stats', [GigStatsController::class, 'show'])->name('gigs.stats');
     Route::post('gigs/{gig}/plays', [GigPlayController::class, 'store'])->name('gigs.plays.store');
     Route::delete('gigs/{gig}/plays/{play}', [GigPlayController::class, 'destroy'])->name('gigs.plays.destroy');
+    // Named sets of gig tags, e.g. genres, added to a gig in one go
+    Route::resource('tag-sets', TagSetController::class)->except('show')->parameters(['tag-sets' => 'tagSet']);
 
     // Play history, linked to gigs or not
     // The request queue: during a gig, in the admin or full screen in the booth
