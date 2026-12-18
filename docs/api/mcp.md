@@ -63,6 +63,7 @@ A token needs at least one `mcp:*` ability to connect at all. Each tool needs on
 | `mcp:dj:matching` (DJ server) | `list_match_suggestions`, `search_songs`, `get_song`, `search_artists`, `get_artist`, `search_library_tracks`, `search_library_artists`, `dismiss_match`, `split_library_track`, `assign_library_tracks`, `assign_library_artists`, `update_song`, `update_artist`, `set_verified`, `set_hidden_from_requests` | View the library (the list, search and get tools) / manage the library (the rest) |
 | `mcp:dj:merge` (DJ server) | `merge_songs`, `merge_artists`, `rematch_library`, `clean_up_songs` (can't be undone) | Manage the library |
 | `mcp:dj:setlists` (DJ server) | `list_setlists`, `get_setlist`, `create_setlist`, `update_setlist`, `duplicate_setlist`, `add_to_setlist`, `update_setlist_item`, `remove_from_setlist`, `reorder_setlist` | View gigs (the list and get tools) / manage setlists (the rest) |
+| `mcp:dj:requests` (DJ server) | `list_gig_requests`, `get_request_stats` (read-only) | Manage requests |
 
 - MCP abilities must be ticked on the token one by one. A token made in code with every ability (`*`) doesn't get them.
 - A module's tools only exist when the site has that module (CMS, CRM or DJ).
@@ -120,6 +121,14 @@ A setlist is a planned list of songs for a gig, as on the admin's **DJ › Setli
 - On a public setlist, songs added, changed or reordered show to guests straight away.
 - `remove_from_setlist` can't remove songs guests added with a guest pass: a person removes those in the admin, or the assistant changes their type with `update_setlist_item`. Setlists themselves can't be deleted.
 
+### Song requests
+
+Guests request songs on a gig's page, as on the admin's **DJ › Requests** page. The request tools only read them: accepting, declining and opening or closing requests stay in the admin.
+
+- `list_gig_requests` shows one gig's requests by status, with votes, the guest's message, whether the song is in the library and its types on the gig's setlists. Without `gig_id`, it's the gig pinned as live, or else the latest gig that has started.
+- `get_request_stats` covers every gig starting between two days: the most requested songs, requested songs not in the library, and the most declined.
+- Requesters' names are left out: the tools are for what was asked for, not who asked.
+
 ### Prompts
 
 The DJ server also offers prompts: step-by-step instructions for common jobs, which clients such as Claude Code show as slash commands (e.g. `/mcp__lxst-dj__match_gigs`). A prompt is only listed when the token can use every tool it needs, and it mentions optional tools (merging, top played, setlists) only when the token can use them. Prompts change nothing themselves: the assistant still calls the tools, and checks with the user before anything unclear or permanent.
@@ -130,8 +139,9 @@ The DJ server also offers prompts: step-by-step instructions for common jobs, wh
 | `tidy_songs` | none | `mcp:dj:matching` (merges with `mcp:dj:merge` too) |
 | `plan_setlist` | `brief` (required) | `mcp:dj:setlists` and `mcp:dj:matching` |
 | `gig_recap` | `gig` (optional name, venue or date) | `mcp:dj:history` (compares with the setlist with `mcp:dj:setlists` too) |
+| `review_requests` | `gig_id` (optional) | `mcp:dj:requests` (hides songs from request search with `mcp:dj:matching` too) |
 
-The local MCP token (above) has `mcp:dj:history`, `mcp:dj:matching` and `mcp:dj:setlists`, but not `mcp:dj:merge`, on sites with the DJ module.
+The local MCP token (above) has `mcp:dj:history`, `mcp:dj:matching`, `mcp:dj:setlists` and `mcp:dj:requests`, but not `mcp:dj:merge`, on sites with the DJ module.
 
 ## What the tools can and can't do
 

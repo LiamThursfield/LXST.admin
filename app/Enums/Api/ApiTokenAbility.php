@@ -44,6 +44,9 @@ enum ApiTokenAbility: string
     /** MCP: reading and editing setlists (private ones are created; public ones' songs change live) */
     case McpDjSetlists = 'mcp:dj:setlists';
 
+    /** MCP: reading gigs' song requests and request stats, without changing them */
+    case McpDjRequests = 'mcp:dj:requests';
+
     /**
      * The abilities for the MCP server (`/api/mcp`)
      *

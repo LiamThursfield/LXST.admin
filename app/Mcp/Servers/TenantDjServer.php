@@ -5,6 +5,7 @@ namespace App\Mcp\Servers;
 use App\Mcp\Prompts\Dj\GigRecap;
 use App\Mcp\Prompts\Dj\MatchGigs;
 use App\Mcp\Prompts\Dj\PlanSetlist;
+use App\Mcp\Prompts\Dj\ReviewRequests;
 use App\Mcp\Prompts\Dj\TidySongs;
 use App\Mcp\Prompts\McpPrompt;
 use App\Mcp\Tools\Dj\AddManualPlay;
@@ -20,10 +21,12 @@ use App\Mcp\Tools\Dj\GetArtist;
 use App\Mcp\Tools\Dj\GetGig;
 use App\Mcp\Tools\Dj\GetGigStats;
 use App\Mcp\Tools\Dj\GetHistorySession;
+use App\Mcp\Tools\Dj\GetRequestStats;
 use App\Mcp\Tools\Dj\GetSetlist;
 use App\Mcp\Tools\Dj\GetSong;
 use App\Mcp\Tools\Dj\GetTopPlayed;
 use App\Mcp\Tools\Dj\LinkSessions;
+use App\Mcp\Tools\Dj\ListGigRequests;
 use App\Mcp\Tools\Dj\ListGigs;
 use App\Mcp\Tools\Dj\ListHistorySessions;
 use App\Mcp\Tools\Dj\ListMatchSuggestions;
@@ -91,7 +94,11 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Guests with a guest pass can add songs too. Only a person can remove those, so change their type instead if they shouldn't be played.
     - duplicate_setlist copies a setlist as a starting point, e.g. for a repeat booking.
 
-    - Prompts (match_gigs, tidy_songs, plan_setlist, gig_recap) walk through common jobs step by step.
+    Song requests:
+
+    - Guests request songs on a gig's page and upvote others' requests; the DJ accepts, declines or marks them played in the admin. list_gig_requests shows one gig's requests (by default the live gig, or the latest), and get_request_stats the most requested, not-in-library and most declined songs across gigs. Both are read-only; requesters' names aren't shown.
+
+    - Prompts (match_gigs, tidy_songs, plan_setlist, gig_recap, review_requests) walk through common jobs step by step.
     - Every call is logged for the site's owners to review.
     MARKDOWN)]
 class TenantDjServer extends Server
@@ -129,6 +136,8 @@ class TenantDjServer extends Server
         UpdateSetlistItem::class,
         RemoveFromSetlist::class,
         ReorderSetlist::class,
+        ListGigRequests::class,
+        GetRequestStats::class,
         ListMatchSuggestions::class,
         SearchSongs::class,
         GetSong::class,
@@ -160,5 +169,6 @@ class TenantDjServer extends Server
         TidySongs::class,
         PlanSetlist::class,
         GigRecap::class,
+        ReviewRequests::class,
     ];
 }
