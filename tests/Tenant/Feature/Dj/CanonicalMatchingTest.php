@@ -10,14 +10,19 @@ use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryArtist;
 use App\Models\Dj\LibraryTrack;
+use App\Models\Dj\SongList;
+use App\Models\Dj\SongListItem;
 use App\Services\Dj\Import\Data\ArtistData;
 use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\Import\ImportSource;
 use App\Services\Dj\Import\LibraryImporter;
+use App\Services\Dj\Matching\CanonicalAssigner;
+use App\Services\Dj\Matching\CanonicalCleaner;
 use App\Services\Dj\Matching\CanonicalMerger;
 use App\Services\Dj\Matching\CanonicalRematcher;
 use App\Services\Dj\Matching\MatchSuggestions;
 use App\Services\Dj\Matching\TrackNormaliser;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Imports the given tracks into a new library through the real importer
@@ -197,6 +202,55 @@ test('merging moves library records and history to the kept record, and logs it'
         ->and($merge->target_name)->toBe('Glue')
         ->and($merge->moved_count)->toBe(1)
         ->and($merge->user_id)->toBe($user->id);
+});
+
+test('merging moves the setlist songs, requests and plays that point at the merged song', function () {
+    $kept = canonicalTrack(['title' => 'Glue']);
+    $merged = canonicalTrack(['title' => 'Glu']);
+    $setlistSong = SongListItem::factory()->create(['canonical_track_id' => $merged->id]);
+    $request = SongListItem::factory()->for(SongList::factory()->requests()->forGig())->create(['canonical_track_id' => $merged->id]);
+    $playedByHand = HistoryPlay::factory()->create(['canonical_track_id' => $merged->id]);
+
+    app(CanonicalMerger::class)->mergeTracks($kept, $merged);
+
+    expect($setlistSong->fresh()->canonical_track_id)->toBe($kept->id)
+        ->and($setlistSong->fresh()->load('song')->title())->toBe('Glue')
+        ->and($request->fresh()->canonical_track_id)->toBe($kept->id)
+        ->and($playedByHand->fresh()->canonical_track_id)->toBe($kept->id);
+});
+
+test('a song still on a setlist or played is kept when its last library track moves away', function (Closure $moveAway) {
+    $song = canonicalTrack(['title' => 'Glue']);
+    $track = LibraryTrack::factory()->create(['canonical_track_id' => $song->id]);
+    $onSetlist = SongListItem::factory()->create(['canonical_track_id' => $song->id]);
+
+    $moveAway($track);
+
+    expect($song->fresh())->not->toBeNull()
+        ->and($onSetlist->fresh()->canonical_track_id)->toBe($song->id);
+})->with([
+    'split off' => [fn (LibraryTrack $track) => app(CanonicalMerger::class)->splitTrack($track)],
+    'assigned to another song' => [fn (LibraryTrack $track) => app(CanonicalAssigner::class)->assignTracks(new Collection([$track]), canonicalTrack(['title' => 'Other']))],
+]);
+
+test('clean-up keeps songs, and their artists, still on a setlist or played', function () {
+    $artist = CanonicalArtist::factory()->create();
+    $onSetlist = CanonicalTrack::factory()->for($artist, 'artist')->create();
+    SongListItem::factory()->create(['canonical_track_id' => $onSetlist->id]);
+    $played = CanonicalTrack::factory()->create();
+    HistoryPlay::factory()->create(['canonical_track_id' => $played->id]);
+    $unused = CanonicalTrack::factory()->create();
+
+    $cleaner = app(CanonicalCleaner::class);
+    $preview = $cleaner->preview();
+
+    expect($preview['tracks']->modelKeys())->toBe([$unused->id])
+        ->and($preview['artists']->modelKeys())->not->toContain($artist->id)
+        ->and($cleaner->run()['tracks'])->toBe(1)
+        ->and($onSetlist->fresh())->not->toBeNull()
+        ->and($played->fresh())->not->toBeNull()
+        ->and($artist->fresh())->not->toBeNull()
+        ->and($unused->fresh())->toBeNull();
 });
 
 test('splitting gives a library track its own verified canonical track', function () {

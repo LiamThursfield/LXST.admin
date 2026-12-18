@@ -43,12 +43,16 @@ class CanonicalMerger
     }
 
     /**
-     * Moves the source track's library tracks to the target, then deletes it
+     * Moves the source track's library tracks to the target, with the setlist songs, requests and
+     * plays that point at it, then deletes it
      */
     public function mergeTracks(CanonicalTrack $target, CanonicalTrack $source, ?User $user = null): CanonicalMerge
     {
         return DB::transaction(function () use ($target, $source, $user): CanonicalMerge {
             $moved = $source->libraryTracks()->update(['canonical_track_id' => $target->id]);
+            // Deleting the source would otherwise leave these pointing at no song
+            $source->listItems()->update(['canonical_track_id' => $target->id]);
+            $source->plays()->update(['canonical_track_id' => $target->id]);
 
             $merge = $this->log(CanonicalRecord::Track, MergeAction::Merge, $target->id, $target->title, $source->id, $source->title, $moved, $user);
 
@@ -85,8 +89,8 @@ class CanonicalMerger
 
             $this->log(CanonicalRecord::Track, MergeAction::Split, $canonical->id, $canonical->title, $previous?->id, $previous->title ?? $track->title, 1, $user);
 
-            // A canonical track with nothing left in any library has nothing to count
-            if ($previous !== null && ! $previous->libraryTracks()->exists() && ! $previous->isVerified()) {
+            // A canonical track nothing points at any more has nothing to count
+            if ($previous !== null && ! $previous->isVerified() && ! $previous->isInUse()) {
                 $previous->delete();
             }
 

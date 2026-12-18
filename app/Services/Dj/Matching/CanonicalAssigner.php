@@ -44,7 +44,7 @@ class CanonicalAssigner
 
                 $this->log(CanonicalRecord::Track, $song->id, $song->title, $old?->id, $old !== null ? $old->title : (string) ($moved->first()->title ?? ''), $moved->count(), $user);
 
-                if ($old !== null && ! $old->isVerified() && ! $old->libraryTracks()->exists()) {
+                if ($old !== null && ! $old->isVerified() && ! $old->isInUse()) {
                     $old->delete();
                 }
             }

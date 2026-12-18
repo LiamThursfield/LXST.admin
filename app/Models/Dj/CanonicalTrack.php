@@ -82,6 +82,45 @@ class CanonicalTrack extends Model
         return $this->hasMany(LibraryTrack::class);
     }
 
+    /**
+     * The song on setlists and in gigs' requests
+     *
+     * @return HasMany<SongListItem, $this>
+     */
+    public function listItems(): HasMany
+    {
+        return $this->hasMany(SongListItem::class);
+    }
+
+    /**
+     * Plays of the song itself, rather than of a library track: added by hand, or reported live
+     *
+     * @return HasMany<HistoryPlay, $this>
+     */
+    public function plays(): HasMany
+    {
+        return $this->hasMany(HistoryPlay::class);
+    }
+
+    /**
+     * Whether anything still points at the song, so deleting it would lose something: a library
+     * track, a setlist song or request, or a play
+     */
+    public function isInUse(): bool
+    {
+        return $this->libraryTracks()->exists() || $this->listItems()->exists() || $this->plays()->exists();
+    }
+
+    /**
+     * Songs nothing points at (see isInUse())
+     *
+     * @param  Builder<CanonicalTrack>  $query
+     */
+    public function scopeUnused(Builder $query): void
+    {
+        $query->whereDoesntHave('libraryTracks')->whereDoesntHave('listItems')->whereDoesntHave('plays');
+    }
+
     public function isVerified(): bool
     {
         return $this->verified_at !== null;
