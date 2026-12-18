@@ -3,16 +3,19 @@
 namespace Database\Seeders;
 
 use App\Enums\Api\ApiTokenAbility;
+use App\Enums\TenantModule;
 use App\Models\ApiToken;
 use App\Models\Cms\Page;
 use App\Models\McpAuditLog;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
  * A token for trying the MCP server (docs/api/mcp.md) straight after a reset, e.g. by connecting
  * Claude Code to the local site, and some MCP activity to show in Site settings › API tokens. The
- * token can read and draft content, and change templates and menus, but not publish. Its value is
+ * token can read and draft content, and change templates and menus, but not publish. With the DJ
+ * module, it can also link play history to gigs on the DJ server. Its value is
  * fixed, like the role users' passwords, so a local MCP client config keeps working. It's a local
  * test token only.
  *
@@ -34,6 +37,20 @@ class McpSeeder extends Seeder
         ApiTokenAbility::McpCrmForms,
     ];
 
+    /**
+     * The token's abilities: the DJ server's too when the site has the DJ module
+     *
+     * @return list<ApiTokenAbility>
+     */
+    public static function abilities(): array
+    {
+        $tenant = tenant();
+
+        return $tenant instanceof Tenant && $tenant->hasModule(TenantModule::Dj)
+            ? [...self::ABILITIES, ApiTokenAbility::McpDjHistory]
+            : self::ABILITIES;
+    }
+
     public function run(?User $user = null): void
     {
         if ($user === null || $user->tokens()->where('name', self::NAME)->exists()) {
@@ -44,7 +61,7 @@ class McpSeeder extends Seeder
         $token = $user->tokens()->create([
             'name' => self::NAME,
             'token' => hash('sha256', self::TOKEN),
-            'abilities' => array_map(fn (ApiTokenAbility $ability) => $ability->value, self::ABILITIES),
+            'abilities' => array_map(fn (ApiTokenAbility $ability) => $ability->value, self::abilities()),
             'expires_at' => now()->addDays((int) config('api.mcp.suggested_expiry_days')),
         ]);
 

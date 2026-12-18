@@ -32,6 +32,9 @@ enum ApiTokenAbility: string
     /** MCP: reading, creating and editing CRM forms, which go live straight away */
     case McpCrmForms = 'mcp:crm:forms';
 
+    /** MCP: reading DJ play history and gigs, and linking history sessions to gigs */
+    case McpDjHistory = 'mcp:dj:history';
+
     /**
      * The abilities for the MCP server (`/api/mcp`)
      *

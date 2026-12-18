@@ -21,6 +21,7 @@ use App\Http\Controllers\Tenant\Api\V1\Dj\TrackController;
 use App\Http\Controllers\Tenant\Api\V1\PingController;
 use App\Http\Controllers\Tenant\Api\V1\SiteController;
 use App\Mcp\Servers\TenantContentServer;
+use App\Mcp\Servers\TenantDjServer;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 
@@ -121,3 +122,8 @@ Route::prefix('v1')
 Mcp::web('mcp', TenantContentServer::class)
     ->middleware(['auth.tenant-token.mcp', 'throttle:tenant-api-token'])
     ->name('mcp');
+
+// The DJ's own MCP server, for matching play history to gigs, kept apart so its tools and instructions are about DJing
+Mcp::web('mcp/dj', TenantDjServer::class)
+    ->middleware(['auth.tenant-token.mcp', 'throttle:tenant-api-token'])
+    ->name('mcp.dj');

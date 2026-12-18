@@ -21,15 +21,20 @@ class AdminRequest
      * @param  class-string<TRequest>  $class
      * @param  array<string, mixed>  $input
      * @param  array<string, Model>  $routeParameters  e.g. ['page' => $page] for an update request
+     * @param  string|null  $routeName  the admin route's name, for requests whose rules depend on it
      * @return TRequest
      */
-    public static function validate(string $class, array $input, User $user, array $routeParameters = []): FormRequest
+    public static function validate(string $class, array $input, User $user, array $routeParameters = [], ?string $routeName = null): FormRequest
     {
         $request = $class::create('/', 'POST', $input);
         $request->setContainer(app())->setRedirector(app(Redirector::class));
         $request->setUserResolver(fn () => $user);
 
         $route = (new Route(['POST'], '/', fn () => null))->bind($request);
+
+        if ($routeName !== null) {
+            $route->name($routeName);
+        }
 
         foreach ($routeParameters as $name => $model) {
             $route->setParameter($name, $model);

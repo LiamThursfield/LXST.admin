@@ -266,6 +266,7 @@ return [
         'mcp:cms:structure' => 'MCP: edit templates and menus (live)',
         'mcp:cms:publish' => 'MCP: publish pages',
         'mcp:crm:forms' => 'MCP: read and edit CRM forms (live)',
+        'mcp:dj:history' => 'MCP: link DJ play history to gigs',
     ],
 
     'mcp_outcome' => [

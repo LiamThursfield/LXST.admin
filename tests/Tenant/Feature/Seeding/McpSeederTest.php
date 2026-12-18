@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TenantModule;
 use App\Models\ApiToken;
 use App\Models\McpAuditLog;
 use App\Services\Authorisation\Enums\CmsPermission;
@@ -37,4 +38,14 @@ test('running the MCP seeder again creates nothing new', function () {
 
     expect(ApiToken::count())->toBe(1)
         ->and(McpAuditLog::count())->toBe($logs);
+});
+
+test('on a site with the DJ module, the seeded token can link play history to gigs', function () {
+    expect(McpSeeder::token()->abilities)->toContain('mcp:dj:history');
+
+    ApiToken::query()->delete();
+    tenant()->update(['modules' => [TenantModule::Cms]]);
+    app(McpSeeder::class)->run($this->user);
+
+    expect(McpSeeder::token()->abilities)->not->toContain('mcp:dj:history');
 });
