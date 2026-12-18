@@ -60,6 +60,8 @@ class GetRequestStats extends McpTool
             ->whereNotNull('status')
             ->with(['song.artist', 'songList'])
             ->withCount('votes')
+            // Oldest first, so the first request's spelling names each song, whatever order the database returns
+            ->orderBy('id')
             ->get();
 
         $songs = $this->bySong($requests);
