@@ -175,6 +175,7 @@ class CrmSeeder extends Seeder
                 ],
                 default: 'new-project',
             )],
+            [FormFieldType::Date, 'Preferred date', 'preferred_date', false, null],
             [FormFieldType::Textarea, 'Message', 'message', true, new FormFieldSettings(max_length: 2000, rows: 5)],
         ];
 

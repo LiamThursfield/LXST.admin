@@ -3,6 +3,7 @@ export const formFieldTypeIcons: Record<string, string> = {
     text: 'i-lucide-type',
     textarea: 'i-lucide-align-left',
     number: 'i-lucide-hash',
+    date: 'i-lucide-calendar',
     email: 'i-lucide-at-sign',
     hidden: 'i-lucide-eye-off',
     select: 'i-lucide-square-chevron-down',

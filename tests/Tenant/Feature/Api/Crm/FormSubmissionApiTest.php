@@ -37,6 +37,7 @@ beforeEach(function () {
         [FormFieldType::Text, 'Company', 'company', false, new FormFieldSettings(max_length: 10)],
         [FormFieldType::Number, 'Guests', 'guests', false, new FormFieldSettings(min: 1, max: 5)],
         [FormFieldType::Textarea, 'Message', 'message', true, null],
+        [FormFieldType::Date, 'Event date', 'event_date', false, null],
     ];
 
     foreach ($fields as $order => [$type, $name, $slug, $required, $settings]) {
@@ -55,6 +56,7 @@ function submission(array $overrides = []): array
         'company' => 'Acme',
         'guests' => 2,
         'message' => 'Hello there',
+        'event_date' => '2026-12-19',
         'marketing_email' => true,
         'marketing_sms' => true,
         'website_url' => '',
@@ -73,7 +75,8 @@ describe('form definition', function () {
         $this->getJson(route('api.v1.crm.forms.show', 'contact-us'))
             ->assertOk()
             ->assertJsonPath('data.slug', 'contact-us')
-            ->assertJsonCount(5, 'data.fields')
+            ->assertJsonCount(6, 'data.fields')
+            ->assertJsonPath('data.fields.5.type', 'date')
             ->assertJsonPath('data.fields.0', [
                 'key' => 'email',
                 'label' => 'Email',
@@ -120,6 +123,7 @@ describe('submitting', function () {
                 'Company' => 'Acme',
                 'Guests' => 2,
                 'Message' => 'Hello there',
+                'Event date' => '2026-12-19',
             ])
             // Only the consent question the form asked is recorded
             ->and($submission->data->marketing)->toBe(['marketing_email' => true])
@@ -167,9 +171,9 @@ describe('submitting', function () {
     });
 
     test('answers are validated against each field, using the field labels', function () {
-        submit(submission(['first_name' => '', 'company' => 'Far too long a name', 'guests' => 9, 'email' => 'nope']))
+        submit(submission(['first_name' => '', 'company' => 'Far too long a name', 'guests' => 9, 'email' => 'nope', 'event_date' => '19/12/2026']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['first_name', 'company', 'guests', 'email'])
+            ->assertJsonValidationErrors(['first_name', 'company', 'guests', 'email', 'event_date'])
             ->assertJsonPath('errors.first_name.0', __('validation.required', ['attribute' => 'First name']));
 
         expect(FormSubmission::query()->count())->toBe(0);

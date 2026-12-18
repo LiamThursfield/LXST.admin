@@ -172,6 +172,7 @@ return [
         'text' => 'Text',
         'textarea' => 'Text area',
         'number' => 'Number',
+        'date' => 'Date',
         'email' => 'Email',
         'hidden' => 'Hidden',
         'select' => 'Select',

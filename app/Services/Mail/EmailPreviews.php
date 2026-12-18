@@ -125,6 +125,7 @@ class EmailPreviews
         return match ($field->type) {
             FormFieldType::Email, FormFieldType::ContactEmail => 'sam@example.com',
             FormFieldType::Number => 42,
+            FormFieldType::Date => now()->addMonth()->toDateString(),
             FormFieldType::ContactTitle => 'Dr',
             FormFieldType::ContactFirstName => 'Sam',
             FormFieldType::ContactLastName => 'Sample',
