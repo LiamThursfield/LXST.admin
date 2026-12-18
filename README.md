@@ -131,6 +131,7 @@ Steps 3 and 4 are safe to run when nothing has changed, so run them on every dep
 - **Scheduler**: run `php artisan schedule:run` every minute (e.g. from cron). The Tracker's occurrence commands rely on it.
 - **Queue worker**: keep `php artisan queue:work` running. CRM form submission emails are sent from the queue. Jobs are stored in the central database, even when they're dispatched for a tenant.
 - **File Manager storage**: files are stored per tenant on the local disk by default. Set `FILE_MANAGER_DISK_DRIVER=s3` (with the `AWS_*` variables) to use S3 instead.
+- **Upload limits**: nginx's `client_max_body_size` and PHP's `upload_max_filesize` and `post_max_size` must be at least the app's largest upload: 100 MB for DJ library imports (`DJ_IMPORTS_MAX_SIZE_KB`), and 20 MB for File Manager uploads (`FILE_MANAGER_MAX_SIZE_KB`). Otherwise uploads fail with a 413 before reaching the app.
 - **Settings cache**: leave `SETTINGS_CACHE_ENABLED` off. Every tenant uses the same settings classes, so a shared cache could show one tenant's settings to another.
 
 
