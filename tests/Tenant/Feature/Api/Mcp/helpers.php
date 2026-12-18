@@ -8,16 +8,17 @@ use App\Enums\Api\ApiTokenAbility;
 use App\Models\User;
 use App\Services\Authorisation\Enums\CmsPermission;
 use App\Services\Authorisation\Enums\CrmPermission;
+use App\Services\Authorisation\Enums\DjPermission;
 use App\Services\Authorisation\Enums\SettingsPermission;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
 
 /**
- * Sends one JSON-RPC message to the MCP server with the token
+ * Sends one JSON-RPC message to the MCP server with the token: the content server, or another by its route name
  *
  * @param  array<string, mixed>  $params
  */
-function mcpRequest(mixed $test, ?string $token, string $method, array $params = []): TestResponse
+function mcpRequest(mixed $test, ?string $token, string $method, array $params = [], string $server = 'api.mcp'): TestResponse
 {
     // Each request should authenticate afresh, as a real one would
     Auth::forgetGuards();
@@ -28,7 +29,7 @@ function mcpRequest(mixed $test, ?string $token, string $method, array $params =
         $test->withToken($token);
     }
 
-    return $test->postJson(route('api.mcp'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]);
+    return $test->postJson(route($server), ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]);
 }
 
 /**
@@ -38,9 +39,9 @@ function mcpRequest(mixed $test, ?string $token, string $method, array $params =
  * @param  array<string, mixed>  $arguments
  * @return array<string, mixed>
  */
-function mcpCall(mixed $test, string $token, string $tool, array $arguments = []): array
+function mcpCall(mixed $test, string $token, string $tool, array $arguments = [], string $server = 'api.mcp'): array
 {
-    $response = mcpRequest($test, $token, 'tools/call', ['name' => $tool, 'arguments' => (object) $arguments]);
+    $response = mcpRequest($test, $token, 'tools/call', ['name' => $tool, 'arguments' => (object) $arguments], $server);
 
     return $response->json('result') ?? ['error' => $response->json('error')];
 }
@@ -50,9 +51,9 @@ function mcpCall(mixed $test, string $token, string $tool, array $arguments = []
  *
  * @return list<string>
  */
-function mcpToolNames(mixed $test, string $token): array
+function mcpToolNames(mixed $test, string $token, string $server = 'api.mcp'): array
 {
-    return collect(mcpRequest($test, $token, 'tools/list')->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all();
+    return collect(mcpRequest($test, $token, 'tools/list', server: $server)->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all();
 }
 
 /**
@@ -65,6 +66,7 @@ function mcpUser(mixed $test): User
         CmsPermission::ViewContent, CmsPermission::ManageContent,
         CmsPermission::ViewStructure, CmsPermission::ManageStructure,
         CrmPermission::ViewForms, CrmPermission::ManageForms,
+        DjPermission::ViewGigs, DjPermission::ManageGigs,
     ]);
 }
 

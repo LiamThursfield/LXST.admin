@@ -61,6 +61,14 @@ abstract class McpTool extends Tool
         return false;
     }
 
+    /**
+     * The headless API whose cached responses a change makes stale
+     */
+    protected function contentScope(): ContentScope
+    {
+        return ContentScope::Cms;
+    }
+
     public function shouldRegister(): bool
     {
         $user = $this->user();
@@ -93,7 +101,7 @@ abstract class McpTool extends Tool
             $response = $this->run($request, $user, $call);
 
             if ($this->changesContent()) {
-                ContentVersion::for(ContentScope::Cms)->bump();
+                ContentVersion::for($this->contentScope())->bump();
             }
 
             $call->outcome = McpOutcome::Success;

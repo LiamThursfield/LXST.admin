@@ -2,6 +2,8 @@
 
 Each site has an [MCP](https://modelcontextprotocol.io) server. An AI assistant such as Claude Code can use it to read and build the site's templates, pages, menus and CRM forms, instead of someone clicking through the admin. It runs on the site's own domain and needs one of the site's API tokens.
 
+Sites with the DJ module have a second server for the DJ's play history (see [DJ server](#dj-server)).
+
 ## Endpoint
 
 ```
@@ -57,12 +59,36 @@ A token needs at least one `mcp:*` ability to connect at all. Each tool needs on
 | `mcp:cms:structure` | `create_layout`, `update_layout`, `create_template`, `update_template`, `create_menu`, `update_menu` | Manage structure |
 | `mcp:cms:publish` | `publish_page`, `unpublish_page`, and editing pages that are live | Manage content |
 | `mcp:crm:forms` | `list_forms`, `get_form`, `create_form`, `update_form` | View / manage forms |
+| `mcp:dj:history` (DJ server) | `list_gigs`, `list_history_sessions`, `get_history_session`, `suggest_new_gigs`, `suggest_gig_links`, `link_sessions`, `unlink_sessions`, `create_gig_from_sessions`, `update_gig`, `set_sessions_in_stats` | View gigs (the list, get and suggest tools) / manage gigs (the rest; creating a gig too) |
 
 - MCP abilities must be ticked on the token one by one. A token made in code with every ability (`*`) doesn't get them.
-- A module's tools only exist when the site has that module (CMS or CRM).
+- A module's tools only exist when the site has that module (CMS, CRM or DJ).
 - As with every API token, it stops working when its user can no longer manage API tokens.
 
 **Recommended:** give the assistant's token `mcp:cms:read` and `mcp:cms:content`. Add `mcp:cms:structure` and `mcp:crm:forms` only while you're building the site's layouts, templates, menus and forms. Leave out `mcp:cms:publish`, so a person reviews drafts and publishes them in the admin.
+
+## DJ server
+
+```
+POST https://{tenant-domain}/api/mcp/dj
+Authorization: Bearer {token}
+```
+
+It works like the content server: the same tokens, rate limits, errors and audit log. Add it to Claude Code as a second server, with a token that has `mcp:dj:history`:
+
+```bash
+claude mcp add --transport http --scope user lxst-dj https://lxst.lxst.digital/api/mcp/dj --header "Authorization: Bearer $LXST_MCP_TOKEN"
+```
+
+Its tools match imported play history to gigs, as on the admin's **DJ › History** page:
+
+- `suggest_new_gigs` groups unlinked sessions close together (Rekordbox starts a new session whenever it's relaunched), and `create_gig_from_sessions` makes a gig from them, running from the first play to the last in the DJ's default timezone.
+- `suggest_gig_links` finds unlinked sessions played during an existing gig, for `link_sessions`. `unlink_sessions` undoes a link.
+- `update_gig` fills in a gig's name, venue, location, notes or timezone, e.g. after creating it from sessions. Changing the timezone keeps the gig's times. Its times and request settings stay in the admin, as they change what guests see on its request page.
+- `set_sessions_in_stats` leaves practice and other sessions that weren't gigs out of stats and suggestions.
+- `list_gigs`, `list_history_sessions` and `get_history_session` (a session's plays) are for anything the suggestions don't cover. Their `from` and `to` days are in the DJ's default timezone; times come back in UTC.
+
+Nothing is deleted: a session linked to the wrong gig can be unlinked or linked again. Changes refresh the DJ API's cached responses. The local MCP token (above) has `mcp:dj:history` on sites with the DJ module.
 
 ## What the tools can and can't do
 
