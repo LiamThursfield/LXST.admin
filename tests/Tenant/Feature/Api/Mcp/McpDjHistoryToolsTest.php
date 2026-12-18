@@ -7,6 +7,7 @@ use App\Enums\TenantModule;
 use App\Models\Dj\Gig;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
+use App\Models\Dj\TagSet;
 use App\Models\McpAuditLog;
 use App\Models\Settings\DjSettings;
 use App\Services\Authorisation\Enums\DjPermission;
@@ -51,7 +52,7 @@ function djCall(mixed $test, string $tool, array $arguments = []): array
 
 test('the DJ server lists the history tools for a token with the ability, and the content server doesn\'t', function () {
     expect(mcpToolNames($this, $this->token, 'api.mcp.dj'))->toBe([
-        'add_manual_play', 'create_gig_from_sessions', 'get_gig', 'get_gig_stats', 'get_history_session', 'get_top_played',
+        'add_manual_play', 'create_gig', 'create_gig_from_sessions', 'get_gig', 'get_gig_stats', 'get_history_session', 'get_top_played',
         'link_sessions', 'list_gigs', 'list_history_sessions', 'remove_manual_play', 'set_sessions_in_stats',
         'suggest_gig_links', 'suggest_new_gigs', 'unlink_sessions', 'update_gig',
     ])
@@ -195,4 +196,91 @@ test('a gig\'s details are filled in, keeping its times, request settings and we
 
     expect($invalid['isError'])->toBeTrue()
         ->and($gig->fresh()->name)->toBe('Warehouse Party');
+});
+
+test('a gig is created on its own clock, listed with the default tag set\'s tags, and refreshes the DJ API', function () {
+    TagSet::factory()->default()->create(['tags' => ['Afro House', 'R&B']]);
+    $same = Gig::factory()->between(CarbonImmutable::parse('2026-12-19 19:00', 'UTC'), CarbonImmutable::parse('2026-12-19 22:00', 'UTC'))->create(['name' => 'Already added']);
+    $version = ContentVersion::for(ContentScope::Dj)->current();
+
+    $result = djCall($this, 'create_gig', [
+        'name' => 'Moss & Field x Blame Frida',
+        'venue' => 'Blame Frida',
+        'starts_at' => '2026-12-19T18:30',
+        'ends_at' => '2026-12-20T01:00',
+        'end_time_label' => 'Late',
+    ]);
+
+    $gig = Gig::query()->whereKeyNot($same->id)->sole();
+    expect($result['isError'])->toBeFalse()
+        ->and($gig->timezone)->toBe('Europe/London')
+        ->and($gig->starts_at->toIso8601String())->toBe('2026-12-19T18:30:00+00:00')
+        ->and($gig->is_listed)->toBeTrue()
+        ->and($gig->tags)->toBe(['Afro House', 'R&B'])
+        ->and($gig->end_time_label)->toBe('Late')
+        ->and($gig->request_settings)->toBeNull()
+        ->and($result['structuredContent']['overlaps'])->toBe([['id' => $same->id, 'name' => 'Already added', 'starts_at' => '2026-12-19T19:00:00+00:00']])
+        ->and(ContentVersion::for(ContentScope::Dj)->current())->not->toBe($version)
+        ->and(McpAuditLog::query()->where('tool', 'create_gig')->sole()->target_id)->toBe($gig->id);
+});
+
+test('a created gig can be left off the website, with its own tags and timezone', function () {
+    TagSet::factory()->default()->create();
+
+    djCall($this, 'create_gig', [
+        'name' => 'Birthday Party',
+        'timezone' => 'Europe/Berlin',
+        'starts_at' => '2026-12-19T19:00',
+        'ends_at' => '2026-12-19T23:00',
+        'is_listed' => false,
+        'tags' => [],
+    ]);
+
+    expect(Gig::sole())
+        ->is_listed->toBeFalse()
+        ->tags->toBeNull()
+        ->starts_at->toIso8601String()->toBe('2026-12-19T18:00:00+00:00');
+});
+
+test('a gig isn\'t created from invalid details', function (array $arguments) {
+    $result = djCall($this, 'create_gig', ['name' => 'Fabric', 'starts_at' => '2026-12-19T22:00', 'ends_at' => '2026-12-20T04:00', ...$arguments]);
+
+    expect($result['isError'])->toBeTrue()
+        ->and(Gig::count())->toBe(0);
+})->with([
+    'ending before it starts' => [['ends_at' => '2026-12-19T21:00']],
+    'a time in another format' => [['starts_at' => '19/12/2026 22:00']],
+    'a button link that isn\'t a web address' => [['link_url' => 'not a link']],
+    'no name' => [['name' => '']],
+]);
+
+test('a gig\'s times and website details can be changed, leaving the rest as it was', function () {
+    $gig = Gig::factory()->withWebsiteDetails()->create([
+        'venue' => 'The Carlton',
+        'starts_at' => '2026-12-19 19:00',
+        'ends_at' => '2026-12-20 00:00',
+        'timezone' => 'Europe/London',
+    ]);
+
+    $result = djCall($this, 'update_gig', [
+        'id' => $gig->id,
+        'starts_at' => '2026-12-19T18:30',
+        'ends_at' => '2026-12-20T01:00',
+        'is_listed' => false,
+        'tags' => ['Pop'],
+        'link_url' => null,
+        'link_label' => null,
+    ]);
+
+    $gig->refresh();
+    expect($result['isError'])->toBeFalse()
+        ->and($gig->starts_at->toIso8601String())->toBe('2026-12-19T18:30:00+00:00')
+        ->and($gig->ends_at->toIso8601String())->toBe('2026-12-20T01:00:00+00:00')
+        ->and($gig->is_listed)->toBeFalse()
+        ->and($gig->tags)->toBe(['Pop'])
+        ->and($gig->link_url)->toBeNull()
+        ->and($gig->venue)->toBe('The Carlton')
+        ->and($gig->end_time_label)->toBe('Late')
+        ->and(McpAuditLog::query()->where('tool', 'update_gig')->sole()->changes)->toHaveKeys(['starts_at', 'ends_at', 'is_listed', 'tags', 'link_url', 'link_label'])
+        ->and(djCall($this, 'get_gig', ['id' => $gig->id])['structuredContent']['gig'])->toMatchArray(['is_listed' => false, 'tags' => ['Pop'], 'end_time_label' => 'Late']);
 });

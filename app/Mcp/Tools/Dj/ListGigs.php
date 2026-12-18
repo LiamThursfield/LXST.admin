@@ -69,6 +69,7 @@ class ListGigs extends McpTool
                 'starts_at' => $gig->starts_at->toIso8601String(),
                 'ends_at' => $gig->ends_at->toIso8601String(),
                 'timezone' => $gig->timezone,
+                'is_listed' => $gig->is_listed,
                 'history_sessions_count' => (int) $gig->getAttribute('history_sessions_count'),
                 'url' => route('admin.dj.gigs.edit', $gig),
             ])->all(),

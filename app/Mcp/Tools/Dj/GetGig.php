@@ -63,6 +63,15 @@ class GetGig extends McpTool
                 'starts_at' => $gig->starts_at->toIso8601String(),
                 'ends_at' => $gig->ends_at->toIso8601String(),
                 'timezone' => $gig->timezone,
+                // What the DJ's website shows
+                'is_listed' => $gig->is_listed,
+                'tags' => $gig->tags ?? [],
+                'description' => $gig->description,
+                'image_file_id' => $gig->image_file_id,
+                'link_label' => $gig->link_label,
+                'link_url' => $gig->link_url,
+                'start_time_label' => $gig->start_time_label,
+                'end_time_label' => $gig->end_time_label,
                 'url' => route('admin.dj.gigs.edit', $gig),
                 'setlists' => SongList::query()->setlists()->where('gig_id', $gig->id)->withCount('items')->orderBy('name')->get()
                     ->map(fn (SongList $setlist) => ['id' => $setlist->id, 'name' => $setlist->name, 'items_count' => (int) $setlist->getAttribute('items_count')])
