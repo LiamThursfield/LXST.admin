@@ -40,6 +40,8 @@ class DjSettingsController extends Controller
                 'show_tracklist' => $settings->show_tracklist,
                 'tracklist_per_page' => $settings->tracklist_per_page,
                 'tracklist_delay_minutes' => $settings->tracklist_delay_minutes,
+                'default_start_time_label' => $settings->default_start_time_label,
+                'default_end_time_label' => $settings->default_end_time_label,
             ],
             'requestsModes' => RequestsMode::asSelectItems(),
             'canManage' => $request->user()?->can(DjPermission::ManageGigs) ?? false,
@@ -63,6 +65,8 @@ class DjSettingsController extends Controller
         $settings->show_tracklist = $request->boolean('show_tracklist');
         $settings->tracklist_per_page = $request->integer('tracklist_per_page');
         $settings->tracklist_delay_minutes = $request->integer('tracklist_delay_minutes');
+        $settings->default_start_time_label = $request->filled('default_start_time_label') ? $request->string('default_start_time_label')->trim()->toString() : null;
+        $settings->default_end_time_label = $request->filled('default_end_time_label') ? $request->string('default_end_time_label')->trim()->toString() : null;
         $settings->save();
 
         return redirect()->route('admin.site-settings.dj.edit')->with('success', __('dj.settings.flash.updated'));

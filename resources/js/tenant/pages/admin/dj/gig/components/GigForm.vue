@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import type { DropdownMenuItem } from '@nuxt/ui';
 import {
     index,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/GigController';
+import { index as tagSetsIndex } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/TagSetController';
 import type { EditorTab } from '@/components/EditorLayout.vue';
 import { timezoneOptions } from '@/lib/timezone';
-import type { GigData, RequestDefaults, SelectItem } from '@/types';
+import FileField from '@/tenant/components/file-manager/FileField.vue';
+import type {
+    GigData,
+    RequestDefaults,
+    SelectItem,
+    TagSetOption,
+} from '@/types';
 
 /**
- * Creates or edits a gig, on the editor layout: its Details and Requests tabs hold the form, and
+ * Creates or edits a gig, on the editor layout: its Details, Website and Requests tabs hold the form, and
  * the gig's page can add tabs of its own (e.g. Sharing, Setlists) through `extraTabs` and a
  * `tab-{value}` slot for each.
  */
@@ -20,12 +28,18 @@ const props = withDefaults(
         defaultTimezone?: string;
         defaults: RequestDefaults;
         requestsModes: SelectItem[];
-        /** More tabs after Details and Requests, each filled by its `tab-{value}` slot. */
+        /** The tag sets whose tags can be added in one go. */
+        tagSets?: TagSetOption[];
+        /** A new gig's tags, from the default tag set. */
+        defaultTags?: string[];
+        /** More tabs after Details, Website and Requests, each filled by its `tab-{value}` slot. */
         extraTabs?: EditorTab[];
     }>(),
     {
         gig: undefined,
         defaultTimezone: undefined,
+        tagSets: () => [],
+        defaultTags: () => [],
         extraTabs: () => [],
     },
 );
@@ -62,6 +76,15 @@ const form = useForm({
     starts_at: props.gig?.starts_at_local ?? '',
     ends_at: props.gig?.ends_at_local ?? '',
     notes: props.gig?.notes ?? '',
+    // Gigs made here are listed; those made from play history start hidden
+    is_listed: props.gig?.is_listed ?? true,
+    tags: [...(props.gig?.tags ?? props.defaultTags)],
+    description: props.gig?.description ?? '',
+    image_file_id: props.gig?.image_file_id ?? null,
+    link_label: props.gig?.link_label ?? '',
+    link_url: props.gig?.link_url ?? '',
+    start_time_label: props.gig?.start_time_label ?? '',
+    end_time_label: props.gig?.end_time_label ?? '',
     request_settings: {
         requests_mode: overrides.requests_mode ?? DEFAULT,
         requests_open_minutes_before: toNumber(
@@ -129,15 +152,65 @@ const scheduled = computed(
             props.defaults.requests_mode === 'scheduled'),
 );
 
+/** Adds a tag set's tags, leaving out ones the gig already has (in any case). */
+function addTags(tags: string[]) {
+    const have = new Set(form.tags.map((tag) => tag.toLowerCase()));
+
+    form.tags = [
+        ...form.tags,
+        ...tags.filter((tag) => !have.has(tag.toLowerCase())),
+    ];
+}
+
+const tagSetItems = computed<DropdownMenuItem[][]>(() => [
+    props.tagSets.map((set) => ({
+        label: set.name,
+        description: set.tags.join(', '),
+        onSelect: () => addTags(set.tags),
+    })),
+    [
+        {
+            label: trans('dj.gigs.fields.manage_tag_sets'),
+            icon: 'i-lucide-settings-2',
+            to: tagSetsIndex.url(),
+        },
+    ],
+]);
+
+const timeLabelPlaceholder = (value: string | null) =>
+    value ? trans('dj.gigs.fields.time_label_default', { value }) : undefined;
+
 function errorCount(matches: (key: string) => boolean): number {
     return Object.keys(form.errors).filter(matches).length;
 }
+
+/** The fields on the Website tab. */
+const websiteFields = [
+    'is_listed',
+    'tags',
+    'description',
+    'image_file_id',
+    'link_label',
+    'link_url',
+    'start_time_label',
+    'end_time_label',
+];
+const isWebsiteField = (key: string) =>
+    websiteFields.includes(key.split('.')[0]);
 
 const tabs = computed<EditorTab[]>(() => [
     {
         value: 'details',
         label: trans('dj.gigs.sections.details'),
-        errorCount: errorCount((key) => !key.startsWith('request_settings')),
+        errorCount: errorCount(
+            (key) =>
+                !key.startsWith('request_settings') && !isWebsiteField(key),
+        ),
+    },
+    {
+        value: 'website',
+        label: trans('dj.gigs.sections.website'),
+        errorCount: errorCount(isWebsiteField),
     },
     {
         value: 'requests',
@@ -295,10 +368,116 @@ function onSubmit() {
                 </UFormField>
                 <UFormField
                     :label="trans('dj.gigs.fields.notes')"
+                    :help="trans('dj.gigs.fields.notes_help')"
                     :error="form.errors.notes"
                     class="md:col-span-2"
                 >
                     <UTextarea v-model="form.notes" :rows="3" class="w-full" />
+                </UFormField>
+            </div>
+        </UPageCard>
+
+        <UPageCard
+            v-show="tab === 'website'"
+            :title="trans('dj.gigs.sections.website')"
+            :description="trans('dj.gigs.sections.website_help')"
+            variant="subtle"
+        >
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <USwitch
+                    v-model="form.is_listed"
+                    :label="trans('dj.gigs.fields.is_listed')"
+                    :description="trans('dj.gigs.fields.is_listed_help')"
+                    class="md:col-span-2"
+                />
+                <UFormField
+                    :label="trans('dj.gigs.fields.tags')"
+                    :help="trans('dj.gigs.fields.tags_help')"
+                    :error="
+                        form.errors.tags ??
+                        Object.entries(form.errors).find(([key]) =>
+                            key.startsWith('tags.'),
+                        )?.[1]
+                    "
+                    class="md:col-span-2"
+                >
+                    <div class="flex items-start gap-2">
+                        <UInputTags v-model="form.tags" class="flex-1" />
+                        <UDropdownMenu :items="tagSetItems">
+                            <UButton
+                                color="neutral"
+                                variant="subtle"
+                                icon="i-lucide-tags"
+                                trailing-icon="i-lucide-chevron-down"
+                                :label="trans('dj.gigs.fields.add_tag_set')"
+                            />
+                        </UDropdownMenu>
+                    </div>
+                </UFormField>
+                <UFormField
+                    :label="trans('dj.gigs.fields.description')"
+                    :error="form.errors.description"
+                    class="md:col-span-2"
+                >
+                    <UTextarea
+                        v-model="form.description"
+                        :rows="4"
+                        class="w-full"
+                    />
+                </UFormField>
+                <UFormField
+                    :label="trans('dj.gigs.fields.image')"
+                    :help="trans('dj.gigs.fields.image_help')"
+                    name="image_file_id"
+                    :error="form.errors.image_file_id"
+                    class="md:col-span-2"
+                >
+                    <FileField v-model="form.image_file_id" images-only />
+                </UFormField>
+                <UFormField
+                    :label="trans('dj.gigs.fields.link_label')"
+                    :help="trans('dj.gigs.fields.link_label_help')"
+                    :error="form.errors.link_label"
+                >
+                    <UInput v-model="form.link_label" class="w-full" />
+                </UFormField>
+                <UFormField
+                    :label="trans('dj.gigs.fields.link_url')"
+                    :help="trans('dj.gigs.fields.link_url_help')"
+                    :error="form.errors.link_url"
+                >
+                    <UInput
+                        v-model="form.link_url"
+                        type="url"
+                        placeholder="https://"
+                        class="w-full"
+                    />
+                </UFormField>
+                <UFormField
+                    :label="trans('dj.gigs.fields.start_time_label')"
+                    :help="trans('dj.gigs.fields.time_label_help')"
+                    :error="form.errors.start_time_label"
+                >
+                    <UInput
+                        v-model="form.start_time_label"
+                        :placeholder="
+                            timeLabelPlaceholder(defaults.start_time_label)
+                        "
+                        class="w-full"
+                    />
+                </UFormField>
+                <UFormField
+                    :label="trans('dj.gigs.fields.end_time_label')"
+                    :help="trans('dj.gigs.fields.time_label_help')"
+                    :error="form.errors.end_time_label"
+                >
+                    <UInput
+                        v-model="form.end_time_label"
+                        :placeholder="
+                            timeLabelPlaceholder(defaults.end_time_label)
+                        "
+                        class="w-full"
+                    />
                 </UFormField>
             </div>
         </UPageCard>

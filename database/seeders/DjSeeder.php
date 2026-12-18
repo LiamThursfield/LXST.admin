@@ -21,6 +21,7 @@ use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
 use App\Models\Dj\Library;
 use App\Models\Dj\SongList;
+use App\Models\Dj\TagSet;
 use App\Models\Settings\DjSettings;
 use App\Models\User;
 use App\Services\Authorisation\Enums\Role as RoleEnum;
@@ -46,11 +47,14 @@ use Illuminate\Database\Seeder;
  * through the real importer, so matching and history work as they do in production.
  *
  * - Gigs: a past one with its history and requests, a past private party whose requests needed a
- *   guest pass, one on now (pinned, requests open, now playing set) and an upcoming wedding
+ *   guest pass, one on now (pinned, requests open, now playing set) and an upcoming wedding. The
+ *   public ones are on the website, with tags, a description and a ticket link; the private ones
+ *   and those made from history aren't.
+ * - Tag sets: "Club night" (the default) and "Wedding"
  * - Guest passes use the password GUEST_PASSWORD
  *
  * Run within a tenant, e.g. `php artisan tenants:seed --class=DjSeeder`. Safe to re-run: the DJ
- * settings are updated in place, and nothing else is seeded when the tenant has any libraries or
+ * settings and tag sets are updated in place, and nothing else is seeded when the tenant has any libraries or
  * gigs, so it never mixes with a real library.
  */
 class DjSeeder extends Seeder
@@ -109,6 +113,7 @@ class DjSeeder extends Seeder
     public function run(): void
     {
         $this->seedSettings();
+        $this->seedTagSets();
 
         if (Library::query()->exists() || Gig::query()->exists()) {
             return;
@@ -145,6 +150,21 @@ class DjSeeder extends Seeder
             'hosted_page_enabled' => true,
             'show_tracklist' => true,
         ])->save();
+    }
+
+    /**
+     * Updated in place by name, so a re-run keeps them as seeded
+     */
+    protected function seedTagSets(): void
+    {
+        $sets = [
+            'Club night' => [['Afro House', 'R&B', 'Hip-Hop', 'Pop'], true],
+            'Wedding' => [['Pop', 'Motown', 'Disco', 'R&B'], false],
+        ];
+
+        foreach ($sets as $name => [$tags, $isDefault]) {
+            TagSet::query()->firstOrNew(['name' => $name])->saveWith(['name' => $name, 'tags' => $tags, 'is_default' => $isDefault]);
+        }
     }
 
     /**
@@ -262,6 +282,9 @@ class DjSeeder extends Seeder
             'starts_at' => $this->localTime(21, '21:00')->utc(),
             'ends_at' => $this->localTime(20, '02:00')->utc(),
             'timezone' => $this->timezone,
+            'is_listed' => true,
+            'tags' => ['Afro House', 'R&B', 'Hip-Hop', 'Pop'],
+            'description' => 'Sunset to late on the roof, with a set running past midnight.',
             'request_settings' => new GigRequestSettings(show_tracklist: true),
         ]);
 
@@ -347,6 +370,11 @@ class DjSeeder extends Seeder
             'starts_at' => $startsAt->utc(),
             'ends_at' => $startsAt->addHours(5)->utc(),
             'timezone' => $this->timezone,
+            'is_listed' => true,
+            'tags' => ['Afro House', 'Amapiano', 'R&B'],
+            'link_label' => 'Tickets',
+            'link_url' => 'https://example.com/tickets/friday-late-session',
+            'end_time_label' => 'Late',
             // Asks for a captcha (#74) on each visitor's first request
             'request_settings' => new GigRequestSettings(requests_mode: RequestsMode::Open, max_requests_per_visitor: 5, require_captcha: true, show_tracklist: true),
         ]);

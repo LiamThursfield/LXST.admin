@@ -78,6 +78,15 @@ class UpdateGig extends McpTool
             'starts_at' => $this->onClock($gig->starts_at, $timezone),
             'ends_at' => $this->onClock($gig->ends_at, $timezone),
             'request_settings' => $gig->request_settings?->toArray(),
+            // What a website shows, kept as it is
+            'is_listed' => $gig->is_listed,
+            'tags' => $gig->tags,
+            'description' => $gig->description,
+            'image_file_id' => $gig->image_file_id,
+            'link_label' => $gig->link_label,
+            'link_url' => $gig->link_url,
+            'start_time_label' => $gig->start_time_label,
+            'end_time_label' => $gig->end_time_label,
         ];
 
         $update = AdminRequest::validate(GigUpdateRequest::class, $input, $user, ['gig' => $gig]);

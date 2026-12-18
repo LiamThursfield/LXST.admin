@@ -173,6 +173,8 @@ class TenantMenu
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_SETLISTS = 'setlists';
 
+    public const string MENU_MAIN_SECTION_DJ_ITEM_TAG_SETS = 'tag-sets';
+
     public const string MENU_MAIN_SECTION_DJ_ITEM_HISTORY = 'history';
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_REQUESTS = 'requests';

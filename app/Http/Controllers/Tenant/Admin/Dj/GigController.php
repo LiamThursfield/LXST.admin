@@ -17,6 +17,7 @@ use App\Models\Dj\Gig;
 use App\Models\Dj\GuestPass;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\SongList;
+use App\Models\Dj\TagSet;
 use App\Models\Settings\DjSettings;
 use App\Services\Dj\CurrentGig;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +54,9 @@ class GigController extends Controller
 
         return Inertia::render('admin/dj/gig/Create', [
             'defaultTimezone' => $settings->default_timezone,
+            // The default tag set's tags fill in a new gig's
+            'defaultTags' => TagSet::defaultTags(),
+            'tagSets' => $this->tagSets(),
             'defaults' => $this->defaults($settings),
             'requestsModes' => RequestsMode::asSelectItems(),
         ]);
@@ -81,6 +85,7 @@ class GigController extends Controller
                     'name' => $other->name,
                     'url' => route('admin.dj.gigs.edit', $other),
                 ]),
+            'tagSets' => $this->tagSets(),
             'defaults' => $this->defaults($settings),
             'requestsModes' => RequestsMode::asSelectItems(),
             'setlists' => SongList::query()->setlists()->where('gig_id', $gig->id)->withCount('items')->orderBy('name')->get()
@@ -151,6 +156,20 @@ class GigController extends Controller
             'show_tracklist' => $settings->show_tracklist,
             'tracklist_per_page' => $settings->tracklist_per_page,
             'tracklist_delay_minutes' => $settings->tracklist_delay_minutes,
+            'start_time_label' => $settings->default_start_time_label,
+            'end_time_label' => $settings->default_end_time_label,
         ];
+    }
+
+    /**
+     * The tag sets a gig's tags can be added from
+     *
+     * @return list<array{name: string, tags: list<string>}>
+     */
+    protected function tagSets(): array
+    {
+        return array_values(TagSet::query()->ordered()->get()
+            ->map(fn (TagSet $set) => ['name' => $set->name, 'tags' => $set->tags])
+            ->all());
     }
 }

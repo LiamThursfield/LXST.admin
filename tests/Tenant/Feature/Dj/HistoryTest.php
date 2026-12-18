@@ -101,7 +101,9 @@ test('a gig can be created from sessions, running from the first to the last', f
         ->and($gig->ends_at->toIso8601String())->toBe('2026-09-02T00:00:00+00:00')
         ->and($gig->timezone)->toBe(app(DjSettings::class)->default_timezone)
         ->and($gig->name)->toStartWith('Set on ')
-        ->and($gig->historySessions()->count())->toBe(2);
+        ->and($gig->historySessions()->count())->toBe(2)
+        // Not every set is a public gig, so it stays off the website until chosen
+        ->and($gig->is_listed)->toBeFalse();
 
     $this->post(route('admin.dj.history.bulk.create-gig'), ['session_ids' => [$sessions->first()->id], 'name' => 'Birthday'])
         ->assertRedirect();

@@ -19,12 +19,14 @@ import type {
     PlayedTrackData,
     RequestDefaults,
     SelectItem,
+    TagSetOption,
 } from '@/types';
 
 const props = defineProps<{
     gig: { data: GigData };
     overlaps: Array<{ id: number; name: string; url: string }>;
     defaults: RequestDefaults;
+    tagSets: TagSetOption[];
     requestsModes: SelectItem[];
     setlists: Array<{
         id: number;
@@ -94,6 +96,7 @@ function newSetlist() {
     <GigForm
         :gig="gig"
         :defaults="defaults"
+        :tag-sets="tagSets"
         :requests-modes="requestsModes"
         :extra-tabs="extraTabs"
     >

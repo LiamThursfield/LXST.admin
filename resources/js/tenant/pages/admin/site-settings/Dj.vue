@@ -22,6 +22,8 @@ const props = defineProps<{
         show_tracklist: boolean;
         tracklist_per_page: number;
         tracklist_delay_minutes: number;
+        default_start_time_label: string | null;
+        default_end_time_label: string | null;
     };
     requestsModes: SelectItem[];
     canManage: boolean;
@@ -32,6 +34,8 @@ const { trans } = useTrans();
 const form = useForm({
     ...props.settings,
     request_page_url: props.settings.request_page_url ?? '',
+    default_start_time_label: props.settings.default_start_time_label ?? '',
+    default_end_time_label: props.settings.default_end_time_label ?? '',
 });
 
 const timezones = computed(() =>
@@ -282,6 +286,47 @@ function onSubmit() {
                                 />
                             </UFormField>
                         </div>
+                    </SettingsRow>
+
+                    <SettingsRow
+                        :label="trans('dj.settings.rows.website')"
+                        :description="trans('dj.settings.rows.website_help')"
+                    >
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <UFormField
+                                :label="
+                                    trans(
+                                        'dj.settings.fields.default_start_time_label',
+                                    )
+                                "
+                                :error="form.errors.default_start_time_label"
+                            >
+                                <UInput
+                                    v-model="form.default_start_time_label"
+                                    class="w-full"
+                                />
+                            </UFormField>
+                            <UFormField
+                                :label="
+                                    trans(
+                                        'dj.settings.fields.default_end_time_label',
+                                    )
+                                "
+                                :error="form.errors.default_end_time_label"
+                            >
+                                <UInput
+                                    v-model="form.default_end_time_label"
+                                    class="w-full"
+                                />
+                            </UFormField>
+                        </div>
+                        <p class="text-muted text-sm">
+                            {{
+                                trans(
+                                    'dj.settings.fields.default_time_label_help',
+                                )
+                            }}
+                        </p>
                     </SettingsRow>
                 </fieldset>
             </form>

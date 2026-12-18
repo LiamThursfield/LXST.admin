@@ -41,6 +41,8 @@ class DjSettingsUpdateRequest extends FormRequest
             'show_tracklist' => ['required', 'boolean'],
             'tracklist_per_page' => ['required', 'integer', 'min:1', 'max:50'],
             'tracklist_delay_minutes' => ['required', 'integer', 'min:0', 'max:60'],
+            'default_start_time_label' => ['nullable', Rule::string()->max(30)],
+            'default_end_time_label' => ['nullable', Rule::string()->max(30)],
         ];
     }
 
@@ -57,6 +59,8 @@ class DjSettingsUpdateRequest extends FormRequest
             'max_pending_requests' => __('dj.request_settings.fields.max_pending_requests'),
             'tracklist_per_page' => __('dj.request_settings.fields.tracklist_per_page'),
             'tracklist_delay_minutes' => __('dj.request_settings.fields.tracklist_delay_minutes'),
+            'default_start_time_label' => __('dj.settings.fields.default_start_time_label'),
+            'default_end_time_label' => __('dj.settings.fields.default_end_time_label'),
         ];
     }
 }
