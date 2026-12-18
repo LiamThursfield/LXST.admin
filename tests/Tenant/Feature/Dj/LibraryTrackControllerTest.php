@@ -81,6 +81,13 @@ test('tracks can be filtered by library, artist and genre', function () {
         ->and(listedTitles($this, ['filter' => ['genre' => 'House']]))->toBe(['Elsewhere', 'Home house']);
 });
 
+test('tracks can be filtered by a genre with a comma in it', function () {
+    LibraryTrack::factory()->for($this->library)->create(['title' => 'Minimal one', 'genre' => 'Techno, Minimal']);
+    LibraryTrack::factory()->for($this->library)->create(['title' => 'Techno one', 'genre' => 'Techno']);
+
+    expect(listedTitles($this, ['filter' => ['genre' => 'Techno, Minimal']]))->toBe(['Minimal one']);
+});
+
 test('tracks can be filtered by key, optionally with the keys that mix well with it', function () {
     foreach (['8A' => 'A minor', '9A' => 'E minor', '8B' => 'C major', '3A' => 'B flat minor'] as $key => $title) {
         LibraryTrack::factory()->for($this->library)->create(['title' => $title, 'key' => MusicalKey::from($key)]);
@@ -174,6 +181,15 @@ test('artists are listed with their track counts, and link to their tracks', fun
 
     $this->get(route('admin.dj.artists.index', ['filter' => ['search' => 'bic'], 'sort' => '-tracks_count']))
         ->assertInertia(fn (Assert $page) => $page->has('artists.data', 1)->where('artists.data.0.name', 'Bicep'));
+});
+
+test('artists can be searched for a name with a comma in it', function () {
+    LibraryArtist::factory()->for($this->library)->create(['name' => 'Earth, Wind & Fire']);
+    LibraryArtist::factory()->for($this->library)->create(['name' => 'Earth']);
+
+    $this->get(route('admin.dj.artists.index', ['filter' => ['search' => 'earth, wind']]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('artists.data', 1)->where('artists.data.0.name', 'Earth, Wind & Fire'));
 });
 
 test('users without library permissions cannot browse the library', function () {

@@ -19,8 +19,8 @@ class ContactIndexQuery
         return QueryBuilder::for(Contact::class, $request)
             ->allowedFilters(
                 // Matches the name, email or telephone
-                AllowedFilter::callback('search', function (Builder $query, mixed $value) {
-                    $term = '%'.(is_array($value) ? implode(' ', $value) : (string) $value).'%';
+                AllowedFilter::callback('search', function (Builder $query, string $value) {
+                    $term = "%{$value}%";
 
                     $query->where(fn (Builder $query) => $query
                         ->where('first_name', 'like', $term)
@@ -28,7 +28,7 @@ class ContactIndexQuery
                         ->orWhere('email', 'like', $term)
                         ->orWhere('telephone', 'like', $term)
                     );
-                }),
+                })->delimiter(''),
                 AllowedFilter::exact('is_spam'),
                 AllowedFilter::trashed(),
             )

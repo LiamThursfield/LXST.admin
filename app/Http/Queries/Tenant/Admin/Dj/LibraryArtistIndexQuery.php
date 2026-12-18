@@ -23,7 +23,7 @@ class LibraryArtistIndexQuery
 
         return QueryBuilder::for($query, $request)
             ->allowedFilters(
-                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('name', "%{$value}%")),
+                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('name', "%{$value}%"))->delimiter(''),
                 AllowedFilter::exact('library_id'),
                 AllowedFilter::callback('hidden', function (Builder $query, mixed $value): void {
                     if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {

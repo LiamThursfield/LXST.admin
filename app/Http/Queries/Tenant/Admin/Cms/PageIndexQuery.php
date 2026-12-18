@@ -32,7 +32,7 @@ class PageIndexQuery
                 // Matches the name or the URL
                 AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->where(
                     fn (Builder $query) => $query->whereLike('cms_pages.name', "%{$value}%")->orWhereLike('cms_urls.url_full', "%{$value}%")
-                )),
+                ))->delimiter(''),
                 AllowedFilter::callback('status', function (Builder $query, string $value): void {
                     $query->whereHas('url', function (Builder $query) use ($value): void {
                         /** @var Builder<Url> $query */

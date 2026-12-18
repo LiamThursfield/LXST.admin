@@ -18,7 +18,7 @@ class ApiTokenIndexQuery
     {
         return QueryBuilder::for(ApiToken::query()->with('tokenable'), $request)
             ->allowedFilters(
-                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('name', "%{$value}%")),
+                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('name', "%{$value}%"))->delimiter(''),
             )
             ->defaultSort('-created_at')
             ->allowedSorts(

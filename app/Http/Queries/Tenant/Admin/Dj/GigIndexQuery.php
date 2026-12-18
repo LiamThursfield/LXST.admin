@@ -33,7 +33,7 @@ class GigIndexQuery
                 AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->where(fn (Builder $query) => $query
                     ->whereLike('name', "%{$value}%")
                     ->orWhereLike('venue', "%{$value}%")
-                    ->orWhereLike('location', "%{$value}%"))),
+                    ->orWhereLike('location', "%{$value}%")))->delimiter(''),
                 // Applied above
                 AllowedFilter::callback('when', fn () => null),
             )

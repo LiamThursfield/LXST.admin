@@ -37,7 +37,7 @@ class SongIndexQuery
                         ->whereLike('title', "%{$value}%")
                         ->orWhereHas('artist', fn (Builder $artist) => $artist->whereLike('name', "%{$value}%"))
                     );
-                }),
+                })->delimiter(''),
                 AllowedFilter::exact('artist_id', 'canonical_artist_id'),
                 AllowedFilter::callback('verified', fn (Builder $query, string $value) => $value === 'yes'
                     ? $query->whereNotNull('verified_at')

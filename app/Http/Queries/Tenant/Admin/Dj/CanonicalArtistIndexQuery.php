@@ -23,7 +23,7 @@ class CanonicalArtistIndexQuery
 
         return QueryBuilder::for($query, $request)
             ->allowedFilters(
-                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('name', "%{$value}%")),
+                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('name', "%{$value}%"))->delimiter(''),
                 AllowedFilter::callback('verified', fn (Builder $query, string $value) => $value === 'yes'
                     ? $query->whereNotNull('verified_at')
                     : $query->whereNull('verified_at')),
