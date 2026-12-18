@@ -268,7 +268,7 @@ return [
         'mcp:crm:forms' => 'MCP: read and edit CRM forms (live)',
         'mcp:dj:history' => 'MCP: link DJ play history to gigs',
         'mcp:dj:matching' => 'MCP: review DJ song and artist matches',
-        'mcp:dj:merge' => 'MCP: merge DJ songs and artists (can\'t be undone)',
+        'mcp:dj:merge' => 'MCP: merge and clean up DJ songs and artists (can\'t be undone)',
         'mcp:dj:setlists' => 'MCP: read and edit DJ setlists',
     ],
 

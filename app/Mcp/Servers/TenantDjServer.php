@@ -4,6 +4,9 @@ namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\Dj\AddManualPlay;
 use App\Mcp\Tools\Dj\AddToSetlist;
+use App\Mcp\Tools\Dj\AssignLibraryArtists;
+use App\Mcp\Tools\Dj\AssignLibraryTracks;
+use App\Mcp\Tools\Dj\CleanUpSongs;
 use App\Mcp\Tools\Dj\CreateGigFromSessions;
 use App\Mcp\Tools\Dj\CreateSetlist;
 use App\Mcp\Tools\Dj\DismissMatch;
@@ -22,12 +25,17 @@ use App\Mcp\Tools\Dj\ListMatchSuggestions;
 use App\Mcp\Tools\Dj\ListSetlists;
 use App\Mcp\Tools\Dj\MergeArtists;
 use App\Mcp\Tools\Dj\MergeSongs;
+use App\Mcp\Tools\Dj\RematchLibrary;
 use App\Mcp\Tools\Dj\RemoveFromSetlist;
 use App\Mcp\Tools\Dj\RemoveManualPlay;
 use App\Mcp\Tools\Dj\ReorderSetlist;
 use App\Mcp\Tools\Dj\SearchArtists;
+use App\Mcp\Tools\Dj\SearchLibraryArtists;
+use App\Mcp\Tools\Dj\SearchLibraryTracks;
 use App\Mcp\Tools\Dj\SearchSongs;
+use App\Mcp\Tools\Dj\SetHiddenFromRequests;
 use App\Mcp\Tools\Dj\SetSessionsInStats;
+use App\Mcp\Tools\Dj\SetVerified;
 use App\Mcp\Tools\Dj\SplitLibraryTrack;
 use App\Mcp\Tools\Dj\SuggestGigLinks;
 use App\Mcp\Tools\Dj\SuggestNewGigs;
@@ -65,7 +73,9 @@ use Laravel\Mcp\Server\Attributes\Version;
 
     - A DJ's libraries (e.g. a laptop and a backup USB) each have their own tracks and artists. Each library track is counted as one song, and each library artist as one artist, so a song played from either library counts once. Matching does this automatically by title and name, ignoring case, punctuation, featured artists and version tags like "(Clean)" or "(Intro)".
     - list_match_suggestions finds songs and artists with very alike names that weren't matched: often typos or spellings, but also different songs (a remix, "Part 2"). Check a pair with get_song or get_artist (their library tracks, BPM and length) before acting. Merge real duplicates with merge_songs or merge_artists, keeping the verified record or the better-named one. Dismiss pairs that aren't the same with dismiss_match. Ask the user about pairs you can't tell apart.
-    - Merging can't be undone, so it has its own ability. A library track matched to the wrong song can be given its own with split_library_track.
+    - Merging can't be undone, so it has its own ability, with rematch_library (the automatic rules, run again) and clean_up_songs (deleting songs and artists nothing is counted as any more; it lists them first, and only deletes with confirm once the user agrees). A library track matched to the wrong song can be given its own with split_library_track.
+    - search_library_tracks finds tracks as each library has them, including unmatched ones (counted as no song). assign_library_tracks counts tracks as an existing or a new song, and assign_library_artists does the same for library artists.
+    - set_verified marks records a person has checked, so matching never changes them; set_hidden_from_requests keeps songs or artists out of song request search, e.g. intros and sound effects.
     - update_song and update_artist correct names and details. Saving verifies the record, so matching never changes it back; only change what you're sure of, such as casing or "feat." formatting.
     - Changes show straight away in stats and in song request search.
 
@@ -122,7 +132,15 @@ class TenantDjServer extends Server
         SplitLibraryTrack::class,
         UpdateSong::class,
         UpdateArtist::class,
+        SearchLibraryTracks::class,
+        SearchLibraryArtists::class,
+        AssignLibraryTracks::class,
+        AssignLibraryArtists::class,
+        SetVerified::class,
+        SetHiddenFromRequests::class,
         MergeSongs::class,
         MergeArtists::class,
+        RematchLibrary::class,
+        CleanUpSongs::class,
     ];
 }
