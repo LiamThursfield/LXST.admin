@@ -26,6 +26,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.9",
         "league/flysystem-aws-s3-v3": "^3.35",
+        "sentry/sentry-laravel": "^4.32",
         "spatie/laravel-data": "*",
         "spatie/laravel-permission": "^7.3",
         "spatie/laravel-query-builder": "^7.2",
