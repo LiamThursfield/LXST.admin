@@ -41,6 +41,9 @@ enum ApiTokenAbility: string
     /** MCP: merging songs and artists, which can't be undone */
     case McpDjMerge = 'mcp:dj:merge';
 
+    /** MCP: reading and editing setlists (private ones are created; public ones' songs change live) */
+    case McpDjSetlists = 'mcp:dj:setlists';
+
     /**
      * The abilities for the MCP server (`/api/mcp`)
      *

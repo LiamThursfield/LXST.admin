@@ -2,17 +2,29 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\Dj\AddManualPlay;
+use App\Mcp\Tools\Dj\AddToSetlist;
 use App\Mcp\Tools\Dj\CreateGigFromSessions;
+use App\Mcp\Tools\Dj\CreateSetlist;
 use App\Mcp\Tools\Dj\DismissMatch;
+use App\Mcp\Tools\Dj\DuplicateSetlist;
 use App\Mcp\Tools\Dj\GetArtist;
+use App\Mcp\Tools\Dj\GetGig;
+use App\Mcp\Tools\Dj\GetGigStats;
 use App\Mcp\Tools\Dj\GetHistorySession;
+use App\Mcp\Tools\Dj\GetSetlist;
 use App\Mcp\Tools\Dj\GetSong;
+use App\Mcp\Tools\Dj\GetTopPlayed;
 use App\Mcp\Tools\Dj\LinkSessions;
 use App\Mcp\Tools\Dj\ListGigs;
 use App\Mcp\Tools\Dj\ListHistorySessions;
 use App\Mcp\Tools\Dj\ListMatchSuggestions;
+use App\Mcp\Tools\Dj\ListSetlists;
 use App\Mcp\Tools\Dj\MergeArtists;
 use App\Mcp\Tools\Dj\MergeSongs;
+use App\Mcp\Tools\Dj\RemoveFromSetlist;
+use App\Mcp\Tools\Dj\RemoveManualPlay;
+use App\Mcp\Tools\Dj\ReorderSetlist;
 use App\Mcp\Tools\Dj\SearchArtists;
 use App\Mcp\Tools\Dj\SearchSongs;
 use App\Mcp\Tools\Dj\SetSessionsInStats;
@@ -22,6 +34,8 @@ use App\Mcp\Tools\Dj\SuggestNewGigs;
 use App\Mcp\Tools\Dj\UnlinkSessions;
 use App\Mcp\Tools\Dj\UpdateArtist;
 use App\Mcp\Tools\Dj\UpdateGig;
+use App\Mcp\Tools\Dj\UpdateSetlist;
+use App\Mcp\Tools\Dj\UpdateSetlistItem;
 use App\Mcp\Tools\Dj\UpdateSong;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
@@ -30,13 +44,13 @@ use Laravel\Mcp\Server\Attributes\Version;
 
 /**
  * The tenant's DJ MCP server (`POST /api/mcp/dj` on the tenant's domain), for an AI assistant to
- * tidy up a DJ's play history and their songs and artists with a tenant API token. Tools are listed the same way as on the
+ * tidy up a DJ's play history and their songs and artists, and plan setlists, with a tenant API token. Tools are listed the same way as on the
  * content server (see McpTool). See docs/api/mcp.md.
  */
 #[Name('LXST.admin DJ')]
 #[Version('1.0.0')]
 #[Instructions(<<<'MARKDOWN'
-    Manages a DJ's data in LXST.admin: matching the sets they played to their gigs, and tidying up the songs and artists their libraries' tracks are counted as.
+    Manages a DJ's data in LXST.admin: matching the sets they played to their gigs, tidying up the songs and artists their libraries' tracks are counted as, and planning setlists.
 
     Play history and gigs:
 
@@ -45,6 +59,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Not every session is a gig: practice at home stays unlinked, and set_sessions_in_stats can leave it out of stats (which also stops it being suggested). Check a session's plays with get_history_session when unsure, and ask the user about sessions you can't place.
     - A gig can run past midnight, and times are in UTC; each gig has its own timezone, and the DJ's default timezone is given with the sessions. Name a new gig after its venue or event when the user tells you; otherwise it's named after its date. update_gig fills in a gig's venue, location and notes, or renames it.
     - Linking, unlinking and creating gigs change what a gig shows straight away. Nothing is deleted: a session linked to the wrong gig can be unlinked or linked again.
+    - get_gig shows what a gig played; add_manual_play adds songs played on other gear, and remove_manual_play takes back only those. get_gig_stats and get_top_played (the most played songs and artists between two days) help plan from what went down well.
 
     Songs and artists:
 
@@ -53,6 +68,13 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Merging can't be undone, so it has its own ability. A library track matched to the wrong song can be given its own with split_library_track.
     - update_song and update_artist correct names and details. Saving verifies the record, so matching never changes it back; only change what you're sure of, such as casing or "feat." formatting.
     - Changes show straight away in stats and in song request search.
+
+    Setlists:
+
+    - A setlist is a planned list of songs for a gig, e.g. a wedding's: each song is a must_play, a maybe or a do_not_play, with an optional note. Songs come from the library (search_songs) or are custom (an artist, and maybe a title) when the DJ doesn't have them yet.
+    - Setlists made here are private. A person makes one public in the admin, for the gig's guests to see; songs added to a public setlist show to them straight away.
+    - Guests with a guest pass can add songs too. Only a person can remove those, so change their type instead if they shouldn't be played.
+    - duplicate_setlist copies a setlist as a starting point, e.g. for a repeat booking.
 
     - Every call is logged for the site's owners to review.
     MARKDOWN)]
@@ -68,6 +90,9 @@ class TenantDjServer extends Server
      */
     protected array $tools = [
         ListGigs::class,
+        GetGig::class,
+        GetGigStats::class,
+        GetTopPlayed::class,
         ListHistorySessions::class,
         GetHistorySession::class,
         SuggestNewGigs::class,
@@ -77,6 +102,17 @@ class TenantDjServer extends Server
         CreateGigFromSessions::class,
         UpdateGig::class,
         SetSessionsInStats::class,
+        AddManualPlay::class,
+        RemoveManualPlay::class,
+        ListSetlists::class,
+        GetSetlist::class,
+        CreateSetlist::class,
+        UpdateSetlist::class,
+        DuplicateSetlist::class,
+        AddToSetlist::class,
+        UpdateSetlistItem::class,
+        RemoveFromSetlist::class,
+        ReorderSetlist::class,
         ListMatchSuggestions::class,
         SearchSongs::class,
         GetSong::class,

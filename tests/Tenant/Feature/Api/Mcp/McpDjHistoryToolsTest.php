@@ -51,8 +51,9 @@ function djCall(mixed $test, string $tool, array $arguments = []): array
 
 test('the DJ server lists the history tools for a token with the ability, and the content server doesn\'t', function () {
     expect(mcpToolNames($this, $this->token, 'api.mcp.dj'))->toBe([
-        'create_gig_from_sessions', 'get_history_session', 'link_sessions', 'list_gigs', 'list_history_sessions',
-        'set_sessions_in_stats', 'suggest_gig_links', 'suggest_new_gigs', 'unlink_sessions', 'update_gig',
+        'add_manual_play', 'create_gig_from_sessions', 'get_gig', 'get_gig_stats', 'get_history_session', 'get_top_played',
+        'link_sessions', 'list_gigs', 'list_history_sessions', 'remove_manual_play', 'set_sessions_in_stats',
+        'suggest_gig_links', 'suggest_new_gigs', 'unlink_sessions', 'update_gig',
     ])
         ->and(mcpToolNames($this, $this->token))->toBe([])
         ->and(mcpToolNames($this, mcpToken($this->user, [ApiTokenAbility::McpCmsRead]), 'api.mcp.dj'))->toBe([]);
@@ -62,7 +63,7 @@ test('a user who can only view gigs gets the read tools, and none without the DJ
     $viewer = $this->createUserWithPermissions([SettingsPermission::ManageApiTokens, DjPermission::ViewGigs]);
 
     expect(mcpToolNames($this, mcpToken($viewer, [ApiTokenAbility::McpDjHistory]), 'api.mcp.dj'))->toBe([
-        'get_history_session', 'list_gigs', 'list_history_sessions', 'suggest_gig_links', 'suggest_new_gigs',
+        'get_gig', 'get_history_session', 'list_gigs', 'list_history_sessions', 'suggest_gig_links', 'suggest_new_gigs',
     ]);
 
     tenant()->update(['modules' => [TenantModule::Cms]]);

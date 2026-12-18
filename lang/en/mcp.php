@@ -14,6 +14,8 @@ return [
         'removes_fields' => 'Removing fields isn\'t possible through MCP, as it deletes their content. Keep these fields in the list: :fields. A person can remove them in the admin.',
         'removes_sections' => 'Removing sections isn\'t possible through MCP. Keep these sections in the list: :sections. A person can remove them in the admin.',
         'id_or_slug' => 'Give either the id or the slug.',
+        'guest_setlist_item' => 'A guest added this song with a guest pass, so only a person can remove it in the admin. Change its type instead, e.g. to do_not_play.',
+        'imported_play' => 'This play was imported from Rekordbox, so it comes back on the next import. Only plays added by hand can be removed; unlink the session instead.',
     ],
 
     'activity' => [
