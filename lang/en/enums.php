@@ -267,6 +267,8 @@ return [
         'mcp:cms:publish' => 'MCP: publish pages',
         'mcp:crm:forms' => 'MCP: read and edit CRM forms (live)',
         'mcp:dj:history' => 'MCP: link DJ play history to gigs',
+        'mcp:dj:matching' => 'MCP: review DJ song and artist matches',
+        'mcp:dj:merge' => 'MCP: merge DJ songs and artists (can\'t be undone)',
     ],
 
     'mcp_outcome' => [

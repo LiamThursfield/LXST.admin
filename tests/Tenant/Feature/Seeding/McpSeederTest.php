@@ -40,12 +40,12 @@ test('running the MCP seeder again creates nothing new', function () {
         ->and(McpAuditLog::count())->toBe($logs);
 });
 
-test('on a site with the DJ module, the seeded token can link play history to gigs', function () {
-    expect(McpSeeder::token()->abilities)->toContain('mcp:dj:history');
+test('on a site with the DJ module, the seeded token can link play history to gigs and review matches, but not merge', function () {
+    expect(McpSeeder::token()->abilities)->toContain('mcp:dj:history', 'mcp:dj:matching')->not->toContain('mcp:dj:merge');
 
     ApiToken::query()->delete();
     tenant()->update(['modules' => [TenantModule::Cms]]);
     app(McpSeeder::class)->run($this->user);
 
-    expect(McpSeeder::token()->abilities)->not->toContain('mcp:dj:history');
+    expect(McpSeeder::token()->abilities)->not->toContain('mcp:dj:history')->not->toContain('mcp:dj:matching');
 });

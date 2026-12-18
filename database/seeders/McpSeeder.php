@@ -15,7 +15,8 @@ use Illuminate\Database\Seeder;
  * A token for trying the MCP server (docs/api/mcp.md) straight after a reset, e.g. by connecting
  * Claude Code to the local site, and some MCP activity to show in Site settings › API tokens. The
  * token can read and draft content, and change templates and menus, but not publish. With the DJ
- * module, it can also link play history to gigs on the DJ server. Its value is
+ * module, it can also link play history to gigs and review song matches (but not merge them) on
+ * the DJ server. Its value is
  * fixed, like the role users' passwords, so a local MCP client config keeps working. It's a local
  * test token only.
  *
@@ -38,7 +39,8 @@ class McpSeeder extends Seeder
     ];
 
     /**
-     * The token's abilities: the DJ server's too when the site has the DJ module
+     * The token's abilities: the DJ server's too when the site has the DJ module, but not merging,
+     * which can't be undone
      *
      * @return list<ApiTokenAbility>
      */
@@ -47,7 +49,7 @@ class McpSeeder extends Seeder
         $tenant = tenant();
 
         return $tenant instanceof Tenant && $tenant->hasModule(TenantModule::Dj)
-            ? [...self::ABILITIES, ApiTokenAbility::McpDjHistory]
+            ? [...self::ABILITIES, ApiTokenAbility::McpDjHistory, ApiTokenAbility::McpDjMatching]
             : self::ABILITIES;
     }
 

@@ -67,6 +67,7 @@ function mcpUser(mixed $test): User
         CmsPermission::ViewStructure, CmsPermission::ManageStructure,
         CrmPermission::ViewForms, CrmPermission::ManageForms,
         DjPermission::ViewGigs, DjPermission::ManageGigs,
+        DjPermission::ViewLibrary, DjPermission::ManageLibrary,
     ]);
 }
 
