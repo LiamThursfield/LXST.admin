@@ -120,6 +120,17 @@ A setlist is a planned list of songs for a gig, as on the admin's **DJ › Setli
 - On a public setlist, songs added, changed or reordered show to guests straight away.
 - `remove_from_setlist` can't remove songs guests added with a guest pass: a person removes those in the admin, or the assistant changes their type with `update_setlist_item`. Setlists themselves can't be deleted.
 
+### Prompts
+
+The DJ server also offers prompts: step-by-step instructions for common jobs, which clients such as Claude Code show as slash commands (e.g. `/mcp__lxst-dj__match_gigs`). A prompt is only listed when the token can use every tool it needs, and it mentions optional tools (merging, top played, setlists) only when the token can use them. Prompts change nothing themselves: the assistant still calls the tools, and checks with the user before anything unclear or permanent.
+
+| Prompt | Arguments | Needs |
+| --- | --- | --- |
+| `match_gigs` | `since` (optional date) | `mcp:dj:history` |
+| `tidy_songs` | none | `mcp:dj:matching` (merges with `mcp:dj:merge` too) |
+| `plan_setlist` | `brief` (required) | `mcp:dj:setlists` and `mcp:dj:matching` |
+| `gig_recap` | `gig` (optional name, venue or date) | `mcp:dj:history` (compares with the setlist with `mcp:dj:setlists` too) |
+
 The local MCP token (above) has `mcp:dj:history`, `mcp:dj:matching` and `mcp:dj:setlists`, but not `mcp:dj:merge`, on sites with the DJ module.
 
 ## What the tools can and can't do

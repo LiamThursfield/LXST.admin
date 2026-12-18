@@ -2,6 +2,11 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Prompts\Dj\GigRecap;
+use App\Mcp\Prompts\Dj\MatchGigs;
+use App\Mcp\Prompts\Dj\PlanSetlist;
+use App\Mcp\Prompts\Dj\TidySongs;
+use App\Mcp\Prompts\McpPrompt;
 use App\Mcp\Tools\Dj\AddManualPlay;
 use App\Mcp\Tools\Dj\AddToSetlist;
 use App\Mcp\Tools\Dj\AssignLibraryArtists;
@@ -86,6 +91,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Guests with a guest pass can add songs too. Only a person can remove those, so change their type instead if they shouldn't be played.
     - duplicate_setlist copies a setlist as a starting point, e.g. for a repeat booking.
 
+    - Prompts (match_gigs, tidy_songs, plan_setlist, gig_recap) walk through common jobs step by step.
     - Every call is logged for the site's owners to review.
     MARKDOWN)]
 class TenantDjServer extends Server
@@ -142,5 +148,17 @@ class TenantDjServer extends Server
         MergeArtists::class,
         RematchLibrary::class,
         CleanUpSongs::class,
+    ];
+
+    /**
+     * Prompts for common jobs, each listed only when the token can use the tools it needs (see McpPrompt)
+     *
+     * @var array<int, class-string<McpPrompt>>
+     */
+    protected array $prompts = [
+        MatchGigs::class,
+        TidySongs::class,
+        PlanSetlist::class,
+        GigRecap::class,
     ];
 }
