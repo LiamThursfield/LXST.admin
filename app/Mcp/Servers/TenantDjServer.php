@@ -3,15 +3,26 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\Dj\CreateGigFromSessions;
+use App\Mcp\Tools\Dj\DismissMatch;
+use App\Mcp\Tools\Dj\GetArtist;
 use App\Mcp\Tools\Dj\GetHistorySession;
+use App\Mcp\Tools\Dj\GetSong;
 use App\Mcp\Tools\Dj\LinkSessions;
 use App\Mcp\Tools\Dj\ListGigs;
 use App\Mcp\Tools\Dj\ListHistorySessions;
+use App\Mcp\Tools\Dj\ListMatchSuggestions;
+use App\Mcp\Tools\Dj\MergeArtists;
+use App\Mcp\Tools\Dj\MergeSongs;
+use App\Mcp\Tools\Dj\SearchArtists;
+use App\Mcp\Tools\Dj\SearchSongs;
 use App\Mcp\Tools\Dj\SetSessionsInStats;
+use App\Mcp\Tools\Dj\SplitLibraryTrack;
 use App\Mcp\Tools\Dj\SuggestGigLinks;
 use App\Mcp\Tools\Dj\SuggestNewGigs;
 use App\Mcp\Tools\Dj\UnlinkSessions;
+use App\Mcp\Tools\Dj\UpdateArtist;
 use App\Mcp\Tools\Dj\UpdateGig;
+use App\Mcp\Tools\Dj\UpdateSong;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -19,19 +30,30 @@ use Laravel\Mcp\Server\Attributes\Version;
 
 /**
  * The tenant's DJ MCP server (`POST /api/mcp/dj` on the tenant's domain), for an AI assistant to
- * tidy up a DJ's play history with a tenant API token. Tools are listed the same way as on the
+ * tidy up a DJ's play history and their songs and artists with a tenant API token. Tools are listed the same way as on the
  * content server (see McpTool). See docs/api/mcp.md.
  */
 #[Name('LXST.admin DJ')]
 #[Version('1.0.0')]
 #[Instructions(<<<'MARKDOWN'
-    Manages a DJ's play history in LXST.admin: matching the sets they played to their gigs.
+    Manages a DJ's data in LXST.admin: matching the sets they played to their gigs, and tidying up the songs and artists their libraries' tracks are counted as.
+
+    Play history and gigs:
 
     - A history session is one Rekordbox history playlist: the tracks played between opening and closing Rekordbox. Imports bring them in; live sessions come from the now-playing tool. A gig's played tracks are the plays of the sessions linked to it.
     - Rekordbox starts a new session whenever it's relaunched, so one gig is often several sessions. suggest_new_gigs groups unlinked sessions close together; suggest_gig_links finds unlinked sessions played during an existing gig. Start with those, then list_history_sessions with linked "unlinked" for anything left.
     - Not every session is a gig: practice at home stays unlinked, and set_sessions_in_stats can leave it out of stats (which also stops it being suggested). Check a session's plays with get_history_session when unsure, and ask the user about sessions you can't place.
     - A gig can run past midnight, and times are in UTC; each gig has its own timezone, and the DJ's default timezone is given with the sessions. Name a new gig after its venue or event when the user tells you; otherwise it's named after its date. update_gig fills in a gig's venue, location and notes, or renames it.
     - Linking, unlinking and creating gigs change what a gig shows straight away. Nothing is deleted: a session linked to the wrong gig can be unlinked or linked again.
+
+    Songs and artists:
+
+    - A DJ's libraries (e.g. a laptop and a backup USB) each have their own tracks and artists. Each library track is counted as one song, and each library artist as one artist, so a song played from either library counts once. Matching does this automatically by title and name, ignoring case, punctuation, featured artists and version tags like "(Clean)" or "(Intro)".
+    - list_match_suggestions finds songs and artists with very alike names that weren't matched: often typos or spellings, but also different songs (a remix, "Part 2"). Check a pair with get_song or get_artist (their library tracks, BPM and length) before acting. Merge real duplicates with merge_songs or merge_artists, keeping the verified record or the better-named one. Dismiss pairs that aren't the same with dismiss_match. Ask the user about pairs you can't tell apart.
+    - Merging can't be undone, so it has its own ability. A library track matched to the wrong song can be given its own with split_library_track.
+    - update_song and update_artist correct names and details. Saving verifies the record, so matching never changes it back; only change what you're sure of, such as casing or "feat." formatting.
+    - Changes show straight away in stats and in song request search.
+
     - Every call is logged for the site's owners to review.
     MARKDOWN)]
 class TenantDjServer extends Server
@@ -55,5 +77,16 @@ class TenantDjServer extends Server
         CreateGigFromSessions::class,
         UpdateGig::class,
         SetSessionsInStats::class,
+        ListMatchSuggestions::class,
+        SearchSongs::class,
+        GetSong::class,
+        SearchArtists::class,
+        GetArtist::class,
+        DismissMatch::class,
+        SplitLibraryTrack::class,
+        UpdateSong::class,
+        UpdateArtist::class,
+        MergeSongs::class,
+        MergeArtists::class,
     ];
 }
