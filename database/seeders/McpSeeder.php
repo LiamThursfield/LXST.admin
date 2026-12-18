@@ -48,7 +48,7 @@ class McpSeeder extends Seeder
         $tenant = tenant();
 
         return $tenant instanceof Tenant && $tenant->hasModule(TenantModule::Dj)
-            ? [...self::ABILITIES, ApiTokenAbility::McpDjHistory, ApiTokenAbility::McpDjMatching, ApiTokenAbility::McpDjSetlists]
+            ? [...self::ABILITIES, ApiTokenAbility::McpDjHistory, ApiTokenAbility::McpDjMatching, ApiTokenAbility::McpDjSetlists, ApiTokenAbility::McpDjRequests]
             : self::ABILITIES;
     }
 

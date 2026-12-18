@@ -69,6 +69,7 @@ function mcpUser(mixed $test): User
         DjPermission::ViewGigs, DjPermission::ManageGigs,
         DjPermission::ViewLibrary, DjPermission::ManageLibrary,
         DjPermission::ManageSetlists, DjPermission::ViewStats,
+        DjPermission::ManageRequests,
     ]);
 }
 

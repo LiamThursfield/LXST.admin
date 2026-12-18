@@ -35,7 +35,8 @@ function djPrompt(mixed $test, string $token, string $prompt, array $arguments =
 test('prompts are only listed when the token can use the tools they need', function (array $abilities, array $prompts) {
     expect(djPromptNames($this, mcpToken($this->user, $abilities)))->toBe($prompts);
 })->with([
-    'every ability' => [ApiTokenAbility::mcp(), ['gig_recap', 'match_gigs', 'plan_setlist', 'tidy_songs']],
+    'every ability' => [ApiTokenAbility::mcp(), ['gig_recap', 'match_gigs', 'plan_setlist', 'review_requests', 'tidy_songs']],
+    'requests' => [[ApiTokenAbility::McpDjRequests], ['review_requests']],
     'history' => [[ApiTokenAbility::McpDjHistory], ['gig_recap', 'match_gigs']],
     'matching' => [[ApiTokenAbility::McpDjMatching], ['tidy_songs']],
     'setlists without matching' => [[ApiTokenAbility::McpDjSetlists], []],
