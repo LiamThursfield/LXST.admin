@@ -23,7 +23,7 @@ class UserIndexQuery
                     fn (Builder $query) => $query->whereLike('first_name', "%{$value}%")
                         ->orWhereLike('last_name', "%{$value}%")
                         ->orWhereLike('email', "%{$value}%")
-                )),
+                ))->delimiter(''),
             )
             ->defaultSort('email')
             ->allowedSorts(

@@ -23,7 +23,7 @@ class TenantIndexQuery
                     fn (Builder $query) => $query->whereLike('name', "%{$value}%")
                         ->orWhereLike('id', "%{$value}%")
                         ->orWhereHas('domains', fn (Builder $query) => $query->whereLike('domain', "%{$value}%"))
-                )),
+                ))->delimiter(''),
                 AllowedFilter::callback('module', fn (Builder $query, string $value) => $query->whereJsonContains('modules', $value)),
             )
             ->defaultSort('name')

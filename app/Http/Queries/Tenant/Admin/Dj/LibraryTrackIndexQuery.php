@@ -34,10 +34,10 @@ class LibraryTrackIndexQuery
                         ->whereLike('title', "%{$value}%")
                         ->orWhereHas('artist', fn (Builder $artist) => $artist->whereLike('name', "%{$value}%"))
                     );
-                }),
+                })->delimiter(''),
                 AllowedFilter::exact('library_id'),
                 AllowedFilter::exact('artist_id', 'library_artist_id'),
-                AllowedFilter::exact('genre'),
+                AllowedFilter::exact('genre')->delimiter(''),
                 AllowedFilter::callback('key', function (Builder $query, string $value) use ($request): void {
                     $key = MusicalKey::from($value);
                     $keys = $request->boolean('filter.compatible') ? $key->compatible() : [$key];

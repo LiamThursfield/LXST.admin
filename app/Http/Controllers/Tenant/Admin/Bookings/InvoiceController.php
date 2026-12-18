@@ -38,10 +38,10 @@ class InvoiceController extends Controller
                         null => null,
                         default => $query->where('status', $value),
                     };
-                }),
+                })->delimiter(''),
                 AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->where(fn (Builder $query) => $query
                     ->where('number', 'like', "%{$value}%")
-                    ->orWhereHas('booking', fn (Builder $query) => $query->where('customer_name', 'like', "%{$value}%")))),
+                    ->orWhereHas('booking', fn (Builder $query) => $query->where('customer_name', 'like', "%{$value}%"))))->delimiter(''),
             )
             ->defaultSort('-id')
             ->paginate($request->integer('per_page', 15))

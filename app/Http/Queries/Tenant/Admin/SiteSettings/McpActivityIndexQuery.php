@@ -18,7 +18,7 @@ class McpActivityIndexQuery
     {
         return QueryBuilder::for(McpAuditLog::query()->with('apiToken', 'user'), $request)
             ->allowedFilters(
-                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('tool', "%{$value}%")),
+                AllowedFilter::callback('search', fn (Builder $query, string $value) => $query->whereLike('tool', "%{$value}%"))->delimiter(''),
                 AllowedFilter::exact('token', 'api_token_id'),
                 AllowedFilter::exact('outcome'),
             )
