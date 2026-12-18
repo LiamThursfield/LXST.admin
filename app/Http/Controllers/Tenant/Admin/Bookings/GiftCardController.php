@@ -41,7 +41,7 @@ class GiftCardController extends Controller
                     ->orWhere('recipient_name', 'like', "%{$value}%")
                     ->orWhere('purchaser_name', 'like', "%{$value}%")
                     ->orWhere('recipient_email', 'like', "%{$value}%")
-                    ->orWhere('purchaser_email', 'like', "%{$value}%"))),
+                    ->orWhere('purchaser_email', 'like', "%{$value}%")))->delimiter(''),
             )
             ->defaultSort('-id')
             ->paginate($request->integer('per_page', 15))
