@@ -8,6 +8,7 @@ use App\Enums\Dj\MergeAction;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalMerge;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\LibraryArtist;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\MatchDismissal;
 use App\Models\McpAuditLog;
@@ -53,10 +54,11 @@ test('merging has its own ability, apart from reviewing matches', function () {
     $reviewer = mcpToken($this->user, [ApiTokenAbility::McpDjMatching]);
 
     expect(mcpToolNames($this, $reviewer, 'api.mcp.dj'))->toBe([
-        'dismiss_match', 'get_artist', 'get_song', 'list_match_suggestions', 'search_artists',
-        'search_songs', 'split_library_track', 'update_artist', 'update_song',
+        'assign_library_artists', 'assign_library_tracks', 'dismiss_match', 'get_artist', 'get_song', 'list_match_suggestions',
+        'search_artists', 'search_library_artists', 'search_library_tracks', 'search_songs', 'set_hidden_from_requests',
+        'set_verified', 'split_library_track', 'update_artist', 'update_song',
     ])
-        ->and(mcpToolNames($this, mcpToken($this->user, [ApiTokenAbility::McpDjMerge]), 'api.mcp.dj'))->toBe(['merge_artists', 'merge_songs'])
+        ->and(mcpToolNames($this, mcpToken($this->user, [ApiTokenAbility::McpDjMerge]), 'api.mcp.dj'))->toBe(['clean_up_songs', 'merge_artists', 'merge_songs', 'rematch_library'])
         ->and(matchingCall($this, 'merge_songs', ['target_id' => 1, 'source_id' => 2], $reviewer))->toHaveKey('error');
 });
 
@@ -64,7 +66,7 @@ test('a user who can only view the library gets the read tools', function () {
     $viewer = $this->createUserWithPermissions([SettingsPermission::ManageApiTokens, DjPermission::ViewLibrary]);
 
     expect(mcpToolNames($this, mcpToken($viewer, [ApiTokenAbility::McpDjMatching, ApiTokenAbility::McpDjMerge]), 'api.mcp.dj'))->toBe([
-        'get_artist', 'get_song', 'list_match_suggestions', 'search_artists', 'search_songs',
+        'get_artist', 'get_song', 'list_match_suggestions', 'search_artists', 'search_library_artists', 'search_library_tracks', 'search_songs',
     ]);
 });
 
@@ -172,4 +174,90 @@ test('songs are searched by title or artist', function () {
 
     expect(array_column($byArtist, 'id'))->toBe([$typo->id, $right->id])
         ->and(matchingCall($this, 'search_songs', ['search' => 'Mirrors'])['structuredContent']['songs'])->toHaveCount(1);
+});
+
+test('unmatched library tracks are found and counted as a new song, or an existing one', function () {
+    [$right] = songTypo();
+    $unmatched = LibraryTrack::factory()->count(2)->create(['canonical_track_id' => null, 'title' => 'Teenage Dirtbag']);
+    $another = LibraryTrack::factory()->create(['canonical_track_id' => null, 'title' => 'Mirrors (Radio Edit)']);
+
+    $found = matchingCall($this, 'search_library_tracks', ['unmatched' => true])['structuredContent'];
+
+    expect($found['unmatched_count'])->toBe(3)
+        ->and(array_column($found['tracks'], 'song'))->toBe([null, null, null]);
+
+    $new = matchingCall($this, 'assign_library_tracks', ['library_track_ids' => $unmatched->modelKeys(), 'new_song_title' => 'Teenage Dirtbag'])['structuredContent']['song'];
+    $existing = matchingCall($this, 'assign_library_tracks', ['library_track_ids' => [$another->id], 'song_id' => $right->id]);
+
+    expect($new['title'])->toBe('Teenage Dirtbag')
+        ->and($new['is_verified'])->toBeTrue()
+        ->and($new['library_tracks'])->toHaveCount(2)
+        ->and($existing['isError'])->toBeFalse()
+        ->and($another->fresh()->canonical_track_id)->toBe($right->id)
+        ->and(matchingCall($this, 'assign_library_tracks', ['library_track_ids' => [$another->id]])['isError'])->toBeTrue()
+        ->and(LibraryTrack::query()->whereNull('canonical_track_id')->count())->toBe(0);
+});
+
+test('library artists are counted as another artist', function () {
+    $right = CanonicalArtist::factory()->create(['name' => 'JAY-Z']);
+    $libraryArtist = LibraryArtist::factory()->create(['name' => 'Jay Z', 'canonical_artist_id' => CanonicalArtist::factory()->create(['name' => 'Jay Z'])->id]);
+
+    $found = matchingCall($this, 'search_library_artists', ['search' => 'Jay Z'])['structuredContent']['artists'];
+    $assigned = matchingCall($this, 'assign_library_artists', ['library_artist_ids' => [$found[0]['id']], 'artist_id' => $right->id]);
+
+    expect($assigned['isError'])->toBeFalse()
+        ->and($libraryArtist->fresh()->canonical_artist_id)->toBe($right->id)
+        ->and($right->fresh()->isVerified())->toBeTrue();
+});
+
+test('songs and artists are verified and hidden from requests, and shown again', function () {
+    [$right, $typo] = songTypo();
+    $artist = $right->artist;
+
+    matchingCall($this, 'set_verified', ['record' => 'song', 'ids' => [$right->id, $typo->id], 'verified' => true]);
+    $hidden = matchingCall($this, 'set_hidden_from_requests', ['record' => 'artist', 'ids' => [$artist->id, 999_999], 'hidden' => true])['structuredContent'];
+
+    expect($right->fresh()->isVerified())->toBeTrue()
+        ->and($typo->fresh()->isVerified())->toBeTrue()
+        ->and($artist->fresh()->isHiddenFromRequests())->toBeTrue()
+        ->and($hidden)->toBe(['updated' => 1, 'not_found' => [999_999]]);
+
+    matchingCall($this, 'set_verified', ['record' => 'song', 'ids' => [$typo->id], 'verified' => false]);
+    matchingCall($this, 'set_hidden_from_requests', ['record' => 'artist', 'ids' => [$artist->id], 'hidden' => false]);
+
+    expect($typo->fresh()->isVerified())->toBeFalse()
+        ->and($artist->fresh()->isHiddenFromRequests())->toBeFalse();
+});
+
+test('clean-up lists what it would delete, and deletes only once confirmed, keeping verified records', function () {
+    $artist = CanonicalArtist::factory()->create(['name' => 'Gone']);
+    $unused = CanonicalTrack::factory()->for($artist, 'artist')->create(['title' => 'Deleted Library Song']);
+    $kept = CanonicalTrack::factory()->verified()->create(['title' => 'Kept On Purpose']);
+    [$inUse] = songTypo();
+
+    $preview = matchingCall($this, 'clean_up_songs')['structuredContent'];
+
+    expect($preview['deleted'])->toBeFalse()
+        ->and(array_column($preview['songs'], 'id'))->toBe([$unused->id])
+        ->and(array_column($preview['artists'], 'id'))->toBe([$artist->id])
+        ->and($unused->fresh())->not->toBeNull();
+
+    $deleted = matchingCall($this, 'clean_up_songs', ['confirm' => true])['structuredContent'];
+
+    expect($deleted)->toMatchArray(['deleted' => true, 'songs_deleted' => 1, 'artists_deleted' => 1])
+        ->and($unused->fresh())->toBeNull()
+        ->and($artist->fresh())->toBeNull()
+        ->and($kept->fresh())->not->toBeNull()
+        ->and($inUse->fresh())->not->toBeNull();
+});
+
+test('re-matching merges records the rules now match', function () {
+    $artist = CanonicalArtist::factory()->create(['name' => 'Kendrick Lamar']);
+    $original = CanonicalTrack::factory()->for($artist, 'artist')->create(['title' => 'HUMBLE.']);
+    $version = CanonicalTrack::factory()->for($artist, 'artist')->create(['title' => 'Humble (Clean)']);
+
+    $counts = matchingCall($this, 'rematch_library')['structuredContent'];
+
+    expect($counts['tracks_merged'])->toBe(1)
+        ->and(CanonicalTrack::query()->whereKey([$original->id, $version->id])->count())->toBe(1);
 });

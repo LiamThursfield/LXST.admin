@@ -35,10 +35,10 @@ enum ApiTokenAbility: string
     /** MCP: reading DJ play history and gigs, and linking history sessions to gigs */
     case McpDjHistory = 'mcp:dj:history';
 
-    /** MCP: reviewing song and artist matches: suggestions, dismissing, splitting, renaming and verifying */
+    /** MCP: reviewing song and artist matches: suggestions, assigning, dismissing, splitting, renaming, verifying and hiding */
     case McpDjMatching = 'mcp:dj:matching';
 
-    /** MCP: merging songs and artists, which can't be undone */
+    /** MCP: merging songs and artists, re-matching and cleaning up unused ones, which can't be undone */
     case McpDjMerge = 'mcp:dj:merge';
 
     /** MCP: reading and editing setlists (private ones are created; public ones' songs change live) */
