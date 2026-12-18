@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Deletes canonical records nothing links to any more, e.g. after a library was deleted.
- * Verified records are kept, as someone chose to keep them.
+ * Deletes canonical records nothing links to any more, e.g. after a library was deleted. Songs
+ * still on a setlist, requested or played are kept, as are verified records, which someone
+ * chose to keep.
  */
 class CanonicalCleaner
 {
@@ -57,7 +58,7 @@ class CanonicalCleaner
     {
         return CanonicalTrack::query()
             ->whereNull('verified_at')
-            ->whereDoesntHave('libraryTracks');
+            ->unused();
     }
 
     /**
@@ -72,6 +73,8 @@ class CanonicalCleaner
             ->whereDoesntHave('libraryArtists')
             ->whereDoesntHave('tracks', fn (Builder $tracks) => $tracks->where(fn (Builder $kept) => $kept
                 ->whereNotNull('verified_at')
-                ->orWhereHas('libraryTracks')));
+                ->orWhereHas('libraryTracks')
+                ->orWhereHas('listItems')
+                ->orWhereHas('plays')));
     }
 }
