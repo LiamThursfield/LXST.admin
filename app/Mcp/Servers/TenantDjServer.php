@@ -11,6 +11,7 @@ use App\Mcp\Tools\Dj\SetSessionsInStats;
 use App\Mcp\Tools\Dj\SuggestGigLinks;
 use App\Mcp\Tools\Dj\SuggestNewGigs;
 use App\Mcp\Tools\Dj\UnlinkSessions;
+use App\Mcp\Tools\Dj\UpdateGig;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -29,7 +30,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     - A history session is one Rekordbox history playlist: the tracks played between opening and closing Rekordbox. Imports bring them in; live sessions come from the now-playing tool. A gig's played tracks are the plays of the sessions linked to it.
     - Rekordbox starts a new session whenever it's relaunched, so one gig is often several sessions. suggest_new_gigs groups unlinked sessions close together; suggest_gig_links finds unlinked sessions played during an existing gig. Start with those, then list_history_sessions with linked "unlinked" for anything left.
     - Not every session is a gig: practice at home stays unlinked, and set_sessions_in_stats can leave it out of stats (which also stops it being suggested). Check a session's plays with get_history_session when unsure, and ask the user about sessions you can't place.
-    - A gig can run past midnight, and times are in UTC; each gig has its own timezone, and the DJ's default timezone is given with the sessions. Name a new gig after its venue or event when the user tells you; otherwise it's named after its date.
+    - A gig can run past midnight, and times are in UTC; each gig has its own timezone, and the DJ's default timezone is given with the sessions. Name a new gig after its venue or event when the user tells you; otherwise it's named after its date. update_gig fills in a gig's venue, location and notes, or renames it.
     - Linking, unlinking and creating gigs change what a gig shows straight away. Nothing is deleted: a session linked to the wrong gig can be unlinked or linked again.
     - Every call is logged for the site's owners to review.
     MARKDOWN)]
@@ -52,6 +53,7 @@ class TenantDjServer extends Server
         LinkSessions::class,
         UnlinkSessions::class,
         CreateGigFromSessions::class,
+        UpdateGig::class,
         SetSessionsInStats::class,
     ];
 }

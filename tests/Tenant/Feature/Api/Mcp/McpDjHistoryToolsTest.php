@@ -52,7 +52,7 @@ function djCall(mixed $test, string $tool, array $arguments = []): array
 test('the DJ server lists the history tools for a token with the ability, and the content server doesn\'t', function () {
     expect(mcpToolNames($this, $this->token, 'api.mcp.dj'))->toBe([
         'create_gig_from_sessions', 'get_history_session', 'link_sessions', 'list_gigs', 'list_history_sessions',
-        'set_sessions_in_stats', 'suggest_gig_links', 'suggest_new_gigs', 'unlink_sessions',
+        'set_sessions_in_stats', 'suggest_gig_links', 'suggest_new_gigs', 'unlink_sessions', 'update_gig',
     ])
         ->and(mcpToolNames($this, $this->token))->toBe([])
         ->and(mcpToolNames($this, mcpToken($this->user, [ApiTokenAbility::McpCmsRead]), 'api.mcp.dj'))->toBe([]);
@@ -163,4 +163,32 @@ test('a user who can only view gigs can\'t call the linking tools', function () 
 
     expect($result)->toHaveKey('error')
         ->and(Gig::count())->toBe(0);
+});
+
+test('a gig\'s details are filled in, keeping its times and request settings, even when its timezone changes', function () {
+    $gig = Gig::factory()->create([
+        'name' => 'Set on 1 Aug 2026',
+        'venue' => null,
+        'starts_at' => '2026-08-01 20:00',
+        'ends_at' => '2026-08-02 01:00',
+        'timezone' => 'Europe/London',
+        'request_settings' => ['allow_upvotes' => false],
+    ]);
+
+    $result = djCall($this, 'update_gig', ['id' => $gig->id, 'name' => 'Warehouse Party', 'venue' => 'The Warehouse', 'timezone' => 'Europe/Berlin']);
+
+    $gig->refresh();
+    expect($result['isError'])->toBeFalse()
+        ->and($gig->name)->toBe('Warehouse Party')
+        ->and($gig->venue)->toBe('The Warehouse')
+        ->and($gig->timezone)->toBe('Europe/Berlin')
+        ->and($gig->starts_at->equalTo(CarbonImmutable::parse('2026-08-01 20:00', 'UTC')))->toBeTrue()
+        ->and($gig->ends_at->equalTo(CarbonImmutable::parse('2026-08-02 01:00', 'UTC')))->toBeTrue()
+        ->and($gig->request_settings->allow_upvotes)->toBeFalse()
+        ->and(McpAuditLog::query()->where('tool', 'update_gig')->sole()->changes)->toHaveKeys(['name', 'venue', 'timezone']);
+
+    $invalid = djCall($this, 'update_gig', ['id' => $gig->id, 'name' => '', 'timezone' => 'Mars/Olympus']);
+
+    expect($invalid['isError'])->toBeTrue()
+        ->and($gig->fresh()->name)->toBe('Warehouse Party');
 });

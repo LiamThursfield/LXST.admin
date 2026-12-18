@@ -59,7 +59,7 @@ A token needs at least one `mcp:*` ability to connect at all. Each tool needs on
 | `mcp:cms:structure` | `create_layout`, `update_layout`, `create_template`, `update_template`, `create_menu`, `update_menu` | Manage structure |
 | `mcp:cms:publish` | `publish_page`, `unpublish_page`, and editing pages that are live | Manage content |
 | `mcp:crm:forms` | `list_forms`, `get_form`, `create_form`, `update_form` | View / manage forms |
-| `mcp:dj:history` (DJ server) | `list_gigs`, `list_history_sessions`, `get_history_session`, `suggest_new_gigs`, `suggest_gig_links`, `link_sessions`, `unlink_sessions`, `create_gig_from_sessions`, `set_sessions_in_stats` | View gigs (the list, get and suggest tools) / manage gigs (the rest; creating a gig too) |
+| `mcp:dj:history` (DJ server) | `list_gigs`, `list_history_sessions`, `get_history_session`, `suggest_new_gigs`, `suggest_gig_links`, `link_sessions`, `unlink_sessions`, `create_gig_from_sessions`, `update_gig`, `set_sessions_in_stats` | View gigs (the list, get and suggest tools) / manage gigs (the rest; creating a gig too) |
 
 - MCP abilities must be ticked on the token one by one. A token made in code with every ability (`*`) doesn't get them.
 - A module's tools only exist when the site has that module (CMS, CRM or DJ).
@@ -84,6 +84,7 @@ Its tools match imported play history to gigs, as on the admin's **DJ › Histor
 
 - `suggest_new_gigs` groups unlinked sessions close together (Rekordbox starts a new session whenever it's relaunched), and `create_gig_from_sessions` makes a gig from them, running from the first play to the last in the DJ's default timezone.
 - `suggest_gig_links` finds unlinked sessions played during an existing gig, for `link_sessions`. `unlink_sessions` undoes a link.
+- `update_gig` fills in a gig's name, venue, location, notes or timezone, e.g. after creating it from sessions. Changing the timezone keeps the gig's times. Its times and request settings stay in the admin, as they change what guests see on its request page.
 - `set_sessions_in_stats` leaves practice and other sessions that weren't gigs out of stats and suggestions.
 - `list_gigs`, `list_history_sessions` and `get_history_session` (a session's plays) are for anything the suggestions don't cover. Their `from` and `to` days are in the DJ's default timezone; times come back in UTC.
 
