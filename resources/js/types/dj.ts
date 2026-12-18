@@ -396,6 +396,13 @@ export type PublicGigData = {
     ends_at: string;
     timezone: string;
     is_on_now: boolean;
+    /** Shown in place of the time, e.g. "Late"; null shows the time. */
+    start_time_label: string | null;
+    end_time_label: string | null;
+    tags: string[];
+    description: string | null;
+    image_url: string | null;
+    link: { label: string | null; url: string } | null;
     requests: {
         open: boolean;
         mode: 'open' | 'closed' | 'scheduled';
