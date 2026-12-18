@@ -51,6 +51,7 @@ class FormSubmissionFactory extends Factory
                     ? $contact?->getAttribute($contactAttribute)
                     : match ($field->type) {
                         FormFieldType::Number => fake()->numberBetween(1, 10),
+                        FormFieldType::Date => fake()->dateTimeBetween('now', '+6 months')->format('Y-m-d'),
                         FormFieldType::Email => fake()->safeEmail(),
                         FormFieldType::Select => fake()->randomElement($field->settings?->optionValues() ?: [null]),
                         default => fake()->sentence(),

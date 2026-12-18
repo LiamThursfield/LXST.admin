@@ -77,6 +77,8 @@ class FormSubmissionStoreRequest extends FormRequest
                 $settings?->min !== null ? 'min:'.$settings->min : null,
                 $settings?->max !== null ? 'max:'.$settings->max : null,
             ])),
+            // A day, as a date input sends it
+            FormFieldType::Date => ['date_format:Y-m-d'],
             FormFieldType::Email, FormFieldType::ContactEmail => ['email', 'max:255'],
             FormFieldType::Hidden => ['string', 'max:1000'],
             // Only one of the options' values, never a label or anything else

@@ -200,6 +200,7 @@ return [
                 'text' => 'One line of text',
                 'textarea' => 'A few lines of text, e.g. a message',
                 'number' => 'A number, with an optional minimum and maximum',
+                'date' => 'A date, e.g. of the event being enquired about',
                 'email' => 'An email address that isn\'t the contact\'s own',
                 'hidden' => 'A value the website fills in, not shown to visitors',
                 'select' => 'A dropdown of your own options, e.g. the type of enquiry',

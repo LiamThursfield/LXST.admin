@@ -15,6 +15,8 @@ enum FormFieldType: string
     case Text = 'text';
     case Textarea = 'textarea';
     case Number = 'number';
+    /** A day, answered as YYYY-MM-DD, e.g. an event's date */
+    case Date = 'date';
     case Email = 'email';
     case Hidden = 'hidden';
     case Select = 'select';
