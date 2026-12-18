@@ -6,6 +6,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
 import { createApp, h } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { initSentry } from '@/lib/sentry';
 import { siteName, syncSiteBranding } from '@/lib/siteBranding';
 import { syncBrowserTimezone } from '@/lib/timezone';
 import type { SiteBranding } from '@/types/app';
@@ -34,8 +35,11 @@ createInertiaApp({
     setup({ el, App, props, plugin }) {
         syncSiteBranding(props.initialPage.props.site as SiteBranding | null);
 
-        createApp({ render: () => h(App, props) })
-            .use(plugin)
+        const app = createApp({ render: () => h(App, props) });
+
+        initSentry(app);
+
+        app.use(plugin)
             .use(ui) // This applies the Nuxt UI theme defined i vite.tenant.config.ts
             .mount(el);
 

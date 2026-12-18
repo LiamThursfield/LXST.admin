@@ -6,6 +6,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
 import { createApp, h } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { initSentry } from '@/lib/sentry';
 
 const appName = import.meta.env.VITE_APP_NAME || 'LXST.admin (CENTRAL)';
 
@@ -24,8 +25,11 @@ createInertiaApp({
         return page;
     },
     setup({ el, App, props, plugin }) {
-        createApp({ render: () => h(App, props) })
-            .use(plugin)
+        const app = createApp({ render: () => h(App, props) });
+
+        initSentry(app);
+
+        app.use(plugin)
             .use(ui) // This applies the Nuxt UI theme defined i vite.central.config.ts
             .mount(el);
     },
