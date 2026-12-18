@@ -59,9 +59,10 @@ A token needs at least one `mcp:*` ability to connect at all. Each tool needs on
 | `mcp:cms:structure` | `create_layout`, `update_layout`, `create_template`, `update_template`, `create_menu`, `update_menu` | Manage structure |
 | `mcp:cms:publish` | `publish_page`, `unpublish_page`, and editing pages that are live | Manage content |
 | `mcp:crm:forms` | `list_forms`, `get_form`, `create_form`, `update_form` | View / manage forms |
-| `mcp:dj:history` (DJ server) | `list_gigs`, `list_history_sessions`, `get_history_session`, `suggest_new_gigs`, `suggest_gig_links`, `link_sessions`, `unlink_sessions`, `create_gig_from_sessions`, `update_gig`, `set_sessions_in_stats` | View gigs (the list, get and suggest tools) / manage gigs (the rest; creating a gig too) |
+| `mcp:dj:history` (DJ server) | `list_gigs`, `get_gig`, `get_gig_stats`, `get_top_played`, `list_history_sessions`, `get_history_session`, `suggest_new_gigs`, `suggest_gig_links`, `link_sessions`, `unlink_sessions`, `create_gig_from_sessions`, `update_gig`, `set_sessions_in_stats`, `add_manual_play`, `remove_manual_play` | View gigs (the list, get and suggest tools), and view stats too for `get_gig_stats` and `get_top_played` / manage gigs (the rest; creating a gig too) |
 | `mcp:dj:matching` (DJ server) | `list_match_suggestions`, `search_songs`, `get_song`, `search_artists`, `get_artist`, `dismiss_match`, `split_library_track`, `update_song`, `update_artist` | View the library (the list, search and get tools) / manage the library (the rest) |
 | `mcp:dj:merge` (DJ server) | `merge_songs`, `merge_artists` (can't be undone) | Manage the library |
+| `mcp:dj:setlists` (DJ server) | `list_setlists`, `get_setlist`, `create_setlist`, `update_setlist`, `duplicate_setlist`, `add_to_setlist`, `update_setlist_item`, `remove_from_setlist`, `reorder_setlist` | View gigs (the list and get tools) / manage setlists (the rest) |
 
 - MCP abilities must be ticked on the token one by one. A token made in code with every ability (`*`) doesn't get them.
 - A module's tools only exist when the site has that module (CMS, CRM or DJ).
@@ -76,7 +77,7 @@ POST https://{tenant-domain}/api/mcp/dj
 Authorization: Bearer {token}
 ```
 
-It works like the content server: the same tokens, rate limits, errors and audit log. Add it to Claude Code as a second server, with a token that has `mcp:dj:history`, `mcp:dj:matching` or both:
+It works like the content server: the same tokens, rate limits, errors and audit log. Add it to Claude Code as a second server, with a token that has any of the `mcp:dj:*` abilities:
 
 ```bash
 claude mcp add --transport http --scope user lxst-dj https://lxst.lxst.digital/api/mcp/dj --header "Authorization: Bearer $LXST_MCP_TOKEN"
@@ -90,6 +91,8 @@ These tools match imported play history to gigs, as on the admin's **DJ › Hist
 - `suggest_gig_links` finds unlinked sessions played during an existing gig, for `link_sessions`. `unlink_sessions` undoes a link.
 - `update_gig` fills in a gig's name, venue, location, notes or timezone, e.g. after creating it from sessions. Changing the timezone keeps the gig's times. Its times and request settings stay in the admin, as they change what guests see on its request page.
 - `set_sessions_in_stats` leaves practice and other sessions that weren't gigs out of stats and suggestions.
+- `add_manual_play` adds a song to what a gig played, e.g. for a gig played on other gear. `remove_manual_play` removes only plays added by hand: imported ones come back on the next import.
+- `get_gig` shows a gig's details, setlists, sessions and what it played. `get_gig_stats` gives its stats page's figures, and `get_top_played` the most played songs and artists between two days, as in the annual drop. Both need the view stats permission.
 - `list_gigs`, `list_history_sessions` and `get_history_session` (a session's plays) are for anything the suggestions don't cover. Their `from` and `to` days are in the DJ's default timezone; times come back in UTC.
 
 Nothing is deleted: a session linked to the wrong gig can be unlinked or linked again.
@@ -104,14 +107,24 @@ Each library track is counted as a song, and each library artist as an artist, s
 - `split_library_track` gives a library track matched to the wrong song a verified song of its own.
 - `update_song` and `update_artist` correct names and details. Saving verifies the record, so matching never changes it back.
 
-Changes refresh the DJ API's cached responses, so stats and song request search show them straight away. The local MCP token (above) has `mcp:dj:history` and `mcp:dj:matching`, but not `mcp:dj:merge`, on sites with the DJ module.
+Changes refresh the DJ API's cached responses, so stats and song request search show them straight away.
+
+### Setlists
+
+A setlist is a planned list of songs for a gig, as on the admin's **DJ › Setlists** page: each song is a must play, a maybe or a do not play, with an optional note. Songs come from the library (`search_songs`, with `mcp:dj:matching`), or are custom (an artist and maybe a title) when the DJ doesn't have them yet.
+
+- `create_setlist` and `duplicate_setlist` always make private setlists. Making one public, for the gig's guests to see, is for a person in the admin, and `update_setlist` can't change it.
+- On a public setlist, songs added, changed or reordered show to guests straight away.
+- `remove_from_setlist` can't remove songs guests added with a guest pass: a person removes those in the admin, or the assistant changes their type with `update_setlist_item`. Setlists themselves can't be deleted.
+
+The local MCP token (above) has `mcp:dj:history`, `mcp:dj:matching` and `mcp:dj:setlists`, but not `mcp:dj:merge`, on sites with the DJ module.
 
 ## What the tools can and can't do
 
 - **Same rules as the admin.** Every change runs the admin's own validation and permission checks as the token's user, and is saved the same way. Validation errors come back as a tool error listing each field's problem, and nothing is saved.
 - **Pages are drafts.** `create_page` always makes a draft, and publishing fields sent with it are ignored. `update_page` can't change a page that's live, or rename or move a draft that has live pages under it, without `mcp:cms:publish`.
 - **Layouts, templates, menus and forms go live straight away.** They have no draft state, which is why they have their own abilities. A layout's content shows on every page that uses it.
-- **Nothing can be deleted.** There are no delete tools, apart from merging DJ songs and artists (`mcp:dj:merge`), which deletes the merged duplicate. `update_template` and `update_form` refuse to drop existing fields, as that would delete their content or answers. A person can remove fields in the admin.
+- **Nothing can be deleted.** There are no delete tools, apart from merging DJ songs and artists (`mcp:dj:merge`), which deletes the merged duplicate, and taking back songs added to a setlist or plays added to a gig by hand. `update_template` and `update_form` refuse to drop existing fields, as that would delete their content or answers. A person can remove fields in the admin.
 - **Updates are partial.** Only what you send changes. Page and layout content, and page metadata, are merged field by field. A list you send (template fields, sections, menu items, form fields) replaces the whole list. Existing fields and sections are matched by `id`, or by slug or name when there's no id.
 - **Rich text can be sent as HTML.** It's sanitised to what the editor allows and stored as the editor's JSON plus HTML, like content saved in the admin.
 - Submissions, contacts, files and settings other than the public site settings aren't available.

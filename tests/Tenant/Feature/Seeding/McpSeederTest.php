@@ -41,7 +41,7 @@ test('running the MCP seeder again creates nothing new', function () {
 });
 
 test('on a site with the DJ module, the seeded token can link play history to gigs and review matches, but not merge', function () {
-    expect(McpSeeder::token()->abilities)->toContain('mcp:dj:history', 'mcp:dj:matching')->not->toContain('mcp:dj:merge');
+    expect(McpSeeder::token()->abilities)->toContain('mcp:dj:history', 'mcp:dj:matching', 'mcp:dj:setlists')->not->toContain('mcp:dj:merge');
 
     ApiToken::query()->delete();
     tenant()->update(['modules' => [TenantModule::Cms]]);
