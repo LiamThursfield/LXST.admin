@@ -13,6 +13,7 @@ use App\Mcp\Tools\Dj\AddToSetlist;
 use App\Mcp\Tools\Dj\AssignLibraryArtists;
 use App\Mcp\Tools\Dj\AssignLibraryTracks;
 use App\Mcp\Tools\Dj\CleanUpSongs;
+use App\Mcp\Tools\Dj\CreateGig;
 use App\Mcp\Tools\Dj\CreateGigFromSessions;
 use App\Mcp\Tools\Dj\CreateSetlist;
 use App\Mcp\Tools\Dj\DismissMatch;
@@ -73,7 +74,9 @@ use Laravel\Mcp\Server\Attributes\Version;
     - A history session is one Rekordbox history playlist: the tracks played between opening and closing Rekordbox. Imports bring them in; live sessions come from the now-playing tool. A gig's played tracks are the plays of the sessions linked to it.
     - Rekordbox starts a new session whenever it's relaunched, so one gig is often several sessions. suggest_new_gigs groups unlinked sessions close together; suggest_gig_links finds unlinked sessions played during an existing gig. Start with those, then list_history_sessions with linked "unlinked" for anything left.
     - Not every session is a gig: practice at home stays unlinked, and set_sessions_in_stats can leave it out of stats (which also stops it being suggested). Check a session's plays with get_history_session when unsure, and ask the user about sessions you can't place.
-    - A gig can run past midnight, and times are in UTC; each gig has its own timezone, and the DJ's default timezone is given with the sessions. Name a new gig after its venue or event when the user tells you; otherwise it's named after its date. update_gig fills in a gig's venue, location and notes, or renames it.
+    - A gig can run past midnight, and times are in UTC; each gig has its own timezone, and the DJ's default timezone is given with the sessions. Name a new gig after its venue or event when the user tells you; otherwise it's named after its date. update_gig fills in a gig's venue, location and notes, renames it, or changes its times.
+    - create_gig adds a gig that isn't from history, e.g. an upcoming show, with its times on its own clock (YYYY-MM-DDTHH:MM). It returns other gigs at the same time, as the gig may already exist: check list_gigs first when adding several.
+    - Gigs made with create_gig or in the admin are listed on the DJ's website; gigs made from history aren't, as not every set is a public gig. update_gig sets what the website shows: is_listed, tags (e.g. genres; a new gig starts with the default tag set's), a public description, an image, a link button (e.g. Tickets) and labels shown in place of its times (e.g. Late). Notes stay private.
     - Linking, unlinking and creating gigs change what a gig shows straight away. Nothing is deleted: a session linked to the wrong gig can be unlinked or linked again.
     - get_gig shows what a gig played; add_manual_play adds songs played on other gear, and remove_manual_play takes back only those. get_gig_stats and get_top_played (the most played songs and artists between two days) help plan from what went down well.
 
@@ -123,6 +126,7 @@ class TenantDjServer extends Server
         LinkSessions::class,
         UnlinkSessions::class,
         CreateGigFromSessions::class,
+        CreateGig::class,
         UpdateGig::class,
         SetSessionsInStats::class,
         AddManualPlay::class,
