@@ -65,3 +65,9 @@ Route::name('catalogue.public.')->middleware(['tenant.module:catalogue', 'thrott
     Route::get('catalogue', [CatalogueController::class, 'index'])->name('index');
     Route::get('catalogue/{catalogue:slug}', [CatalogueController::class, 'show'])->name('show');
 });
+
+// Addresses with no route still go through the web middleware, so their 404 page knows who is signed in.
+// Not the API's, which answer with JSON and keep no session.
+Route::fallback(fn () => abort(404))
+    ->where('fallbackPlaceholder', '(?!api(/|$)).*')
+    ->name('fallback');

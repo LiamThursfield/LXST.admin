@@ -34,6 +34,7 @@ declare module 'vue' {
     DocumentForm: typeof import('./resources/js/tenant/components/bookings/DocumentForm.vue')['default']
     DocumentSheet: typeof import('./resources/js/tenant/components/bookings/DocumentSheet.vue')['default']
     EditorLayout: typeof import('./resources/js/components/EditorLayout.vue')['default']
+    ErrorPage: typeof import('./resources/js/components/ErrorPage.vue')['default']
     ExportActions: typeof import('./resources/js/tenant/components/cms/ExportActions.vue')['default']
     FieldTypePicker: typeof import('./resources/js/tenant/components/builder/FieldTypePicker.vue')['default']
     FileField: typeof import('./resources/js/tenant/components/file-manager/FileField.vue')['default']

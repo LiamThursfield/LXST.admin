@@ -19,3 +19,6 @@ Route::get('/', [MarketingController::class, 'home'])->name('home');
 Route::get('modules/{module}', [MarketingController::class, 'module'])
     ->whereIn('module', MarketingController::MODULES)
     ->name('modules.show');
+
+// Addresses with no route still go through the web middleware, so their 404 page knows who is signed in
+Route::fallback(fn () => abort(404))->name('fallback');
