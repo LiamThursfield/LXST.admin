@@ -102,11 +102,9 @@ const heading = computed(() =>
           }),
 );
 
-// Let ranked cards shrink so long names truncate instead of widening the card
-const rankedCardUi = {
-    container: 'min-w-0',
-    wrapper: 'min-w-0 items-stretch',
-} as const;
+// UPageCard's body sits in a grid from lg up, whose auto column grows to fit
+// unwrapped text: a shrinkable column lets long names truncate instead
+const rankedCardUi = { container: 'min-w-0 lg:grid-cols-1' } as const;
 
 // Ranked lists share one hue, scaled to the top entry
 const share = (items: Ranked[], item: Ranked) =>
