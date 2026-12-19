@@ -46,20 +46,32 @@ class RoleUserSeeder extends Seeder
      */
     public function run(): void
     {
-        foreach (self::USERS as $role => $details) {
-            $user = User::query()->updateOrCreate(
-                ['email' => $details['email']],
-                [
-                    'first_name' => $details['first_name'],
-                    'last_name' => $details['last_name'],
-                    'password' => Hash::make($details['password']),
-                ],
-            );
-            $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now()])->save();
-            $user->syncRoles([$role]);
+        foreach (RoleEnum::cases() as $role) {
+            self::seedUserFor($role);
         }
 
         $this->seedTwoFactorUser();
+    }
+
+    /**
+     * Creates the role's user, or resets its details, password and role if it exists
+     */
+    public static function seedUserFor(RoleEnum $role): User
+    {
+        $details = self::USERS[$role->value];
+
+        $user = User::query()->updateOrCreate(
+            ['email' => $details['email']],
+            [
+                'first_name' => $details['first_name'],
+                'last_name' => $details['last_name'],
+                'password' => Hash::make($details['password']),
+            ],
+        );
+        $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now()])->save();
+        $user->syncRoles([$role->value]);
+
+        return $user;
     }
 
     /**
