@@ -102,6 +102,12 @@ const heading = computed(() =>
           }),
 );
 
+// Let ranked cards shrink so long names truncate instead of widening the card
+const rankedCardUi = {
+    container: 'min-w-0',
+    wrapper: 'min-w-0 items-stretch',
+} as const;
+
 // Ranked lists share one hue, scaled to the top entry
 const share = (items: Ranked[], item: Ranked) =>
     `${(item.plays / Math.max(1, ...items.map((entry) => entry.plays))) * 100}%`;
@@ -307,6 +313,8 @@ const share = (items: Ranked[], item: Ranked) =>
                         <UPageCard
                             :title="trans('dj.annual_drop.top_artists')"
                             variant="subtle"
+                            class="min-w-0"
+                            :ui="rankedCardUi"
                         >
                             <ol class="flex flex-col gap-3">
                                 <li
@@ -358,6 +366,8 @@ const share = (items: Ranked[], item: Ranked) =>
                         <UPageCard
                             :title="trans('dj.annual_drop.top_tracks')"
                             variant="subtle"
+                            class="min-w-0"
+                            :ui="rankedCardUi"
                         >
                             <ol class="flex flex-col gap-3">
                                 <li
