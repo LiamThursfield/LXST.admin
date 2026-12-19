@@ -9,11 +9,13 @@ use App\Http\Middleware\EnsureTenantHasModule;
 use App\Http\Middleware\EnsureTenantIsEnabled;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Support\ErrorPages;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Sentry\Laravel\Integration;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Stancl\Tenancy\Contracts\TenantCouldNotBeIdentifiedException;
@@ -121,4 +123,7 @@ return Application::configure(basePath: dirname(__DIR__))
             TenantCouldNotBeIdentifiedException::class,
             fn (TenantCouldNotBeIdentifiedException $exception) => new NotFoundHttpException(previous: $exception),
         );
+
+        // Our own 4xx/5xx pages: in the admin when signed in, standalone otherwise
+        Inertia::handleExceptionsUsing(new ErrorPages);
     })->create();

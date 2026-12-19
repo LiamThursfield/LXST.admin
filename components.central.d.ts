@@ -19,6 +19,7 @@ declare module 'vue' {
     DeleteAccount: typeof import('./resources/js/components/settings/DeleteAccount.vue')['default']
     DjMock: typeof import('./resources/js/central/components/marketing/DjMock.vue')['default']
     EditorLayout: typeof import('./resources/js/components/EditorLayout.vue')['default']
+    ErrorPage: typeof import('./resources/js/components/ErrorPage.vue')['default']
     ListFilterToggle: typeof import('./resources/js/components/ListFilterToggle.vue')['default']
     ListLayout: typeof import('./resources/js/components/ListLayout.vue')['default']
     ListRecordLink: typeof import('./resources/js/components/ListRecordLink.vue')['default']
