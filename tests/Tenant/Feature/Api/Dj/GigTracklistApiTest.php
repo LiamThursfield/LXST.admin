@@ -11,8 +11,10 @@ use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
 use App\Models\Dj\LibraryTrack;
 use App\Services\Authorisation\Enums\SettingsPermission;
+use App\Services\Dj\Requests\Exceptions\RequestRefused;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Exceptions;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-20 22:00', 'UTC'));
@@ -114,6 +116,17 @@ test('the tracklist is hidden unless the gig shows it, which it doesn\'t by defa
     $this->getJson(route('api.v1.dj.gigs.show', $this->gig->public_id))
         ->assertJsonPath('data.tracklist.enabled', false)
         ->assertJsonPath('data.tracklist.now_playing', null);
+});
+
+test('a refused tracklist isn\'t reported as an error', function () {
+    Exceptions::fake();
+    $this->gig->update(['request_settings' => null]);
+
+    $this->getJson(route('api.v1.dj.gigs.current.tracklist'))
+        ->assertForbidden()
+        ->assertJsonPath('reason', 'tracklist_hidden');
+
+    Exceptions::assertNotReported(RequestRefused::class);
 });
 
 test('the tracklist is validated, needs a gig, and needs the DJ module', function () {
