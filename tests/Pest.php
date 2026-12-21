@@ -4,13 +4,13 @@ use App\Enums\CaptchaProvider;
 use App\Models\Settings\IntegrationSettings;
 use App\Models\Tenant;
 use App\Services\Captcha\TurnstileVerifier;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Tests\TenantTestCase;
 use Tests\TestCase;
 use Tests\Traits\CreatesUserWithPermissionsTrait;
+use Tests\Traits\RefreshCentralDatabaseTrait;
 use Tests\Traits\RefreshDatabaseWithTenantTrait;
 
 /*
@@ -46,7 +46,7 @@ if (isset($_SERVER['TEST_TOKEN'])) {
 */
 
 pest()->extend(TestCase::class)
-    ->use(RefreshDatabase::class)
+    ->use(RefreshCentralDatabaseTrait::class)
     ->beforeEach(function (): void {
         flushTestCache();
         $this->withoutVite();
