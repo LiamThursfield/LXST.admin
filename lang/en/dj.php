@@ -639,9 +639,9 @@ return [
         'search' => 'Search songs or artists...',
         'in_libraries' => 'In :count libraries',
         'sources' => ':count library tracks',
-        'orphaned_notice' => ':count songs aren\'t in any library\'s latest import, e.g. after a library was deleted.',
+        'removable_notice' => ':count songs aren\'t in any library\'s latest import, on a setlist, requested or played.',
         'cleanup' => 'Clean up',
-        'confirm_cleanup' => 'Delete every song and artist nothing links to any more? Verified ones are kept.',
+        'confirm_cleanup' => 'Delete songs that aren\'t in any library\'s latest import, and artists left with no songs? Verified ones are kept, and so are songs on a setlist, requested or played.',
         'columns' => [
             'title' => 'Song',
             'bpm' => 'BPM',

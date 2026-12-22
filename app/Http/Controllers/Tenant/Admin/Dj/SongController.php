@@ -49,7 +49,7 @@ class SongController extends Controller
             'songs' => SongResource::collection($query->handle($request)),
             'keys' => $this->keyItems(),
             'artist' => $artistId === null ? null : CanonicalArtist::query()->whereKey($artistId)->value('name'),
-            'orphanedCount' => CanonicalCleaner::orphanedTracks(CanonicalTrack::query())->count(),
+            'removableCount' => CanonicalCleaner::removableTracks(CanonicalTrack::query())->count(),
             'canManage' => $request->user()?->can('update', CanonicalTrack::class) ?? false,
         ]);
     }
@@ -155,7 +155,7 @@ class SongController extends Controller
     }
 
     /**
-     * Deletes songs and artists nothing links to any more, keeping verified ones
+     * Deletes songs and artists nothing needs any more (see CanonicalCleaner)
      */
     public function cleanup(CanonicalCleaner $cleaner): RedirectResponse
     {

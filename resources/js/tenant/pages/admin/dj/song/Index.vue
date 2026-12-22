@@ -31,7 +31,7 @@ const props = defineProps<{
     };
     keys: SelectItem[];
     artist: string | null;
-    orphanedCount: number;
+    removableCount: number;
     canManage: boolean;
 }>();
 
@@ -127,13 +127,13 @@ function runCleanup() {
             </p>
 
             <UAlert
-                v-if="orphanedCount"
+                v-if="removableCount"
                 color="warning"
                 variant="subtle"
                 icon="i-lucide-unlink"
                 :description="
-                    trans('dj.songs.orphaned_notice', {
-                        count: orphanedCount,
+                    trans('dj.songs.removable_notice', {
+                        count: removableCount,
                     })
                 "
                 :actions="
