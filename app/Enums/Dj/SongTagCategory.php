@@ -17,6 +17,8 @@ enum SongTagCategory: string
     case Moment = 'moment';
     /** The kind of place or event it suits, e.g. "Beach Club" */
     case Setting = 'setting';
+    /** Anything useful that fits none of the others, e.g. "Quick Mix" or "Explicit" */
+    case General = 'general';
     /** One of five fixed levels, 1 to 5 */
     case Energy = 'energy';
 

@@ -106,8 +106,8 @@ class DjSeeder extends Seeder
     protected const array SONG_TAGS = [
         'Water' => ['genre' => ['Amapiano', 'Afrobeats'], 'mood' => ['Sexy', 'Feel Good'], 'moment' => ['Mid Set'], 'setting' => ['Beach Club', 'Club'], 'energy' => ['3']],
         'Calm Down (DJ Afron Remix)' => ['genre' => ['Afro House', 'Afrobeats'], 'mood' => ['Uplifting'], 'moment' => ['Build Up'], 'setting' => ['Beach Club'], 'energy' => ['3']],
-        'Not Like Us (DJcity Intro - Dirty)' => ['genre' => ['Hip-Hop'], 'mood' => ['Aggressive'], 'moment' => ['Peak Time'], 'setting' => ['Hip-Hop Club'], 'energy' => ['5']],
-        'Romeo & Juliet' => ['genre' => ['Pop'], 'mood' => ['Romantic', 'Nostalgic'], 'setting' => ['Wedding'], 'energy' => ['2']],
+        'Not Like Us (DJcity Intro - Dirty)' => ['genre' => ['Hip-Hop'], 'mood' => ['Aggressive'], 'moment' => ['Peak Time'], 'setting' => ['Hip-Hop Club'], 'general' => ['Explicit', 'Recognisable Intro'], 'energy' => ['5']],
+        'Romeo & Juliet' => ['genre' => ['Pop'], 'mood' => ['Romantic', 'Nostalgic'], 'setting' => ['Wedding'], 'general' => ['Singalong', 'Vocal'], 'energy' => ['2']],
         'Espresso (keyløud Afro House Remix)' => ['genre' => ['Afro House', 'Pop'], 'mood' => ['Feel Good'], 'setting' => ['Beach Club', 'Bar']],
         'People (SEVENTH Remix)' => ['genre' => ['Afro House'], 'moment' => ['Warm Up'], 'energy' => ['2']],
         'Feelings (David Mackay Remix)' => ['genre' => ['Afro House', 'R&B'], 'mood' => ['Chill', 'Emotional'], 'moment' => ['Warm Up']],

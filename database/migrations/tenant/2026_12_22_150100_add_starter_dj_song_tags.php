@@ -18,6 +18,7 @@ return new class extends Migration
         'mood' => ['Uplifting', 'Feel Good', 'Chill', 'Romantic', 'Sexy', 'Emotional', 'Nostalgic', 'Dark', 'Aggressive'],
         'moment' => ['Warm Up', 'Build Up', 'Mid Set', 'Peak Time', 'Build Down', 'Closing'],
         'setting' => ['Club', 'Hip-Hop Club', 'Beach Club', 'Bar', 'Festival', 'House Party', 'Wedding', 'Dinner & Drinks'],
+        'general' => ['Vocal', 'Instrumental', 'Quick Mix', 'Recognisable Intro', 'Singalong', 'Explicit'],
         'energy' => ['1', '2', '3', '4', '5'],
     ];
 

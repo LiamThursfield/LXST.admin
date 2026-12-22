@@ -77,8 +77,10 @@ test('a song page shows its tags by category, with where each came from', functi
                 ['id' => starterTag('Pop')->id, 'name' => 'Pop', 'source' => 'rekordbox', 'source_label' => 'Rekordbox'],
             ])
             ->where('tagCategories.0.options', fn ($options) => $options->contains('name', 'Techno') && ! $options->contains('id', $hidden->id))
-            ->where('tagCategories.4.is_single', true)
-            ->has('tagCategories.4.options', 5)
+            ->where('tagCategories.4.value', 'general')
+            ->where('tagCategories.4.is_single', false)
+            ->where('tagCategories.5.is_single', true)
+            ->has('tagCategories.5.options', 5)
         );
 });
 

@@ -340,6 +340,7 @@ return [
         'mood' => 'Mood',
         'moment' => 'Moment',
         'setting' => 'Setting',
+        'general' => 'General',
         'energy' => 'Energy',
     ],
 

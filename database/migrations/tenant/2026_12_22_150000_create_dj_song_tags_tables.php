@@ -17,7 +17,7 @@ return new class extends Migration
     {
         Schema::create('dj_song_tags', function (Blueprint $table) {
             $table->id();
-            // SongTagCategory: genre, mood, moment, setting or energy
+            // SongTagCategory: genre, mood, moment, setting, general or energy
             $table->string('category', 20);
             $table->string('name', 60);
             // The name without case, punctuation or spaces, e.g. "Afro House" → "afrohouse"
