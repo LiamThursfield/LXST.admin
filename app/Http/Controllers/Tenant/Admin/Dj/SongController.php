@@ -17,6 +17,7 @@ use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\SongList;
 use App\Services\Dj\Matching\CanonicalCleaner;
+use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Matching\TrackNormaliser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Songs: the canonical tracks that count once across libraries and re-imports
@@ -54,14 +56,15 @@ class SongController extends Controller
         ]);
     }
 
-    public function show(Request $request, CanonicalTrack $song): Response
+    public function show(Request $request, CanonicalTrack $song, SongDeleter $deleter): Response
     {
         Gate::authorize('viewAny', CanonicalTrack::class);
 
         $song->load(['artist', 'libraryTracks' => fn ($tracks) => $tracks->with(['library', 'artist'])->orderBy('title')]);
-        $trackIds = $song->libraryTracks->modelKeys();
 
-        $plays = HistoryPlay::query()->counted()->whereIn('library_track_id', $trackIds);
+        $plays = $deleter->plays($song)->counted();
+        $isInLibrary = ! $deleter->canDelete($song);
+        $canManage = $request->user()?->can('update', $song) ?? false;
 
         return Inertia::render('admin/dj/song/Show', [
             'song' => [
@@ -77,6 +80,7 @@ class SongController extends Controller
                 'duration' => $song->formattedDuration(),
                 'key' => LibraryTrackResource::key($song->key),
                 'is_verified' => $song->isVerified(),
+                'is_in_library' => $isInLibrary,
                 'is_hidden_from_requests' => $song->isHiddenFromRequests(),
                 // Whether visitors can find it in song request search, after every hiding rule
                 'is_requestable' => CanonicalTrack::query()->requestable()->whereKey($song->id)->exists(),
@@ -110,7 +114,9 @@ class SongController extends Controller
                     'type' => $setlist->items->first()?->type?->label(),
                     'url' => route('admin.dj.setlists.show', $setlist),
                 ]),
-            'canManage' => $request->user()?->can('update', $song) ?? false,
+            // What deleting it would also delete; null when it can't be deleted
+            'deleteCounts' => $canManage && ! $isInLibrary ? $deleter->counts($song) : null,
+            'canManage' => $canManage,
         ]);
     }
 
@@ -152,6 +158,18 @@ class SongController extends Controller
 
         return redirect()->route('admin.dj.songs.show', $song)
             ->with('success', __('dj.songs.flash.updated'));
+    }
+
+    /**
+     * Deletes a song in no library's latest import, with its plays, setlist places and requests
+     */
+    public function destroy(CanonicalTrack $song, SongDeleter $deleter): RedirectResponse
+    {
+        Gate::authorize('update', $song);
+
+        abort_unless($deleter->delete($song), HttpResponse::HTTP_UNPROCESSABLE_ENTITY, __('dj.songs.errors.in_library'));
+
+        return redirect()->route('admin.dj.songs.index')->with('success', __('dj.songs.flash.deleted'));
     }
 
     /**

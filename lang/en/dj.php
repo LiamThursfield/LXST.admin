@@ -683,15 +683,26 @@ return [
             'setlists' => 'Setlists',
             'no_setlists' => 'Not on any setlist.',
             'no_merges' => 'Never merged or split.',
+            'not_in_library' => 'Not in any library',
+        ],
+        'delete' => [
+            'title' => 'Delete song',
+            'confirm' => 'Delete ":title"? This can\'t be undone.',
+            'also' => 'This will also be deleted:',
+            'plays' => ':count play, from your history and any gig it was in|:count plays, from your history and any gigs they were in',
+            'setlists' => 'Its place on :count setlist|Its place on :count setlists',
+            'requests' => ':count gig request|:count gig requests',
         ],
         'edit' => [
             'title' => 'Edit song: :title',
         ],
         'errors' => [
             'duration' => 'Enter the length as minutes and seconds, e.g. 3:45.',
+            'in_library' => 'This song is still in a library, so the next import would bring it back.',
         ],
         'flash' => [
             'updated' => 'Song saved and verified.',
+            'deleted' => 'Song deleted.',
             'cleaned' => 'Cleaned up :tracks songs and :artists artists.',
         ],
     ],

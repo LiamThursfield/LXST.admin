@@ -285,7 +285,7 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
 
     // Songs and artists: the canonical records, counted once across libraries
     Route::post('songs/cleanup', [SongController::class, 'cleanup'])->name('songs.cleanup');
-    Route::resource('songs', SongController::class)->only(['index', 'show', 'edit', 'update']);
+    Route::resource('songs', SongController::class)->only(['index', 'show', 'edit', 'update', 'destroy']);
     Route::get('canonical-artists/search', [CanonicalArtistController::class, 'search'])->name('canonical-artists.search');
     Route::patch('canonical-artists/{canonicalArtist}/verification', [CanonicalArtistController::class, 'verify'])->name('canonical-artists.verify');
     Route::patch('canonical-artists/{canonicalArtist}/hidden', [CanonicalArtistController::class, 'hide'])->name('canonical-artists.hide');

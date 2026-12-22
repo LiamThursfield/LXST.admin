@@ -6,6 +6,7 @@ import {
     verify,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/CanonicalTrackController';
 import {
+    destroy,
     edit,
     index,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongController';
@@ -47,6 +48,7 @@ const props = defineProps<{
         duration: string | null;
         key: MusicalKeyData | null;
         is_verified: boolean;
+        is_in_library: boolean;
         is_hidden_from_requests: boolean;
         is_requestable: boolean;
     };
@@ -55,10 +57,11 @@ const props = defineProps<{
     plays: Play[];
     merges: { data: CanonicalMergeData[] };
     setlists: Setlist[];
+    deleteCounts: { plays: number; setlists: number; requests: number } | null;
     canManage: boolean;
 }>();
 
-const { trans } = useTrans();
+const { trans, transChoice } = useTrans();
 const timezone = userTimezone(useAuth().value.user);
 
 const tab = ref('tracks');
@@ -164,6 +167,24 @@ function setVerified(verified: boolean) {
 
 const mergeOpen = ref(false);
 
+const deleteOpen = ref(false);
+const deleting = ref(false);
+
+const alsoDeleted = computed(() =>
+    (['plays', 'setlists', 'requests'] as const).flatMap((key) => {
+        const count = props.deleteCounts?.[key] ?? 0;
+
+        return count ? [transChoice(`dj.songs.delete.${key}`, count)] : [];
+    }),
+);
+
+function deleteSong() {
+    router.delete(destroy.url(props.song.id), {
+        onStart: () => (deleting.value = true),
+        onFinish: () => (deleting.value = false),
+    });
+}
+
 const menu = computed<DropdownMenuItem[]>(() =>
     props.canManage
         ? [
@@ -182,6 +203,16 @@ const menu = computed<DropdownMenuItem[]>(() =>
                   icon: 'i-lucide-merge',
                   onSelect: () => (mergeOpen.value = true),
               },
+              ...(props.deleteCounts
+                  ? [
+                        {
+                            label: trans('dj.songs.delete.title'),
+                            icon: 'i-lucide-trash',
+                            color: 'error' as const,
+                            onSelect: () => (deleteOpen.value = true),
+                        },
+                    ]
+                  : []),
           ]
         : [],
 );
@@ -197,9 +228,12 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :menu="menu"
         :edit-href="canManage ? edit.url(song.id) : null"
     >
-        <template v-if="song.is_verified" #badges>
-            <UBadge color="success" variant="subtle">
+        <template v-if="song.is_verified || !song.is_in_library" #badges>
+            <UBadge v-if="song.is_verified" color="success" variant="subtle">
                 {{ trans('dj.matching.verified') }}
+            </UBadge>
+            <UBadge v-if="!song.is_in_library" color="warning" variant="subtle">
+                {{ trans('dj.songs.show.not_in_library') }}
             </UBadge>
         </template>
 
@@ -289,6 +323,47 @@ const menu = computed<DropdownMenuItem[]>(() =>
             :description="trans('dj.matching.track.merge_help')"
             :placeholder="trans('dj.matching.track.merge_search')"
         />
+
+        <UModal
+            v-model:open="deleteOpen"
+            :title="trans('dj.songs.delete.title')"
+        >
+            <template #body>
+                <div class="flex flex-col gap-3 text-sm">
+                    <p class="wrap-anywhere">
+                        {{
+                            trans('dj.songs.delete.confirm', {
+                                title: song.title,
+                            })
+                        }}
+                    </p>
+                    <template v-if="alsoDeleted.length">
+                        <p>{{ trans('dj.songs.delete.also') }}</p>
+                        <ul class="list-disc ps-5">
+                            <li v-for="line in alsoDeleted" :key="line">
+                                {{ line }}
+                            </li>
+                        </ul>
+                    </template>
+                </div>
+            </template>
+            <template #footer>
+                <div class="flex w-full justify-end gap-2">
+                    <UButton
+                        color="neutral"
+                        variant="ghost"
+                        :label="trans('common.actions.cancel')"
+                        @click="deleteOpen = false"
+                    />
+                    <UButton
+                        color="error"
+                        :loading="deleting"
+                        :label="trans('common.actions.delete')"
+                        @click="deleteSong"
+                    />
+                </div>
+            </template>
+        </UModal>
 
         <template #sidebar>
             <RecordFacts
