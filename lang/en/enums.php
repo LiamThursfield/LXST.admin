@@ -335,6 +335,20 @@ return [
         'do_not_play' => 'Do not play',
     ],
 
+    'song_tag_category' => [
+        'genre' => 'Genre',
+        'mood' => 'Mood',
+        'moment' => 'Moment',
+        'setting' => 'Setting',
+        'energy' => 'Energy',
+    ],
+
+    'song_tag_source' => [
+        'manual' => 'By hand',
+        'rekordbox' => 'Rekordbox',
+        'ai' => 'AI',
+    ],
+
     'request_status' => [
         'pending' => 'Pending',
         'accepted' => 'Accepted',

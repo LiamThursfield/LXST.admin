@@ -69,6 +69,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\RequestQueueController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistItemController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongController;
+use App\Http\Controllers\Tenant\Admin\Dj\SongTagAssignmentController;
 use App\Http\Controllers\Tenant\Admin\Dj\TagSetController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileManagerController;
@@ -286,6 +287,8 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     // Songs and artists: the canonical records, counted once across libraries
     Route::post('songs/cleanup', [SongController::class, 'cleanup'])->name('songs.cleanup');
     Route::resource('songs', SongController::class)->only(['index', 'show', 'edit', 'update', 'destroy']);
+    Route::post('songs/{song}/tags', [SongTagAssignmentController::class, 'store'])->name('songs.tags.store');
+    Route::delete('songs/{song}/tags/{songTag}', [SongTagAssignmentController::class, 'destroy'])->name('songs.tags.destroy');
     Route::get('canonical-artists/search', [CanonicalArtistController::class, 'search'])->name('canonical-artists.search');
     Route::patch('canonical-artists/{canonicalArtist}/verification', [CanonicalArtistController::class, 'verify'])->name('canonical-artists.verify');
     Route::patch('canonical-artists/{canonicalArtist}/hidden', [CanonicalArtistController::class, 'hide'])->name('canonical-artists.hide');

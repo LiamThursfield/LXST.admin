@@ -10,6 +10,7 @@ use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\LibraryArtist;
 use App\Models\Dj\LibraryTrack;
 use App\Models\User;
+use App\Services\Dj\Tags\SongTagger;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,10 +21,14 @@ use Illuminate\Support\Facades\DB;
  */
 class CanonicalAssigner
 {
-    public function __construct(protected TrackNormaliser $normaliser) {}
+    public function __construct(
+        protected TrackNormaliser $normaliser,
+        protected SongTagger $tagger,
+    ) {}
 
     /**
-     * Each track keeps its own library artist, whatever the song's artist is
+     * Each track keeps its own library artist, whatever the song's artist is. The tags of songs left
+     * empty, and so deleted, move with their tracks.
      *
      * @param  Collection<int, LibraryTrack>  $tracks
      */
@@ -45,6 +50,7 @@ class CanonicalAssigner
                 $this->log(CanonicalRecord::Track, $song->id, $song->title, $old?->id, $old !== null ? $old->title : (string) ($moved->first()->title ?? ''), $moved->count(), $user);
 
                 if ($old !== null && ! $old->isVerified() && ! $old->isInUse()) {
+                    $this->tagger->move($old, $song);
                     $old->delete();
                 }
             }

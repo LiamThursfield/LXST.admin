@@ -13,6 +13,8 @@ use App\Enums\Dj\RequestStatus;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
+use App\Enums\Dj\SongTagCategory;
+use App\Enums\Dj\SongTagSource;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
@@ -21,6 +23,7 @@ use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
 use App\Models\Dj\Library;
 use App\Models\Dj\SongList;
+use App\Models\Dj\SongTag;
 use App\Models\Dj\TagSet;
 use App\Models\Settings\DjSettings;
 use App\Models\User;
@@ -36,6 +39,7 @@ use App\Services\Dj\NowPlaying\NowPlayingRecorder;
 use App\Services\Dj\Requests\RequestVotes;
 use App\Services\Dj\Requests\SongRequester;
 use App\Services\Dj\SongLists;
+use App\Services\Dj\Tags\SongTagger;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Dj\DemoLibrarySource;
 use Illuminate\Database\Eloquent\Collection;
@@ -51,6 +55,7 @@ use Illuminate\Database\Seeder;
  *   public ones are on the website, with tags, a description and a ticket link; the private ones
  *   and those made from history aren't.
  * - Tag sets: "Club night" (the default) and "Wedding"
+ * - Song tags: songs tagged by hand, one with a Rekordbox tag taken off (see SONG_TAGS)
  * - Guest passes use the password GUEST_PASSWORD
  *
  * Run within a tenant, e.g. `php artisan tenants:seed --class=DjSeeder`. Safe to re-run: the DJ
@@ -92,6 +97,22 @@ class DjSeeder extends Seeder
         'practice' => [3, '15:00', 4, 4],
     ];
 
+    /**
+     * Tags added by hand to songs in the main library, from the starter list, by category. The rest
+     * are left untagged.
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    protected const array SONG_TAGS = [
+        'Water' => ['genre' => ['Amapiano', 'Afrobeats'], 'mood' => ['Sexy', 'Feel Good'], 'moment' => ['Mid Set'], 'setting' => ['Beach Club', 'Club'], 'energy' => ['3']],
+        'Calm Down (DJ Afron Remix)' => ['genre' => ['Afro House', 'Afrobeats'], 'mood' => ['Uplifting'], 'moment' => ['Build Up'], 'setting' => ['Beach Club'], 'energy' => ['3']],
+        'Not Like Us (DJcity Intro - Dirty)' => ['genre' => ['Hip-Hop'], 'mood' => ['Aggressive'], 'moment' => ['Peak Time'], 'setting' => ['Hip-Hop Club'], 'energy' => ['5']],
+        'Romeo & Juliet' => ['genre' => ['Pop'], 'mood' => ['Romantic', 'Nostalgic'], 'setting' => ['Wedding'], 'energy' => ['2']],
+        'Espresso (keyløud Afro House Remix)' => ['genre' => ['Afro House', 'Pop'], 'mood' => ['Feel Good'], 'setting' => ['Beach Club', 'Bar']],
+        'People (SEVENTH Remix)' => ['genre' => ['Afro House'], 'moment' => ['Warm Up'], 'energy' => ['2']],
+        'Feelings (David Mackay Remix)' => ['genre' => ['Afro House', 'R&B'], 'mood' => ['Chill', 'Emotional'], 'moment' => ['Warm Up']],
+    ];
+
     protected string $timezone;
 
     protected ?User $admin;
@@ -104,6 +125,7 @@ class DjSeeder extends Seeder
         protected SongRequester $requester,
         protected RequestVotes $votes,
         protected SongLists $songLists,
+        protected SongTagger $tagger,
         protected CurrentGig $currentGig,
         protected DjSettings $settings,
     ) {
@@ -127,6 +149,7 @@ class DjSeeder extends Seeder
 
         $this->seedMatching($main, $backup);
         $this->seedHidden($main, $backup);
+        $this->seedSongTags($main);
 
         $this->seedRooftopGig($main, $backup);
         $this->seedEngagementGig($main);
@@ -268,6 +291,30 @@ class DjSeeder extends Seeder
         $this->song($main, 'Sexy Grime (DJcity Intro - Dirty)')->update(['hidden_from_requests_at' => CarbonImmutable::now()]);
         CanonicalArtist::query()->where('name', 'Joyner Lucas')->update(['hidden_from_requests_at' => CarbonImmutable::now()]);
         $backup->update(['hidden_from_requests_at' => CarbonImmutable::now()]);
+    }
+
+    /**
+     * Songs tagged by hand (#300), and one with two tags from Rekordbox, one of them taken off by
+     * hand so it stays off
+     */
+    protected function seedSongTags(Library $main): void
+    {
+        foreach (self::SONG_TAGS as $title => $categories) {
+            $song = $this->song($main, $title);
+
+            foreach ($categories as $category => $names) {
+                foreach ($names as $name) {
+                    $this->tagger->add($song, $this->songTag(SongTagCategory::from($category), $name), SongTagSource::Manual, $this->admin);
+                }
+            }
+        }
+
+        $song = $this->song($main, 'Show Me Love');
+        $dance = $this->songTag(SongTagCategory::Genre, 'Dance');
+
+        $this->tagger->add($song, $this->songTag(SongTagCategory::Genre, 'Pop'), SongTagSource::Rekordbox);
+        $this->tagger->add($song, $dance, SongTagSource::Rekordbox);
+        $this->tagger->removeByHand($song, $dance, $this->admin);
     }
 
     /**
@@ -597,6 +644,14 @@ class DjSeeder extends Seeder
             'revoked_at' => $revokedAt,
             'last_used_at' => $lastUsedAt,
         ]);
+    }
+
+    /**
+     * A tag from the starter list, added again if the DJ has changed it
+     */
+    protected function songTag(SongTagCategory $category, string $name): SongTag
+    {
+        return SongTag::query()->firstOrCreate(['category' => $category, 'match_key' => SongTag::keyFor($name)], ['name' => $name]);
     }
 
     /**

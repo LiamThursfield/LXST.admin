@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Deletes one song with everything that points at it, including what CanonicalCleaner keeps it for:
- * its plays, setlist places and requests. Only for songs in no library's latest import, as the next
+ * its plays, setlist places, requests and tags. Only for songs in no library's latest import, as the next
  * import would bring any other back.
  */
 class SongDeleter
@@ -29,7 +29,7 @@ class SongDeleter
      * What would be deleted with the song. Plays in a live session an import covers aren't counted,
      * as they aren't shown anywhere.
      *
-     * @return array{plays: int, setlists: int, requests: int}
+     * @return array{plays: int, setlists: int, requests: int, tags: int}
      */
     public function counts(CanonicalTrack $song): array
     {
@@ -37,6 +37,8 @@ class SongDeleter
             'plays' => $this->plays($song)->counted()->count(),
             'setlists' => $this->listItems($song, SongListKind::Setlist)->distinct()->count('song_list_id'),
             'requests' => $this->listItems($song, SongListKind::Requests)->count(),
+            // Only those added by hand, as they're the ones someone would have to redo
+            'tags' => $song->tagAssignments()->addedByHand()->count(),
         ];
     }
 
@@ -63,6 +65,7 @@ class SongDeleter
 
             $song->listItems()->delete();
             $song->libraryTracks()->delete();
+            // Its tags go with it (see the foreign key)
             $song->delete();
 
             $this->deleteArtistIfUnused($song->canonical_artist_id);

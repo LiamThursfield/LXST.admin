@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Deletes canonical records nothing needs any more, e.g. after a library was deleted or its latest
  * import left tracks out, along with their missing library tracks. Songs still on a setlist,
- * requested or played are kept, as are verified records, which someone chose to keep.
+ * requested or played are kept, as are verified records and songs with tags added by hand, which
+ * someone put work into.
  */
 class CanonicalCleaner
 {
@@ -67,7 +68,8 @@ class CanonicalCleaner
     }
 
     /**
-     * The orphaned tracks run() deletes: not verified, on a setlist, requested or played
+     * The orphaned tracks run() deletes: not verified, tagged by hand, on a setlist, requested or
+     * played. Tags from Rekordbox or AI don't keep a song.
      *
      * @param  Builder<CanonicalTrack>  $query
      * @return Builder<CanonicalTrack>
@@ -78,6 +80,7 @@ class CanonicalCleaner
             ->whereNull('verified_at')
             ->whereDoesntHave('listItems')
             ->whereDoesntHave('plays')
+            ->whereDoesntHave('tagAssignments', fn (Builder $tags) => $tags->addedByHand())
             ->whereDoesntHave('libraryTracks', fn (Builder $tracks) => $tracks->whereHas('historyPlays'));
     }
 

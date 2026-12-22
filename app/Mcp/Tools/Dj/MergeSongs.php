@@ -24,7 +24,7 @@ class MergeSongs extends McpTool
 
     protected string $name = 'merge_songs';
 
-    protected string $description = 'Merges one song (the source) into another (the target, which is kept): the source\'s library tracks, and so their plays, count as the target, and the source is deleted. Can\'t be undone, except by splitting each library track off again. Only merge songs you\'ve checked are the same recording (get_song), not a remix or a different version; ask the user when unsure.';
+    protected string $description = 'Merges one song (the source) into another (the target, which is kept): the source\'s library tracks, and so their plays, count as the target, its tags move across, and the source is deleted. Can\'t be undone, except by splitting each library track off again. Only merge songs you\'ve checked are the same recording (get_song), not a remix or a different version; ask the user when unsure.';
 
     public function schema(JsonSchema $schema): array
     {
