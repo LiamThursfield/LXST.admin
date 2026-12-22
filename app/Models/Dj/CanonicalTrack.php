@@ -111,16 +111,6 @@ class CanonicalTrack extends Model
         return $this->libraryTracks()->exists() || $this->listItems()->exists() || $this->plays()->exists();
     }
 
-    /**
-     * Songs nothing points at (see isInUse())
-     *
-     * @param  Builder<CanonicalTrack>  $query
-     */
-    public function scopeUnused(Builder $query): void
-    {
-        $query->whereDoesntHave('libraryTracks')->whereDoesntHave('listItems')->whereDoesntHave('plays');
-    }
-
     public function isVerified(): bool
     {
         return $this->verified_at !== null;

@@ -9,6 +9,7 @@ use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryArtist;
 use App\Models\Dj\LibraryTrack;
+use App\Models\Dj\SongListItem;
 use App\Services\Authorisation\Enums\DjPermission;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -60,7 +61,7 @@ test('songs can be filtered by verified, shared, orphaned, key and artist', func
     LibraryTrack::factory()->create(['canonical_track_id' => $verified->id]);
     LibraryTrack::factory()->create(['canonical_track_id' => $shared->id]);
     LibraryTrack::factory()->create(['canonical_track_id' => $shared->id]);
-    LibraryTrack::factory()->create(['canonical_track_id' => $orphan->id, 'missing_since' => now()]);
+    LibraryTrack::factory()->missing()->create(['canonical_track_id' => $orphan->id]);
 
     expect(listedSongs($this, ['filter' => ['verified' => 'yes']]))->toBe(['Verified'])
         ->and(listedSongs($this, ['filter' => ['verified' => 'no']]))->toBe(['Orphan', 'Shared'])
@@ -68,8 +69,6 @@ test('songs can be filtered by verified, shared, orphaned, key and artist', func
         ->and(listedSongs($this, ['filter' => ['orphaned' => '1']]))->toBe(['Orphan'])
         ->and(listedSongs($this, ['filter' => ['key' => '8B']]))->toBe(['Orphan', 'Shared'])
         ->and(listedSongs($this, ['filter' => ['artist_id' => $artist->id]]))->toBe(['Verified']);
-
-    $this->get(route('admin.dj.songs.index'))->assertInertia(fn (Assert $page) => $page->where('orphanedCount', 1));
 });
 
 test('a song shows its library tracks, combined play history and merge history', function () {
@@ -147,7 +146,8 @@ test('cleaning up deletes songs and artists nothing links to, but keeps verified
     LibraryTrack::factory()->create(['canonical_track_id' => $linked->id]);
     $orphan = CanonicalTrack::factory()->create();
     $verifiedOrphan = CanonicalTrack::factory()->verified()->create();
-    $artistInUse = LibraryArtist::factory()->create(['canonical_artist_id' => CanonicalArtist::factory()->create()->id])->canonicalArtist;
+    $artistInUse = CanonicalArtist::factory()->create();
+    LibraryTrack::factory()->for(LibraryArtist::factory()->for($artistInUse, 'canonicalArtist'), 'artist')->create();
     $orphanArtist = CanonicalArtist::factory()->create();
 
     $this->post(route('admin.dj.songs.cleanup'))->assertRedirect();
@@ -158,6 +158,47 @@ test('cleaning up deletes songs and artists nothing links to, but keeps verified
         ->and($artistInUse->fresh())->not->toBeNull()
         ->and($orphanArtist->fresh())->toBeNull();
 });
+
+test('cleaning up deletes exactly the songs it counted, with their missing library tracks and artists', function () {
+    $artist = CanonicalArtist::factory()->create();
+    $libraryArtist = LibraryArtist::factory()->for($artist, 'canonicalArtist')->create();
+    $gone = CanonicalTrack::factory()->for($artist, 'artist')->create();
+    $goneTrack = LibraryTrack::factory()->missing()->for($libraryArtist, 'artist')->create(['canonical_track_id' => $gone->id]);
+    $artistWithoutTracks = LibraryArtist::factory()->for(CanonicalArtist::factory(), 'canonicalArtist')->create()->canonicalArtist;
+
+    $this->get(route('admin.dj.songs.index'))->assertInertia(fn (Assert $page) => $page->where('removableCount', 1));
+    $this->post(route('admin.dj.songs.cleanup'))->assertRedirect();
+
+    expect($gone->fresh())->toBeNull()
+        ->and($goneTrack->fresh())->toBeNull()
+        ->and($artist->fresh())->toBeNull()
+        ->and($libraryArtist->fresh())->toBeNull()
+        ->and($artistWithoutTracks->fresh())->toBeNull();
+
+    $this->get(route('admin.dj.songs.index'))->assertInertia(fn (Assert $page) => $page->where('removableCount', 0));
+});
+
+test('cleaning up keeps songs missing from a library that are still needed, and does not count them', function (Closure $need) {
+    $artist = CanonicalArtist::factory()->create();
+    $song = CanonicalTrack::factory()->for($artist, 'artist')->create();
+    $track = LibraryTrack::factory()->missing()
+        ->for(LibraryArtist::factory()->for($artist, 'canonicalArtist'), 'artist')
+        ->create(['canonical_track_id' => $song->id]);
+    $need($song, $track);
+
+    $this->get(route('admin.dj.songs.index'))->assertInertia(fn (Assert $page) => $page->where('removableCount', 0));
+    $this->post(route('admin.dj.songs.cleanup'))->assertRedirect();
+
+    expect($song->fresh())->not->toBeNull()
+        ->and($track->fresh())->not->toBeNull()
+        ->and($artist->fresh())->not->toBeNull();
+})->with([
+    'played from the library' => [fn (CanonicalTrack $song, LibraryTrack $track) => HistoryPlay::factory()->create(['library_track_id' => $track->id])],
+    'played by hand' => [fn (CanonicalTrack $song) => HistoryPlay::factory()->create(['canonical_track_id' => $song->id])],
+    'on a setlist' => [fn (CanonicalTrack $song) => SongListItem::factory()->create(['canonical_track_id' => $song->id])],
+    'verified' => [fn (CanonicalTrack $song) => $song->update(['verified_at' => now()])],
+    'still in another library' => [fn (CanonicalTrack $song) => LibraryTrack::factory()->create(['canonical_track_id' => $song->id])],
+]);
 
 test('users who can only view the library can browse songs but not change them', function () {
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewLibrary]));

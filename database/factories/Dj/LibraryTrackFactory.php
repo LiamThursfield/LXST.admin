@@ -32,4 +32,12 @@ class LibraryTrackFactory extends Factory
             'key' => fake()->randomElement(MusicalKey::cases()),
         ];
     }
+
+    /**
+     * Left out of its library's latest import
+     */
+    public function missing(): static
+    {
+        return $this->state(['missing_since' => now()]);
+    }
 }

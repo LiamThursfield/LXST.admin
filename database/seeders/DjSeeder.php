@@ -127,6 +127,7 @@ class DjSeeder extends Seeder
 
         $this->seedMatching($main, $backup);
         $this->seedHidden($main, $backup);
+        $this->seedMissing($backup);
 
         $this->seedRooftopGig($main, $backup);
         $this->seedEngagementGig($main);
@@ -267,6 +268,14 @@ class DjSeeder extends Seeder
         $this->song($main, 'Sexy Grime (DJcity Intro - Dirty)')->update(['hidden_from_requests_at' => CarbonImmutable::now()]);
         CanonicalArtist::query()->where('name', 'Joyner Lucas')->update(['hidden_from_requests_at' => CarbonImmutable::now()]);
         $backup->update(['hidden_from_requests_at' => CarbonImmutable::now()]);
+    }
+
+    /**
+     * Tracks the backup's latest import left out, which it alone had, so their songs can be cleaned up
+     */
+    protected function seedMissing(Library $backup): void
+    {
+        $backup->tracks()->whereIn('title', ['Drive', 'Tanzania'])->update(['missing_since' => CarbonImmutable::now()]);
     }
 
     /**
