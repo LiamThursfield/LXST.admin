@@ -127,7 +127,6 @@ class DjSeeder extends Seeder
 
         $this->seedMatching($main, $backup);
         $this->seedHidden($main, $backup);
-        $this->seedMissing($backup);
 
         $this->seedRooftopGig($main, $backup);
         $this->seedEngagementGig($main);
@@ -136,6 +135,7 @@ class DjSeeder extends Seeder
 
         $this->seedHistoryGigs();
         $this->seedSetlists($main);
+        $this->seedMissing($main, $backup);
 
         $this->linker->setIncludeInStats($this->sessions('practice'), false);
     }
@@ -271,11 +271,19 @@ class DjSeeder extends Seeder
     }
 
     /**
-     * Tracks the backup's latest import left out, which it alone had, so their songs can be cleaned up
+     * Tracks the latest imports left out: two only the backup had, so their songs can be cleaned up,
+     * and one that was played, so its song is kept until it's deleted by hand
      */
-    protected function seedMissing(Library $backup): void
+    protected function seedMissing(Library $main, Library $backup): void
     {
         $backup->tracks()->whereIn('title', ['Drive', 'Tanzania'])->update(['missing_since' => CarbonImmutable::now()]);
+
+        $main->tracks()
+            ->whereHas('historyPlays')
+            ->whereHas('canonicalTrack', fn ($songs) => $songs->has('libraryTracks', '=', 1)->doesntHave('listItems'))
+            ->orderBy('id')
+            ->firstOrFail()
+            ->update(['missing_since' => CarbonImmutable::now()]);
     }
 
     /**

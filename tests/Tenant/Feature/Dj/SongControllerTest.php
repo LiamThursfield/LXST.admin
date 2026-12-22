@@ -200,6 +200,62 @@ test('cleaning up keeps songs missing from a library that are still needed, and 
     'still in another library' => [fn (CanonicalTrack $song) => LibraryTrack::factory()->create(['canonical_track_id' => $song->id])],
 ]);
 
+test('a song in no library can be deleted with its plays, setlist places and requests', function () {
+    $artist = CanonicalArtist::factory()->create();
+    $song = CanonicalTrack::factory()->for($artist, 'artist')->verified()->create();
+    $track = LibraryTrack::factory()->missing()
+        ->for(LibraryArtist::factory()->for($artist, 'canonicalArtist'), 'artist')
+        ->create(['canonical_track_id' => $song->id]);
+    $played = HistoryPlay::factory()->create(['library_track_id' => $track->id]);
+    $otherPlay = HistoryPlay::factory()->create(['history_session_id' => $played->history_session_id]);
+    $addedByHand = HistoryPlay::factory()->create(['canonical_track_id' => $song->id]);
+    $emptiedSession = $addedByHand->session;
+    $setlistItem = SongListItem::factory()->create(['canonical_track_id' => $song->id]);
+    $otherItem = SongListItem::factory()->create(['song_list_id' => $setlistItem->song_list_id, 'canonical_track_id' => CanonicalTrack::factory()]);
+
+    $this->get(route('admin.dj.songs.show', $song))->assertInertia(fn (Assert $page) => $page
+        ->where('song.is_in_library', false)
+        ->where('playsCount', 2)
+        ->where('deleteCounts', ['plays' => 2, 'setlists' => 1, 'requests' => 0]));
+
+    $this->delete(route('admin.dj.songs.destroy', $song))->assertRedirect(route('admin.dj.songs.index'));
+
+    foreach ([$song, $track, $played, $addedByHand, $emptiedSession, $setlistItem, $artist] as $deleted) {
+        expect($deleted->fresh())->toBeNull();
+    }
+
+    expect($otherPlay->fresh())->not->toBeNull()
+        ->and($played->session->fresh())->not->toBeNull()
+        ->and($otherItem->fresh())->not->toBeNull();
+});
+
+test('deleting a song keeps its artist when they have other songs or are verified', function (Closure $makeArtist) {
+    $artist = $makeArtist();
+    $song = CanonicalTrack::factory()->for($artist, 'artist')->create();
+
+    $this->delete(route('admin.dj.songs.destroy', $song))->assertRedirect();
+
+    expect($song->fresh())->toBeNull()
+        ->and($artist->fresh())->not->toBeNull();
+})->with([
+    'another song' => [fn () => CanonicalTrack::factory()->for(CanonicalArtist::factory(), 'artist')->create()->artist],
+    'verified' => [fn () => CanonicalArtist::factory()->verified()->create()],
+]);
+
+test('a song still in a library cannot be deleted', function () {
+    $song = CanonicalTrack::factory()->create();
+    LibraryTrack::factory()->missing()->create(['canonical_track_id' => $song->id]);
+    $present = LibraryTrack::factory()->create(['canonical_track_id' => $song->id]);
+
+    $this->get(route('admin.dj.songs.show', $song))->assertInertia(fn (Assert $page) => $page
+        ->where('song.is_in_library', true)
+        ->where('deleteCounts', null));
+    $this->delete(route('admin.dj.songs.destroy', $song))->assertUnprocessable();
+
+    expect($song->fresh())->not->toBeNull()
+        ->and($present->fresh())->not->toBeNull();
+});
+
 test('users who can only view the library can browse songs but not change them', function () {
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewLibrary]));
     $song = CanonicalTrack::factory()->create(['title' => 'Glue']);
@@ -209,6 +265,7 @@ test('users who can only view the library can browse songs but not change them',
     $this->get(route('admin.dj.songs.edit', $song))->assertForbidden();
     $this->patch(route('admin.dj.songs.update', $song), ['title' => 'Changed'])->assertForbidden();
     $this->post(route('admin.dj.songs.cleanup'))->assertForbidden();
+    $this->delete(route('admin.dj.songs.destroy', $song))->assertForbidden();
 
     expect($song->fresh()->title)->toBe('Glue');
 });
