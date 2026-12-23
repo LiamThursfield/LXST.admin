@@ -5,6 +5,7 @@ import {
     destroy,
     update,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongTagNameController';
+import { useSongTagItems } from '@/tenant/components/dj/useSongTagItems';
 import type { RekordboxNameData, SongTagListData } from '@/types';
 
 /**
@@ -35,50 +36,15 @@ const shown = computed(() =>
     props.names.filter((name) => name.status === status.value),
 );
 
-/** Each tag's name, with an energy level saying what it is. */
-const tagNames = computed(
-    () =>
-        new Map(
-            props.categories.flatMap((category) =>
-                category.tags.map((tag) => [
-                    tag.id,
-                    category.is_fixed
-                        ? trans('dj.songs.tags.energy_short', {
-                              level: tag.name,
-                          })
-                        : tag.name,
-                ]),
-            ),
-        ),
-);
-
 /** The name being changed. It's kept while its modal closes. */
 const current = ref<RekordboxNameData | null>(null);
 
 const chooseOpen = ref(false);
 const choosing = useForm({ name: '', song_tag_ids: [] as number[] });
 
-/** A tag to choose, or its category's heading, which has no value. */
-type TagItem = { type?: 'label'; label: string; value?: number };
-
-/** The tags still offered, and any hidden one the name already means, by category. */
-const tagItems = computed<TagItem[][]>(() =>
-    props.categories
-        .map((category) => ({
-            label: category.label,
-            tags: category.tags.filter(
-                (tag) =>
-                    !tag.is_hidden || current.value?.tag_ids.includes(tag.id),
-            ),
-        }))
-        .filter((group) => group.tags.length)
-        .map((group) => [
-            { type: 'label', label: group.label },
-            ...group.tags.map((tag) => ({
-                label: tagNames.value.get(tag.id) ?? tag.name,
-                value: tag.id,
-            })),
-        ]),
+const { tagNames, tagItems } = useSongTagItems(
+    () => props.categories,
+    () => current.value?.tag_ids ?? [],
 );
 
 function openChoose(name: RekordboxNameData) {

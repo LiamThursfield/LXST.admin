@@ -14,12 +14,14 @@ use Illuminate\Support\Facades\DB;
  * Changes the list of tags songs can have. Not for energy, whose levels are fixed.
  *
  * Songs' Rekordbox tags follow: names in the DJ's libraries that match a new or renamed tag give it to
- * their songs, and names that meant a tag before it was renamed or merged away still do.
+ * their songs, and names that meant a tag before it was renamed or merged away still do. So do playlists
+ * linked to it.
  */
 class SongTagList
 {
     public function __construct(
         protected RekordboxNames $names,
+        protected PlaylistTags $playlists,
         protected RekordboxTagger $rekordboxTagger,
     ) {}
 
@@ -64,7 +66,7 @@ class SongTagList
 
     /**
      * Stops offering a tag, or offers it again. Songs that have it keep it, and those with its name in
-     * Rekordbox get it once it's shown again.
+     * Rekordbox, or in a playlist linked to it, get it once it's shown again.
      */
     public function setHidden(SongTag $tag, bool $isHidden): void
     {
@@ -73,6 +75,7 @@ class SongTagList
 
             if (! $isHidden) {
                 $this->rekordboxTagger->syncNames($this->names->keysFor($tag));
+                $this->rekordboxTagger->sync($this->playlists->songIdsFor($tag));
             }
         });
     }
@@ -102,6 +105,7 @@ class SongTagList
     {
         DB::transaction(function () use ($from, $to): void {
             $keys = $this->nowMeaning($from, $to);
+            $this->playlists->move($from, $to);
             $delete = [];
             $reviewed = [];
 
@@ -143,6 +147,7 @@ class SongTagList
             $from->assignments()->update(['song_tag_id' => $to->id]);
             $from->delete();
             $this->rekordboxTagger->syncNames($keys);
+            $this->rekordboxTagger->sync($this->playlists->songIdsFor($to));
         });
     }
 

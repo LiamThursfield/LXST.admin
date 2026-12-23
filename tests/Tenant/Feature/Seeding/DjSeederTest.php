@@ -33,6 +33,7 @@ use App\Services\Dj\CurrentGig;
 use App\Services\Dj\HistoryLinker;
 use App\Services\Dj\Matching\MatchSuggestions;
 use App\Services\Dj\Tags\AiTagReview;
+use App\Services\Dj\Tags\PlaylistTags;
 use App\Services\Dj\Tags\RekordboxNames;
 use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
@@ -73,6 +74,16 @@ test('the DJ seeder has playlists in folders, with one empty', function () {
     ])
         ->and($playlists->pluck('tracks_count')->all())->toBe([40, 25, 20, 0])
         ->and($this->backup->playlists()->sole()->tracks()->count())->toBe(15);
+});
+
+test('the DJ seeder links a playlist to a tag, which its songs have', function () {
+    $playlist = LibraryPlaylist::query()->has('songTags')->sole();
+    $tag = $playlist->songTags->sole();
+    $songIds = app(PlaylistTags::class)->songIdsIn($playlist);
+
+    expect([$playlist->name, $tag->name])->toBe(['Wedding Floorfillers', 'Wedding'])
+        ->and(SongTagAssignment::query()->where('song_tag_id', $tag->id)->where('source', SongTagSource::Rekordbox)->whereIn('canonical_track_id', $songIds)->count())
+        ->toBe(count($songIds));
 });
 
 test('the DJ seeder leaves match suggestions to review, and logs a dismissal, a merge and a split', function () {
@@ -169,7 +180,7 @@ test('the DJ seeder tags songs by hand in every category, one with a tag taken o
     $removed = SongTagAssignment::query()->where('is_removed', true)->whereHas('song', fn ($songs) => $songs->where('title', 'like', 'Show Me Love%'))->with('song')->sole();
 
     expect($byHand->pluck('tag.category')->unique()->values()->all())->toEqualCanonicalizing(SongTagCategory::cases())
-        ->and(app(SongTagger::class)->tagsFor($removed->song)->pluck('tag.name')->all())->toBe(['Afro House', 'Peak Time']);
+        ->and(app(SongTagger::class)->tagsFor($removed->song)->pluck('tag.name')->all())->toBe(['Afro House', 'Peak Time', 'Wedding']);
 });
 
 test('the DJ seeder has AI tags not checked, accepted and rejected', function () {

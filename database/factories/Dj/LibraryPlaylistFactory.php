@@ -5,6 +5,7 @@ namespace Database\Factories\Dj;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\LibraryTrack;
+use App\Models\Dj\SongTag;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -36,6 +37,14 @@ class LibraryPlaylistFactory extends Factory
     public function inFolders(string ...$folders): static
     {
         return $this->state(['folders' => array_values($folders)]);
+    }
+
+    /**
+     * Linked to the tags. Its songs only get them once RekordboxTagger has synced them.
+     */
+    public function linkedTo(SongTag ...$tags): static
+    {
+        return $this->afterCreating(fn (LibraryPlaylist $playlist) => $playlist->songTags()->attach(collect($tags)->pluck('id')));
     }
 
     /**

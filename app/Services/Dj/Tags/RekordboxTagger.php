@@ -12,14 +12,18 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps songs' Rekordbox tags as their library tracks have them: the My Tags and genres of every
- * track still in a library, as song tags (see RekordboxNames). It works them out afresh each time and
+ * track still in a library, as song tags (see RekordboxNames), and the tags its playlists are linked to
+ * (see PlaylistTags). It works them out afresh each time and
  * only ever changes Rekordbox's own rows, so tags added or taken off by hand, and AI's, stay as they are.
  */
 class RekordboxTagger
 {
     protected const int CHUNK = 500;
 
-    public function __construct(protected RekordboxNames $names) {}
+    public function __construct(
+        protected RekordboxNames $names,
+        protected PlaylistTags $playlists,
+    ) {}
 
     /**
      * @param  iterable<int>  $songIds
@@ -77,6 +81,10 @@ class RekordboxTagger
             }
         }
 
+        foreach ($this->playlists->used($songIds)->toBase()->get() as $row) {
+            $wanted[(int) $row->canonical_track_id][(int) $row->song_tag_id] = true;
+        }
+
         $existing = SongTagAssignment::query()
             ->whereIn('canonical_track_id', $songIds)
             ->where('source', SongTagSource::Rekordbox)
@@ -115,7 +123,7 @@ class RekordboxTagger
     }
 
     /**
-     * Leaves the highest where names mean several of a category a song has only one of, i.e. energy
+     * Leaves the highest where names and playlists mean several of a category a song has only one of, i.e. energy
      *
      * @param  list<int>  $tagIds
      * @param  Collection<int, SongTag>  $tags

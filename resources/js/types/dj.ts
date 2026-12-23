@@ -121,6 +121,8 @@ export type SongTagCategoryData = {
         source_label: string;
         /** From AI, and nobody has checked it. */
         needs_review: boolean;
+        /** The playlists linked to it that the song is in, if it's from Rekordbox. */
+        playlists: string[];
     }>;
     /** The tags to choose from; empty for those who can't change them. */
     options: Array<{ id: number; name: string }>;
@@ -132,6 +134,18 @@ export type SongTagOptionsData = {
     label: string;
     is_single: boolean;
     tags: Array<{ id: number; name: string; is_hidden: boolean }>;
+};
+
+/** A playlist, and the tags its songs get, if any (see backend `SongTagController`). */
+export type PlaylistTagsData = {
+    id: number;
+    name: string;
+    /** The folders it's in, outermost first. */
+    folders: string[];
+    library: string;
+    songs_count: number;
+    songs_url: string;
+    tag_ids: number[];
 };
 
 /** A library's playlists, to filter songs by (see backend `SongController`). */

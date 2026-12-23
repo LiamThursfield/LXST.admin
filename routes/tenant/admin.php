@@ -65,6 +65,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\LibraryTrackController;
 use App\Http\Controllers\Tenant\Admin\Dj\LibraryTrackSplitController;
 use App\Http\Controllers\Tenant\Admin\Dj\MatchDismissalController;
 use App\Http\Controllers\Tenant\Admin\Dj\MatchingController;
+use App\Http\Controllers\Tenant\Admin\Dj\PlaylistTagController;
 use App\Http\Controllers\Tenant\Admin\Dj\RequestQueueController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistItemController;
@@ -305,6 +306,7 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     // What My Tag and genre names from Rekordbox mean
     Route::put('song-tags/names', [SongTagNameController::class, 'update'])->name('song-tags.names.update');
     Route::delete('song-tags/names', [SongTagNameController::class, 'destroy'])->name('song-tags.names.destroy');
+    Route::put('playlists/{playlist}/tags', [PlaylistTagController::class, 'update'])->name('playlists.tags.update');
     Route::get('song-tags', [SongTagController::class, 'index'])->name('song-tags.index');
     Route::post('song-tags', [SongTagController::class, 'store'])->name('song-tags.store');
     Route::patch('song-tags/{songTag}', [SongTagController::class, 'update'])->name('song-tags.update');
