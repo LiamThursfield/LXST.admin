@@ -20,7 +20,7 @@ class GetSong extends McpTool
 
     protected string $name = 'get_song';
 
-    protected string $description = 'A song with its BPM, key, length and every library track counted as it (title, artist, album, library), to tell whether two songs are the same and spot tracks matched to the wrong song.';
+    protected string $description = 'A song with its BPM, key, length, tags and every library track counted as it (title, artist, album, library), to tell whether two songs are the same and spot tracks matched to the wrong song.';
 
     public function schema(JsonSchema $schema): array
     {

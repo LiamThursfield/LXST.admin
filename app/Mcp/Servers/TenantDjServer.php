@@ -6,6 +6,7 @@ use App\Mcp\Prompts\Dj\GigRecap;
 use App\Mcp\Prompts\Dj\MatchGigs;
 use App\Mcp\Prompts\Dj\PlanSetlist;
 use App\Mcp\Prompts\Dj\ReviewRequests;
+use App\Mcp\Prompts\Dj\TagLibrary;
 use App\Mcp\Prompts\Dj\TidySongs;
 use App\Mcp\Prompts\McpPrompt;
 use App\Mcp\Tools\Dj\AddManualPlay;
@@ -32,11 +33,14 @@ use App\Mcp\Tools\Dj\ListGigs;
 use App\Mcp\Tools\Dj\ListHistorySessions;
 use App\Mcp\Tools\Dj\ListMatchSuggestions;
 use App\Mcp\Tools\Dj\ListSetlists;
+use App\Mcp\Tools\Dj\ListSongsToTag;
+use App\Mcp\Tools\Dj\ListSongTags;
 use App\Mcp\Tools\Dj\MergeArtists;
 use App\Mcp\Tools\Dj\MergeSongs;
 use App\Mcp\Tools\Dj\RematchLibrary;
 use App\Mcp\Tools\Dj\RemoveFromSetlist;
 use App\Mcp\Tools\Dj\RemoveManualPlay;
+use App\Mcp\Tools\Dj\RemoveSongTags;
 use App\Mcp\Tools\Dj\ReorderSetlist;
 use App\Mcp\Tools\Dj\SearchArtists;
 use App\Mcp\Tools\Dj\SearchLibraryArtists;
@@ -48,6 +52,7 @@ use App\Mcp\Tools\Dj\SetVerified;
 use App\Mcp\Tools\Dj\SplitLibraryTrack;
 use App\Mcp\Tools\Dj\SuggestGigLinks;
 use App\Mcp\Tools\Dj\SuggestNewGigs;
+use App\Mcp\Tools\Dj\TagSongs;
 use App\Mcp\Tools\Dj\UnlinkSessions;
 use App\Mcp\Tools\Dj\UpdateArtist;
 use App\Mcp\Tools\Dj\UpdateGig;
@@ -61,13 +66,13 @@ use Laravel\Mcp\Server\Attributes\Version;
 
 /**
  * The tenant's DJ MCP server (`POST /api/mcp/dj` on the tenant's domain), for an AI assistant to
- * tidy up a DJ's play history and their songs and artists, and plan setlists, with a tenant API token. Tools are listed the same way as on the
+ * tidy up a DJ's play history and their songs and artists, tag songs, and plan setlists, with a tenant API token. Tools are listed the same way as on the
  * content server (see McpTool). See docs/api/mcp.md.
  */
 #[Name('LXST.admin DJ')]
 #[Version('1.0.0')]
 #[Instructions(<<<'MARKDOWN'
-    Manages a DJ's data in LXST.admin: matching the sets they played to their gigs, tidying up the songs and artists their libraries' tracks are counted as, and planning setlists.
+    Manages a DJ's data in LXST.admin: matching the sets they played to their gigs, tidying up the songs and artists their libraries' tracks are counted as, tagging songs, and planning setlists.
 
     Play history and gigs:
 
@@ -90,6 +95,13 @@ use Laravel\Mcp\Server\Attributes\Version;
     - update_song and update_artist correct names and details. Saving verifies the record, so matching never changes it back; only change what you're sure of, such as casing or "feat." formatting.
     - Changes show straight away in stats and in song request search.
 
+    Song tags:
+
+    - A song can have several tags in each category (genre, mood, moment, setting, and general for anything else) and one energy level, from 1 to 5. They come from the DJ, Rekordbox and AI, and count together. The DJ's own choices always win.
+    - list_songs_to_tag gives songs with a category missing, and tag_songs tags up to 100 at a time, using only the names on list_song_tags. The tags count straight away, marked as from AI.
+    - Only tag recordings you recognise: skip the rest rather than guess from the title. remove_song_tags takes back tags added by AI, and nothing else.
+    - search_songs finds songs by tag, energy, BPM and key, e.g. for a setlist.
+
     Setlists:
 
     - A setlist is a planned list of songs for a gig, e.g. a wedding's: each song is a must_play, a maybe or a do_not_play, with an optional note. Songs come from the library (search_songs) or are custom (an artist, and maybe a title) when the DJ doesn't have them yet.
@@ -101,13 +113,16 @@ use Laravel\Mcp\Server\Attributes\Version;
 
     - Guests request songs on a gig's page and upvote others' requests; the DJ accepts, declines or marks them played in the admin. list_gig_requests shows one gig's requests (by default the live gig, or the latest), and get_request_stats the most requested, not-in-library and most declined songs across gigs. Both are read-only; requesters' names aren't shown.
 
-    - Prompts (match_gigs, tidy_songs, plan_setlist, gig_recap, review_requests) walk through common jobs step by step.
+    - Prompts (match_gigs, tidy_songs, tag_library, plan_setlist, gig_recap, review_requests) walk through common jobs step by step.
     - Every call is logged for the site's owners to review.
     MARKDOWN)]
 class TenantDjServer extends Server
 {
     /** Lists every tool on one page, so clients that don't follow cursors still see them all */
-    public int $defaultPaginationLength = 50;
+    public int $defaultPaginationLength = 100;
+
+    /** The most a client can ask for, which also caps the default */
+    public int $maxPaginationLength = 100;
 
     /**
      * Tools the token, site or user can't use are left out of the list (see McpTool::shouldRegister())
@@ -155,6 +170,10 @@ class TenantDjServer extends Server
         SearchLibraryArtists::class,
         AssignLibraryTracks::class,
         AssignLibraryArtists::class,
+        ListSongTags::class,
+        ListSongsToTag::class,
+        TagSongs::class,
+        RemoveSongTags::class,
         SetVerified::class,
         SetHiddenFromRequests::class,
         MergeSongs::class,
@@ -171,6 +190,7 @@ class TenantDjServer extends Server
     protected array $prompts = [
         MatchGigs::class,
         TidySongs::class,
+        TagLibrary::class,
         PlanSetlist::class,
         GigRecap::class,
         ReviewRequests::class,

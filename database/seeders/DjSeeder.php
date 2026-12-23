@@ -59,7 +59,7 @@ use Illuminate\Database\Seeder;
  *   and those made from history aren't.
  * - Tag sets: "Club night" (the default) and "Wedding"
  * - Song tags: songs tagged by hand (see SONG_TAGS), by the My Tags and genres in the exports, with
- *   one taken off by hand, two by AI, and a hidden tag one song still has
+ *   one taken off by hand, three by AI, and a hidden tag one song still has
  * - Rekordbox names: spelt differently from their tags ("Afrohouse"), pointed at others (see
  *   NAME_MEANINGS), ignored ("Local Files") and unmatched ("Percussion")
  * - Guest passes use the password GUEST_PASSWORD
@@ -127,6 +127,8 @@ class DjSeeder extends Seeder
     protected const array AI_SONG_TAGS = [
         'Peru (Chris Estrella Remix)' => ['genre' => ['Afro House', 'Afrobeats'], 'mood' => ['Feel Good'], 'energy' => ['4']],
         'Fast Car - Chris Wallem Remix' => ['genre' => ['House'], 'mood' => ['Nostalgic'], 'moment' => ['Closing']],
+        // Every category, so it isn't on the AI's list of songs to tag
+        'Love Me JeJe' => ['genre' => ['Afrobeats', 'R&B'], 'mood' => ['Romantic', 'Feel Good'], 'moment' => ['Warm Up'], 'setting' => ['Beach Club', 'Dinner & Drinks'], 'general' => ['Vocal'], 'energy' => ['2']],
     ];
 
     /**

@@ -9,6 +9,8 @@ return [
         'not_allowed' => 'This API token can\'t use this tool.',
         'rate_limited' => 'This API token has made too many changes in the last minute. Wait a minute and try again.',
         'not_found' => 'No :type matches that.',
+        'unknown_tag' => 'No song tag is called ":name". The closest are: :closest.',
+        'unknown_tag_no_match' => 'No song tag is called ":name", or anything like it.',
         'live_page' => 'This page is live, so editing it needs the mcp:cms:publish ability. Ask a person to make the change in the admin, or to unpublish the page first.',
         'live_descendants' => 'Changing this page\'s slug or parent would change the URLs of live pages under it, which needs the mcp:cms:publish ability.',
         'removes_fields' => 'Removing fields isn\'t possible through MCP, as it deletes their content. Keep these fields in the list: :fields. A person can remove them in the admin.',

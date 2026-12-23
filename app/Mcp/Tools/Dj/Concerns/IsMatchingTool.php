@@ -16,6 +16,8 @@ use App\Models\Dj\LibraryTrack;
  */
 trait IsMatchingTool
 {
+    use ShowsSongTags;
+
     public function ability(): ApiTokenAbility
     {
         return ApiTokenAbility::McpDjMatching;
@@ -89,8 +91,7 @@ trait IsMatchingTool
 
         return [
             ...$this->songSummary($song->loadCount('libraryTracks')),
-            'bpm' => $song->bpm === null ? null : (float) $song->bpm,
-            'key' => $song->key?->value,
+            ...$this->songSound($song),
             'duration' => $song->formattedDuration(),
             'library_tracks' => $song->libraryTracks->map(fn (LibraryTrack $track) => [
                 'id' => $track->id,

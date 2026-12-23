@@ -2,13 +2,18 @@
 
 namespace App\Mcp\Tools\Dj;
 
+use App\Enums\Dj\MusicalKey;
 use App\Mcp\Support\ToolCall;
+use App\Mcp\Support\ToolRefused;
 use App\Mcp\Tools\Dj\Concerns\IsMatchingTool;
 use App\Mcp\Tools\McpTool;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\SongTag;
 use App\Models\User;
+use App\Services\Dj\Tags\SongTagLookup;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -21,13 +26,18 @@ class SearchSongs extends McpTool
 
     protected string $name = 'search_songs';
 
-    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, in title order, e.g. to find duplicates the suggestions missed. Use get_song for a song\'s library tracks.';
+    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, BPM, key, energy or tags, in title order, e.g. to find duplicates the suggestions missed or songs that suit a gig. Filters combine. Use get_song for a song\'s library tracks.';
 
     public function schema(JsonSchema $schema): array
     {
         return [
             'search' => $schema->string()->description('Part of the title or the artist\'s name'),
             'artist_id' => $schema->integer()->description('Only this artist\'s songs'),
+            'tags' => $schema->array()->items($schema->string())->max(10)->description('Tag names, e.g. ["Afro House", "Beach Club"]: only songs with all of them'),
+            'energy' => $schema->array()->items($schema->integer()->min(1)->max(5))->description('Energy levels, from 1 (background) to 5 (peak): songs at any of them'),
+            'bpm_min' => $schema->number(),
+            'bpm_max' => $schema->number(),
+            'keys' => $schema->array()->items($schema->string()->enum(MusicalKey::class))->description('Camelot codes: songs in any of them'),
             'verified' => $schema->boolean()->description('Only songs a person has checked (true), or only those they haven\'t (false)'),
             'limit' => $schema->integer()->min(1)->max(200)->default(50),
         ];
@@ -43,25 +53,68 @@ class SearchSongs extends McpTool
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
             'artist_id' => ['nullable', 'integer'],
+            'tags' => ['nullable', 'array', 'list', 'max:10'],
+            'tags.*' => ['required', 'string', 'max:60'],
+            'energy' => ['nullable', 'array', 'list'],
+            'energy.*' => ['integer', 'between:1,5'],
+            'bpm_min' => ['nullable', 'numeric', 'min:0'],
+            'bpm_max' => ['nullable', 'numeric', 'min:0'],
+            'keys' => ['nullable', 'array', 'list'],
+            'keys.*' => [Rule::enum(MusicalKey::class)],
             'verified' => ['nullable', 'boolean'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
         $search = trim((string) ($validated['search'] ?? ''));
+        $tagIds = $this->tagIds($validated['tags'] ?? []);
 
         $songs = CanonicalTrack::query()
-            ->with('artist')
+            ->with(['artist', 'tagAssignments.tag'])
             ->withCount('libraryTracks')
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereLike('title', "%{$search}%")
                 ->orWhereHas('artist', fn (Builder $artist) => $artist->whereLike('name', "%{$search}%"))))
             ->when(isset($validated['artist_id']), fn (Builder $query) => $query->where('canonical_artist_id', (int) $validated['artist_id']))
             ->when(isset($validated['verified']), fn (Builder $query) => $validated['verified'] ? $query->whereNotNull('verified_at') : $query->whereNull('verified_at'))
+            ->when(isset($validated['bpm_min']), fn (Builder $query) => $query->where('bpm', '>=', (float) $validated['bpm_min']))
+            ->when(isset($validated['bpm_max']), fn (Builder $query) => $query->where('bpm', '<=', (float) $validated['bpm_max']))
+            ->when(($validated['keys'] ?? []) !== [], fn (Builder $query) => $query->whereIn('key', $validated['keys']))
+            ->when(($validated['energy'] ?? []) !== [], fn (Builder $query) => $query->atEnergy(array_values(array_map(intval(...), $validated['energy']))))
+            ->when($tagIds !== [], function (Builder $query) use ($tagIds): void {
+                foreach ($tagIds as $ids) {
+                    $query->taggedWith($ids);
+                }
+            })
             ->orderBy('title')
             ->limit((int) ($validated['limit'] ?? 50))
             ->get();
 
         return $this->result([
-            'songs' => $songs->map(fn (CanonicalTrack $song) => $this->songSummary($song))->values()->all(),
+            'songs' => $songs->map(fn (CanonicalTrack $song) => [...$this->songSummary($song), ...$this->songSound($song)])->values()->all(),
         ]);
+    }
+
+    /**
+     * The tags each name means: more than one when categories share it
+     *
+     * @param  list<string>  $names
+     * @return list<list<int>>
+     */
+    protected function tagIds(array $names): array
+    {
+        $lookup = new SongTagLookup;
+
+        return array_map(function (string $name) use ($lookup): array {
+            $tags = $lookup->named($name);
+
+            if ($tags->isEmpty()) {
+                $closest = implode(', ', array_column($lookup->closest($name), 'name'));
+
+                throw new ToolRefused($closest === ''
+                    ? __('mcp.errors.unknown_tag_no_match', ['name' => $name])
+                    : __('mcp.errors.unknown_tag', ['name' => $name, 'closest' => $closest]));
+            }
+
+            return array_values($tags->map(fn (SongTag $tag): int => $tag->id)->all());
+        }, $names);
     }
 }

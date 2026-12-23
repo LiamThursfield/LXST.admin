@@ -2,7 +2,6 @@
 
 namespace App\Http\Queries\Tenant\Admin\Dj;
 
-use App\Enums\Dj\SongTagCategory;
 use App\Http\Requests\Tenant\Admin\Dj\SongIndexRequest;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
@@ -66,14 +65,15 @@ class SongIndexQuery
                 // Songs with every one of the tags
                 AllowedFilter::callback('tags', function (Builder $query, mixed $value): void {
                     foreach (Arr::wrap($value) as $tagId) {
-                        $query->whereIn('dj_canonical_tracks.id', $this->taggedSongIds()->where('song_tag_id', $tagId));
+                        /** @var Builder<CanonicalTrack> $query */
+                        $query->taggedWith([(int) $tagId]);
                     }
                 }),
                 // Songs at any of the energy levels
-                AllowedFilter::callback('energy', fn (Builder $query, mixed $value) => $query
-                    ->whereIn('dj_canonical_tracks.id', $this->taggedSongIds()->whereHas('tag', fn (Builder $tag) => $tag
-                        ->where('category', SongTagCategory::Energy)
-                        ->whereIn('position', Arr::wrap($value))))),
+                AllowedFilter::callback('energy', function (Builder $query, mixed $value): void {
+                    /** @var Builder<CanonicalTrack> $query */
+                    $query->atEnergy(array_values(array_map(intval(...), Arr::wrap($value))));
+                }),
                 // Songs with a tag from the source
                 AllowedFilter::callback('tag_source', fn (Builder $query, string $value) => $query
                     ->whereIn('dj_canonical_tracks.id', $this->taggedSongIds()->where('source', $value))),

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  *
  * - every source's tags count together, except energy, where only the highest source's does
  * - a tag taken off by hand stays off, whatever other sources say, until it's added by hand again
- * - AI never adds to a category someone has tagged by hand
+ * - AI never adds to a category someone has tagged by hand, or changes its own tags once accepted
  */
 class SongTagger
 {
@@ -109,6 +109,25 @@ class SongTagger
     }
 
     /**
+     * Takes AI's tags off a song, as if it had never added them. Ones someone has accepted stay.
+     *
+     * @param  list<SongTag>|null  $tags  Only these, or all of them with null
+     * @return int How many were taken off
+     */
+    public function removeFromAi(CanonicalTrack $song, ?array $tags = null): int
+    {
+        $removed = SongTagAssignment::query()
+            ->where('canonical_track_id', $song->id)
+            ->where('source', SongTagSource::Ai)
+            ->whereNull('reviewed_at')
+            ->when($tags !== null, fn (Builder $rows) => $rows->whereIn('song_tag_id', array_column($tags ?? [], 'id')))
+            ->delete();
+        $song->unsetRelation('tagAssignments');
+
+        return $removed;
+    }
+
+    /**
      * Moves every row from a song about to be deleted to the one its tracks now count as. Where both
      * have a source's row for a tag, or its energy level, the kept song's wins.
      */
@@ -147,8 +166,15 @@ class SongTagger
     protected function aiCanAdd(CanonicalTrack $song, SongTag $tag): bool
     {
         return ! $this->rowsIn($song, $tag->category)
-            ->where('source', SongTagSource::Manual)
-            ->where(fn (Builder $rows) => $rows->where('is_removed', false)->orWhere('song_tag_id', $tag->id))
+            ->where(fn (Builder $rows) => $rows
+                ->where(fn (Builder $byHand) => $byHand
+                    ->where('source', SongTagSource::Manual)
+                    ->where(fn (Builder $either) => $either->where('is_removed', false)->orWhere('song_tag_id', $tag->id)))
+                // An accepted energy level would be replaced
+                ->when($tag->category->isSingle(), fn (Builder $rows) => $rows->orWhere(fn (Builder $accepted) => $accepted
+                    ->where('source', SongTagSource::Ai)
+                    ->whereNotNull('reviewed_at')
+                    ->where('song_tag_id', '!=', $tag->id))))
             ->exists();
     }
 
