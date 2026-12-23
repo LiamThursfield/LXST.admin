@@ -31,6 +31,7 @@ use App\Services\Authorisation\Enums\DjPermission;
 use App\Services\Dj\CurrentGig;
 use App\Services\Dj\HistoryLinker;
 use App\Services\Dj\Matching\MatchSuggestions;
+use App\Services\Dj\Tags\AiTagReview;
 use App\Services\Dj\Tags\RekordboxNames;
 use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
@@ -154,10 +155,21 @@ test('the DJ seeder makes requests in every status, with votes, custom songs, a 
 
 test('the DJ seeder tags songs by hand in every category, one with a tag taken off', function () {
     $byHand = SongTagAssignment::query()->addedByHand()->with('tag')->get();
-    $removed = SongTagAssignment::query()->where('is_removed', true)->with('song')->sole();
+    $removed = SongTagAssignment::query()->where('is_removed', true)->whereHas('song', fn ($songs) => $songs->where('title', 'like', 'Show Me Love%'))->with('song')->sole();
 
     expect($byHand->pluck('tag.category')->unique()->values()->all())->toEqualCanonicalizing(SongTagCategory::cases())
         ->and(app(SongTagger::class)->tagsFor($removed->song)->pluck('tag.name')->all())->toBe(['Afro House', 'Peak Time']);
+});
+
+test('the DJ seeder has AI tags not checked, accepted and rejected', function () {
+    $ai = SongTagAssignment::query()->where('source', SongTagSource::Ai);
+
+    expect((clone $ai)->awaitingReview()->exists())->toBeTrue()
+        ->and((clone $ai)->whereNotNull('reviewed_at')->exists())->toBeTrue()
+        // Rejected: still there, but taken off by hand
+        ->and(SongTagAssignment::query()->where('is_removed', true)->get()->contains(fn (SongTagAssignment $row) => (clone $ai)->where('canonical_track_id', $row->canonical_track_id)->where('song_tag_id', $row->song_tag_id)->exists()))->toBeTrue()
+        // To undo since a day, there must be two
+        ->and(app(AiTagReview::class)->days())->toHaveCount(2);
 });
 
 test('the DJ seeder has Rekordbox names that are matched, saved, ignored and unmatched', function () {
@@ -178,7 +190,7 @@ test('the DJ seeder gives every song tag filter something to show, and a hidden 
     $this->actingAs($this->createUserWithPermissions(DjPermission::cases()));
     $hidden = SongTag::query()->where('is_hidden', true)->sole();
 
-    $filters = [['tags' => [$hidden->id]], ['energy' => [4]], ['untagged' => 1], ...array_map(fn (SongTagSource $source) => ['tag_source' => $source->value], SongTagSource::cases())];
+    $filters = [['tags' => [$hidden->id]], ['energy' => [4]], ['untagged' => 1], ['ai_unchecked' => 1], ...array_map(fn (SongTagSource $source) => ['tag_source' => $source->value], SongTagSource::cases())];
 
     foreach ($filters as $filter) {
         $this->get(route('admin.dj.songs.index', ['filter' => $filter]))

@@ -39,6 +39,7 @@ use App\Services\Dj\NowPlaying\NowPlayingRecorder;
 use App\Services\Dj\Requests\RequestVotes;
 use App\Services\Dj\Requests\SongRequester;
 use App\Services\Dj\SongLists;
+use App\Services\Dj\Tags\AiTagReview;
 use App\Services\Dj\Tags\RekordboxNames;
 use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
@@ -59,7 +60,8 @@ use Illuminate\Database\Seeder;
  *   and those made from history aren't.
  * - Tag sets: "Club night" (the default) and "Wedding"
  * - Song tags: songs tagged by hand (see SONG_TAGS), by the My Tags and genres in the exports, with
- *   one taken off by hand, three by AI, and a hidden tag one song still has
+ *   one taken off by hand, three by AI (one accepted, one
+ *   with a tag rejected, one not checked), and a hidden tag one song still has
  * - Rekordbox names: spelt differently from their tags ("Afrohouse"), pointed at others (see
  *   NAME_MEANINGS), ignored ("Local Files") and unmatched ("Percussion")
  * - Guest passes use the password GUEST_PASSWORD
@@ -120,7 +122,8 @@ class DjSeeder extends Seeder
     ];
 
     /**
-     * Tags from AI, not checked by anyone, on songs with none added by hand
+     * Tags from AI, on songs with none added by hand. Some are then accepted or rejected (see
+     * seedSongTags()).
      *
      * @var array<string, array<string, list<string>>>
      */
@@ -157,6 +160,7 @@ class DjSeeder extends Seeder
         protected SongTagList $tagList,
         protected RekordboxNames $names,
         protected RekordboxTagger $rekordboxTagger,
+        protected AiTagReview $aiReview,
         protected CurrentGig $currentGig,
         protected DjSettings $settings,
     ) {
@@ -352,6 +356,13 @@ class DjSeeder extends Seeder
         $this->addSongTags($main, self::AI_SONG_TAGS, SongTagSource::Ai);
 
         $this->tagger->removeByHand($this->song($main, 'Show Me Love'), $this->songTag(SongTagCategory::Setting, 'Beach Club'), $this->admin);
+
+        // AI's: one song's accepted, one of another's rejected, and the rest not checked, from two days
+        $this->aiReview->accept([$this->song($main, 'Love Me JeJe')->id]);
+        $this->tagger->removeByHand($this->song($main, 'Fast Car - Chris Wallem Remix'), $this->songTag(SongTagCategory::Moment, 'Closing'), $this->admin);
+        $this->song($main, 'Peru (Chris Estrella Remix)')->tagAssignments()
+            ->where('source', SongTagSource::Ai)
+            ->update(['created_at' => CarbonImmutable::now()->subDays(3)]);
 
         // No longer offered, but still on the song
         $hidden = $this->songTag(SongTagCategory::Genre, 'Moombahton');

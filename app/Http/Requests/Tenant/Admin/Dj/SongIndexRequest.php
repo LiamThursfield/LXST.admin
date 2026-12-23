@@ -49,6 +49,8 @@ class SongIndexRequest extends FormRequest
             'filter.energy.*' => ['integer', 'between:1,5'],
             // With a tag from the source
             'filter.tag_source' => ['nullable', Rule::enum(SongTagSource::class)],
+            // Showing AI tags nobody has checked
+            'filter.ai_unchecked' => ['nullable', 'boolean'],
             'filter.untagged' => ['nullable', 'boolean'],
             'filter.bpm_min' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'filter.bpm_max' => ['nullable', 'numeric', 'min:0', 'max:999', Rule::when($this->filled('filter.bpm_min'), 'gte:filter.bpm_min')],

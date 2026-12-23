@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import {
+    accept,
+    reject,
+} from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongAiTagController';
+import {
     destroy,
     store,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongTagAssignmentController';
@@ -7,7 +11,8 @@ import { songTagSourceIcons } from '@/tenant/components/dj/songTagSources';
 import type { SongTagCategoryData } from '@/types';
 
 /**
- * A song's tags by category, each with where it came from, added and taken off in place
+ * A song's tags by category, each with where it came from, added and taken off in place. AI's can be
+ * accepted or rejected one by one (taking one off rejects it), or together.
  */
 const props = defineProps<{
     songId: number;
@@ -40,6 +45,29 @@ function remove(tagId: number) {
     router.delete(destroy.url([props.songId, tagId]), visit);
 }
 
+const uncheckedCount = computed(
+    () =>
+        props.categories
+            .flatMap((category) => category.tags)
+            .filter((tag) => tag.needs_review).length,
+);
+
+function acceptTag(tagId: number) {
+    router.post(
+        accept.url(),
+        { song_ids: [props.songId], song_tag_ids: [tagId] },
+        visit,
+    );
+}
+
+function acceptAll() {
+    router.post(accept.url(), { song_ids: [props.songId] }, visit);
+}
+
+function rejectAll() {
+    router.post(reject.url(), { song_ids: [props.songId] }, visit);
+}
+
 /** Choosing the current energy level again clears it. */
 function setLevel(category: SongTagCategoryData, tagId: number) {
     if (category.tags[0]?.id === tagId) {
@@ -67,6 +95,28 @@ function choices(category: SongTagCategoryData) {
         <p class="text-muted mt-1 text-sm">
             {{ trans('dj.songs.tags.help') }}
         </p>
+
+        <div
+            v-if="canManage && uncheckedCount"
+            class="mt-3 flex flex-wrap gap-2"
+        >
+            <UButton
+                size="xs"
+                icon="i-lucide-check"
+                :label="trans('dj.songs.ai.accept')"
+                :disabled="busy"
+                @click="acceptAll"
+            />
+            <UButton
+                size="xs"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-x"
+                :label="trans('dj.songs.ai.reject')"
+                :disabled="busy"
+                @click="rejectAll"
+            />
+        </div>
 
         <dl class="mt-4 flex flex-col gap-4 text-sm">
             <div
@@ -114,8 +164,37 @@ function choices(category: SongTagCategoryData) {
                             @click="setLevel(category, option.id)"
                         />
                     </div>
-                    <span v-if="category.tags[0]" class="text-muted text-xs">
-                        {{ category.tags[0].source_label }}
+                    <span
+                        v-if="category.tags[0]"
+                        class="inline-flex items-center gap-1 text-xs"
+                        :class="
+                            category.tags[0].needs_review
+                                ? 'text-primary'
+                                : 'text-muted'
+                        "
+                    >
+                        {{
+                            category.tags[0].needs_review
+                                ? trans('dj.songs.tags.unchecked')
+                                : category.tags[0].source_label
+                        }}
+                        <UButton
+                            v-if="category.tags[0].needs_review"
+                            color="primary"
+                            variant="link"
+                            size="xs"
+                            icon="i-lucide-check"
+                            class="p-0"
+                            :aria-label="
+                                trans('dj.songs.tags.accept', {
+                                    name: trans('dj.songs.tags.energy_short', {
+                                        level: category.tags[0].name,
+                                    }),
+                                })
+                            "
+                            :disabled="busy"
+                            @click="acceptTag(category.tags[0].id)"
+                        />
                     </span>
                 </dd>
 
@@ -123,7 +202,7 @@ function choices(category: SongTagCategoryData) {
                     <UBadge
                         v-for="tag in category.tags"
                         :key="tag.id"
-                        color="neutral"
+                        :color="tag.needs_review ? 'primary' : 'neutral'"
                         variant="outline"
                         class="max-w-full"
                     >
@@ -137,15 +216,35 @@ function choices(category: SongTagCategoryData) {
                             }}
                         </span>
                         <span
-                            class="text-muted inline-flex items-center gap-1 font-normal"
+                            class="inline-flex items-center gap-1 font-normal"
+                            :class="{ 'text-muted': !tag.needs_review }"
                         >
                             <UIcon
                                 v-if="songTagSourceIcons[tag.source]"
                                 :name="songTagSourceIcons[tag.source]!"
                                 class="size-3"
                             />
-                            {{ tag.source_label }}
+                            {{
+                                tag.needs_review
+                                    ? trans('dj.songs.tags.unchecked')
+                                    : tag.source_label
+                            }}
                         </span>
+                        <UButton
+                            v-if="canManage && tag.needs_review"
+                            color="primary"
+                            variant="link"
+                            size="xs"
+                            icon="i-lucide-check"
+                            class="p-0"
+                            :aria-label="
+                                trans('dj.songs.tags.accept', {
+                                    name: tag.name,
+                                })
+                            "
+                            :disabled="busy"
+                            @click="acceptTag(tag.id)"
+                        />
                         <UButton
                             v-if="canManage"
                             color="neutral"

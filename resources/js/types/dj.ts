@@ -119,6 +119,8 @@ export type SongTagCategoryData = {
         name: string;
         source: SongTagSource;
         source_label: string;
+        /** From AI, and nobody has checked it. */
+        needs_review: boolean;
     }>;
     /** The tags to choose from; empty for those who can't change them. */
     options: Array<{ id: number; name: string }>;
@@ -139,6 +141,8 @@ export type SongListTagData = {
     category: string;
     source: SongTagSource;
     source_label: string;
+    /** From AI, and nobody has checked it. */
+    needs_review: boolean;
 };
 
 /** A tag in the list songs can have (see backend `SongTagController`). */

@@ -68,6 +68,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\MatchingController;
 use App\Http\Controllers\Tenant\Admin\Dj\RequestQueueController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistItemController;
+use App\Http\Controllers\Tenant\Admin\Dj\SongAiTagController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongTagAssignmentController;
@@ -291,6 +292,10 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::post('songs/cleanup', [SongController::class, 'cleanup'])->name('songs.cleanup');
     Route::post('songs/bulk/tag', [SongBulkController::class, 'tag'])->name('songs.bulk.tag');
     Route::post('songs/bulk/untag', [SongBulkController::class, 'untag'])->name('songs.bulk.untag');
+    // Checking the tags AI has added
+    Route::post('songs/ai-tags/accept', [SongAiTagController::class, 'accept'])->name('songs.ai-tags.accept');
+    Route::post('songs/ai-tags/reject', [SongAiTagController::class, 'reject'])->name('songs.ai-tags.reject');
+    Route::post('songs/ai-tags/undo', [SongAiTagController::class, 'undo'])->name('songs.ai-tags.undo');
     Route::resource('songs', SongController::class)->only(['index', 'show', 'edit', 'update', 'destroy']);
     Route::post('songs/{song}/tags', [SongTagAssignmentController::class, 'store'])->name('songs.tags.store');
     Route::delete('songs/{song}/tags/{songTag}', [SongTagAssignmentController::class, 'destroy'])->name('songs.tags.destroy');

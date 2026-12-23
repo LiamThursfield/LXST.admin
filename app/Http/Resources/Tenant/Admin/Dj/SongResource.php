@@ -42,6 +42,7 @@ class SongResource extends JsonResource
                 'category' => $row->tag->category->value,
                 'source' => $row->source->value,
                 'source_label' => $row->source->label(),
+                'needs_review' => $row->isAwaitingReview(),
             ])->all(),
             'url' => route('admin.dj.songs.show', $song),
         ];

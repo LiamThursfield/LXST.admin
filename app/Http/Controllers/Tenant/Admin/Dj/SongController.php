@@ -23,6 +23,7 @@ use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Matching\CanonicalCleaner;
 use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Matching\TrackNormaliser;
+use App\Services\Dj\Tags\AiTagReview;
 use App\Services\Dj\Tags\SongTagger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -38,7 +39,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class SongController extends Controller
 {
-    public function index(SongIndexRequest $request, SongIndexQuery $query): Response
+    public function index(SongIndexRequest $request, SongIndexQuery $query, AiTagReview $review): Response
     {
         /** @var array<string, mixed> $filter */
         $filter = $request->validated('filter') ?? [];
@@ -61,6 +62,9 @@ class SongController extends Controller
             'tagSources' => SongTagSource::asSelectItems(),
             'artist' => $artistId === null ? null : CanonicalArtist::query()->whereKey($artistId)->value('name'),
             'removableCount' => CanonicalCleaner::removableTracks(CanonicalTrack::query())->count(),
+            // AI tags to check, and the days they can be undone from
+            'uncheckedCount' => $review->songsCount(),
+            'aiTagDays' => $review->days(),
             'canManage' => $request->user()?->can('update', CanonicalTrack::class) ?? false,
         ]);
     }
@@ -217,7 +221,7 @@ class SongController extends Controller
      * Every tag category, with the song's tags in it and, for those who can change them, the tags
      * to choose from
      *
-     * @return list<array{value: string, label: string, is_single: bool, tags: list<array{id: int, name: string, source: string, source_label: string}>, options: list<array{id: int, name: string}>}>
+     * @return list<array{value: string, label: string, is_single: bool, tags: list<array{id: int, name: string, source: string, source_label: string, needs_review: bool}>, options: list<array{id: int, name: string}>}>
      */
     protected function tagCategories(CanonicalTrack $song, SongTagger $tagger, bool $canManage): array
     {
@@ -234,6 +238,7 @@ class SongController extends Controller
                     'name' => $row->tag->name,
                     'source' => $row->source->value,
                     'source_label' => $row->source->label(),
+                    'needs_review' => $row->isAwaitingReview(),
                 ])
                 ->all()),
             'options' => array_values($options

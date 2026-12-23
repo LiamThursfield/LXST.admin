@@ -77,6 +77,11 @@ class SongIndexQuery
                 // Songs with a tag from the source
                 AllowedFilter::callback('tag_source', fn (Builder $query, string $value) => $query
                     ->whereIn('dj_canonical_tracks.id', $this->taggedSongIds()->where('source', $value))),
+                AllowedFilter::callback('ai_unchecked', function (Builder $query, mixed $value): void {
+                    if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
+                        $query->whereIn('dj_canonical_tracks.id', SongTagAssignment::query()->awaitingReview()->select('canonical_track_id'));
+                    }
+                }),
                 AllowedFilter::callback('untagged', function (Builder $query, mixed $value): void {
                     if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
                         $query->whereNotIn('dj_canonical_tracks.id', $this->taggedSongIds());
