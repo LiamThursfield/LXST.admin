@@ -23,6 +23,8 @@ trait BuildsRekordboxDatabasesTrait
      *     track_tags?: list<array<string, mixed>>,
      *     histories?: list<array<string, mixed>>,
      *     plays?: list<array<string, mixed>>,
+     *     playlists?: list<array<string, mixed>>,
+     *     playlist_tracks?: list<array<string, mixed>>,
      * }  $data
      */
     public function makeRekordboxDatabase(array $data = []): string
@@ -43,12 +45,16 @@ trait BuildsRekordboxDatabasesTrait
         $pdo->exec("create table djmdHistory (ID VARCHAR(255) PRIMARY KEY, Name VARCHAR(255), Attribute INTEGER, ParentID VARCHAR(255), DateCreated VARCHAR(255), {$deleted})");
         $pdo->exec("create table djmdSongHistory (ID VARCHAR(255) PRIMARY KEY, HistoryID VARCHAR(255), ContentID VARCHAR(255), TrackNo INTEGER, created_at DATETIME, {$deleted})");
 
+        $pdo->exec("create table djmdPlaylist (ID VARCHAR(255) PRIMARY KEY, Seq INTEGER, Name VARCHAR(255), Attribute INTEGER, ParentID VARCHAR(255), SmartList TEXT, {$deleted})");
+        $pdo->exec("create table djmdSongPlaylist (ID VARCHAR(255) PRIMARY KEY, PlaylistID VARCHAR(255), ContentID VARCHAR(255), TrackNo INTEGER, {$deleted})");
+
         $pdo->prepare('insert into djmdProperty (DBID, DBVersion) values (?, ?)')->execute(['1', $data['version'] ?? '6000']);
 
         $tables = [
             'artists' => 'djmdArtist', 'tracks' => 'djmdContent', 'keys' => 'djmdKey', 'albums' => 'djmdAlbum',
             'genres' => 'djmdGenre', 'labels' => 'djmdLabel', 'tags' => 'djmdMyTag', 'track_tags' => 'djmdSongMyTag',
             'histories' => 'djmdHistory', 'plays' => 'djmdSongHistory',
+            'playlists' => 'djmdPlaylist', 'playlist_tracks' => 'djmdSongPlaylist',
         ];
 
         foreach ($tables as $key => $table) {
@@ -63,12 +69,13 @@ trait BuildsRekordboxDatabasesTrait
     }
 
     /**
-     * Builds a Rekordbox "Export Collection in xml format" file, with a playlist that references
-     * the first track (as real exports do), so tests show playlist entries aren't imported twice
+     * Builds a Rekordbox "Export Collection in xml format" file, by default with a playlist that
+     * references the first track, so tests show playlist entries aren't imported as tracks
      *
      * @param  list<array<string, string|int>>  $tracks  TRACK attributes
+     * @param  string|null  $playlists  The NODEs in the ROOT folder
      */
-    public function makeRekordboxXml(array $tracks, string $product = 'rekordbox'): string
+    public function makeRekordboxXml(array $tracks, string $product = 'rekordbox', ?string $playlists = null): string
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'rekordbox-xml-');
         $entries = '';
@@ -85,6 +92,7 @@ trait BuildsRekordboxDatabasesTrait
 
         $firstId = $tracks[0]['TrackID'] ?? '0';
         $count = count($tracks);
+        $playlists ??= "<NODE Name=\"Warm up\" Type=\"1\" KeyType=\"0\" Entries=\"1\"><TRACK Key=\"{$firstId}\"/></NODE>";
 
         file_put_contents($path, <<<XML
             <?xml version="1.0" encoding="UTF-8"?>
@@ -94,9 +102,7 @@ trait BuildsRekordboxDatabasesTrait
             {$entries}  </COLLECTION>
               <PLAYLISTS>
                 <NODE Type="0" Name="ROOT" Count="1">
-                  <NODE Name="Warm up" Type="1" KeyType="0" Entries="1">
-                    <TRACK Key="{$firstId}"/>
-                  </NODE>
+                  {$playlists}
                 </NODE>
               </PLAYLISTS>
             </DJ_PLAYLISTS>

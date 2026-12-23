@@ -19,6 +19,7 @@ use App\Models\Dj\GuestPass;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
 use App\Models\Dj\Library;
+use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\MatchDismissal;
 use App\Models\Dj\SongList;
@@ -62,6 +63,16 @@ test('the DJ seeder imports two libraries sharing songs, with tags and an import
         ->and(LibraryTrack::query()->whereNotNull('service')->exists())->toBeTrue()
         ->and(LibraryTrack::query()->where('location', 'like', '%/Music/Demo/%')->exists())->toBeTrue()
         ->and($this->main->imports()->sole()->counts['tracks_added'])->toBe(200);
+});
+
+test('the DJ seeder has playlists in folders, with one empty', function () {
+    $playlists = $this->main->playlists()->ordered()->withCount('tracks')->get();
+
+    expect($playlists->map(fn (LibraryPlaylist $playlist) => [...$playlist->folders, $playlist->name])->all())->toBe([
+        ['Club', 'Afro House'], ['Club', 'Hip Hop Warm Up'], ['Private Events', 'Weddings', 'Wedding Floorfillers'], ['To Sort'],
+    ])
+        ->and($playlists->pluck('tracks_count')->all())->toBe([40, 25, 20, 0])
+        ->and($this->backup->playlists()->sole()->tracks()->count())->toBe(15);
 });
 
 test('the DJ seeder leaves match suggestions to review, and logs a dismissal, a merge and a split', function () {

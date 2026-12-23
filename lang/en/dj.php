@@ -669,6 +669,9 @@ return [
             'tag_source' => 'Tagged from',
             'untagged' => 'Not tagged',
             'ai_unchecked' => 'AI tags to check',
+            'playlist' => 'Playlist',
+            'playlist_search' => 'Search playlists or folders...',
+            'playlist_none' => 'No playlists match.',
         ],
         'fields' => [
             'title' => 'Title',
@@ -1158,6 +1161,8 @@ return [
             'tracks_unchanged' => ':count unchanged',
             'tracks_missing' => ':count missing',
             'tracks_skipped' => ':count skipped',
+            'playlists' => ':count playlists',
+            'playlists_removed' => ':count playlists removed',
             'history_sessions' => ':count history sessions',
         ],
         'flash' => [

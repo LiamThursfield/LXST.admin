@@ -140,6 +140,16 @@ class LibraryTrack extends Model
     }
 
     /**
+     * The playlists it's in, once for each time it's in them
+     *
+     * @return BelongsToMany<LibraryPlaylist, $this>
+     */
+    public function playlists(): BelongsToMany
+    {
+        return $this->belongsToMany(LibraryPlaylist::class, 'dj_library_playlist_track');
+    }
+
+    /**
      * Tracks the last full import still included
      *
      * @param  Builder<LibraryTrack>  $query

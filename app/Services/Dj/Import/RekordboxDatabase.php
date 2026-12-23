@@ -5,6 +5,7 @@ namespace App\Services\Dj\Import;
 use App\Enums\Dj\MusicalKey;
 use App\Services\Dj\Import\Data\ArtistData;
 use App\Services\Dj\Import\Data\HistorySessionData;
+use App\Services\Dj\Import\Data\PlaylistData;
 use App\Services\Dj\Import\Data\TagData;
 use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\Import\Exceptions\InvalidImportFile;
@@ -200,6 +201,59 @@ class RekordboxDatabase implements ImportSource
             $id = (string) $row['ID'];
 
             yield new HistorySessionData($id, trim((string) $row['Name']), $plays[$id] ?? []);
+        }
+    }
+
+    /**
+     * Playlists, folder by folder. Folders (`Attribute` 1) only name where they are, and smart playlists
+     * (4) are left out, as the database has their rules but not their tracks.
+     *
+     * @return Generator<int, PlaylistData>
+     */
+    public function playlists(): Generator
+    {
+        $trackIds = [];
+        $rows = $this->select(
+            'select PlaylistID, ContentID from djmdSongPlaylist
+            where coalesce(rb_local_deleted, 0) = 0
+            order by PlaylistID, TrackNo'
+        );
+
+        foreach ($rows as $row) {
+            $trackIds[(string) $row['PlaylistID']][] = (string) $row['ContentID'];
+        }
+
+        $children = [];
+        $rows = $this->select(
+            'select ID, Name, Attribute, ParentID from djmdPlaylist
+            where Attribute in (0, 1) and coalesce(rb_local_deleted, 0) = 0
+            order by Seq'
+        );
+
+        foreach ($rows as $row) {
+            $children[(string) $row['ParentID']][] = $row;
+        }
+
+        yield from $this->playlistsIn('root', [], $children, $trackIds);
+    }
+
+    /**
+     * @param  list<string>  $folders
+     * @param  array<string, list<array<string, mixed>>>  $children  Playlists and folders, by the folder they're in
+     * @param  array<string, list<string>>  $trackIds  By playlist
+     * @return Generator<int, PlaylistData>
+     */
+    protected function playlistsIn(string $folderId, array $folders, array $children, array $trackIds): Generator
+    {
+        foreach ($children[$folderId] ?? [] as $row) {
+            $id = (string) $row['ID'];
+            $name = trim((string) $row['Name']);
+
+            if ((int) $row['Attribute'] === 1) {
+                yield from $this->playlistsIn($id, [...$folders, $name], $children, $trackIds);
+            } else {
+                yield new PlaylistData($id, $name, $folders, $trackIds[$id] ?? []);
+            }
         }
     }
 

@@ -6,6 +6,7 @@ use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\SongTagSource;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongTag;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -51,6 +52,8 @@ class SongIndexRequest extends FormRequest
             'filter.tag_source' => ['nullable', Rule::enum(SongTagSource::class)],
             // Showing AI tags nobody has checked
             'filter.ai_unchecked' => ['nullable', 'boolean'],
+            // In a library's playlist
+            'filter.playlist' => ['nullable', 'integer', Rule::exists(LibraryPlaylist::class, 'id')],
             'filter.untagged' => ['nullable', 'boolean'],
             'filter.bpm_min' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'filter.bpm_max' => ['nullable', 'numeric', 'min:0', 'max:999', Rule::when($this->filled('filter.bpm_min'), 'gte:filter.bpm_min')],

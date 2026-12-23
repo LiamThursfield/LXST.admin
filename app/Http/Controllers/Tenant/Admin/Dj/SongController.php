@@ -17,6 +17,8 @@ use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalMerge;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\HistoryPlay;
+use App\Models\Dj\Library;
+use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
@@ -60,6 +62,7 @@ class SongController extends Controller
             'keys' => $this->keyItems(),
             'tagCategories' => $this->tagItems(),
             'tagSources' => SongTagSource::asSelectItems(),
+            'playlistLibraries' => $this->playlistItems(),
             'artist' => $artistId === null ? null : CanonicalArtist::query()->whereKey($artistId)->value('name'),
             'removableCount' => CanonicalCleaner::removableTracks(CanonicalTrack::query())->count(),
             // AI tags to check, and the days they can be undone from
@@ -196,6 +199,30 @@ class SongController extends Controller
         $counts = $cleaner->run();
 
         return redirect()->back()->with('success', __('dj.songs.flash.cleaned', $counts));
+    }
+
+    /**
+     * Playlists to filter by, for each library with any. Those with no tracks are left out.
+     *
+     * @return list<array{id: int, name: string, playlists: list<array{id: int, name: string, folders: list<string>}>}>
+     */
+    protected function playlistItems(): array
+    {
+        $libraries = Library::query()
+            ->with(['playlists' => fn ($playlists) => $playlists->whereHas('tracks')->ordered()])
+            ->orderBy('name')
+            ->get();
+
+        return array_values($libraries
+            ->filter(fn (Library $library) => $library->playlists->isNotEmpty())
+            ->map(fn (Library $library) => [
+                'id' => $library->id,
+                'name' => $library->name,
+                'playlists' => array_values($library->playlists
+                    ->map(fn (LibraryPlaylist $playlist) => ['id' => $playlist->id, 'name' => $playlist->name, 'folders' => $playlist->folders])
+                    ->all()),
+            ])
+            ->all());
     }
 
     /**

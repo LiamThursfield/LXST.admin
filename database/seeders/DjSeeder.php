@@ -64,6 +64,7 @@ use Illuminate\Database\Seeder;
  *   with a tag rejected, one not checked), and a hidden tag one song still has
  * - Rekordbox names: spelt differently from their tags ("Afrohouse"), pointed at others (see
  *   NAME_MEANINGS), ignored ("Local Files") and unmatched ("Percussion")
+ * - Playlists: in folders in the main library, one of them empty, and one in the backup
  * - Guest passes use the password GUEST_PASSWORD
  *
  * Run within a tenant, e.g. `php artisan tenants:seed --class=DjSeeder`. Safe to re-run: the DJ

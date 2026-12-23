@@ -4,6 +4,7 @@ namespace Database\Seeders\Dj;
 
 use App\Services\Dj\Import\Data\ArtistData;
 use App\Services\Dj\Import\Data\HistorySessionData;
+use App\Services\Dj\Import\Data\PlaylistData;
 use App\Services\Dj\Import\Data\TagData;
 use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\Import\ImportSource;
@@ -72,6 +73,14 @@ class DemoLibrarySource implements ImportSource
     public function trackChunks(int $size): Generator
     {
         return $this->xml->trackChunks($size);
+    }
+
+    /**
+     * @return Generator<int, PlaylistData>
+     */
+    public function playlists(): Generator
+    {
+        return $this->xml->playlists();
     }
 
     /**

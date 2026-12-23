@@ -52,7 +52,7 @@ class LibraryController extends Controller
     }
 
     /**
-     * Deletes the library with its artists, tracks, tags, history and imports.
+     * Deletes the library with its artists, tracks, tags, playlists, history and imports.
      * Canonical artists and tracks are kept.
      */
     /**
