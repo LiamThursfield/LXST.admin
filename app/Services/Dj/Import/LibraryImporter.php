@@ -12,6 +12,7 @@ use App\Models\Dj\LibraryTrack;
 use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\LiveHistoryCover;
 use App\Services\Dj\Matching\CanonicalMatcher;
+use App\Services\Dj\Tags\RekordboxTagger;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Imports a full snapshot of a library from any source. Records are created or updated by their
  * source ID, so re-imports never duplicate, and linked to canonical records by the automatic
- * matching rules (see CanonicalMatcher). Tracks the snapshot leaves out are marked missing rather
+ * matching rules (see CanonicalMatcher), which then get their My Tags and genres as song tags. Tracks the snapshot leaves out are marked missing rather
  * than deleted, as history points at them.
  */
 class LibraryImporter
@@ -27,6 +28,7 @@ class LibraryImporter
     public function __construct(
         protected CanonicalMatcher $matcher,
         protected LiveHistoryCover $cover,
+        protected RekordboxTagger $tagger,
     ) {}
 
     /** @var array<string, int> */
@@ -63,6 +65,8 @@ class LibraryImporter
         }
 
         $this->markMissing($library, $seen);
+        // Missing tracks' songs too, as they lose what only those tracks had
+        $this->tagger->sync($library->songIds());
         $this->importHistory($library, $source);
 
         return $this->counts;

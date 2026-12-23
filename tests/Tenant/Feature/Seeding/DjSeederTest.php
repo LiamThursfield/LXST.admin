@@ -8,6 +8,7 @@ use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use App\Enums\Dj\SongTagCategory;
+use App\Enums\Dj\SongTagNameStatus;
 use App\Enums\Dj\SongTagSource;
 use App\Enums\TenantModule;
 use App\Models\Dj\CanonicalArtist;
@@ -24,11 +25,14 @@ use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
+use App\Models\Dj\SongTagName;
 use App\Models\Settings\DjSettings;
 use App\Services\Authorisation\Enums\DjPermission;
 use App\Services\Dj\CurrentGig;
 use App\Services\Dj\HistoryLinker;
 use App\Services\Dj\Matching\MatchSuggestions;
+use App\Services\Dj\Tags\RekordboxNames;
+use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DjSeeder;
@@ -153,7 +157,21 @@ test('the DJ seeder tags songs by hand in every category, one with a tag taken o
     $removed = SongTagAssignment::query()->where('is_removed', true)->with('song')->sole();
 
     expect($byHand->pluck('tag.category')->unique()->values()->all())->toEqualCanonicalizing(SongTagCategory::cases())
-        ->and(app(SongTagger::class)->tagsFor($removed->song)->pluck('tag.name')->all())->toBe(['Pop']);
+        ->and(app(SongTagger::class)->tagsFor($removed->song)->pluck('tag.name')->all())->toBe(['Afro House', 'Peak Time']);
+});
+
+test('the DJ seeder has Rekordbox names that are matched, saved, ignored and unmatched', function () {
+    $names = collect(app(RekordboxNames::class)->all())->keyBy('name');
+
+    expect($names['Hip Hop']['status'])->toBe(SongTagNameStatus::Matched)
+        ->and($names['RnB']['status'])->toBe(SongTagNameStatus::Matched)
+        ->and($names['House - Vocals']['tag_ids'])->toHaveCount(2)
+        ->and($names['Local Files']['status'])->toBe(SongTagNameStatus::Ignored)
+        ->and($names['Percussion']['status'])->toBe(SongTagNameStatus::Unmatched)
+        // Two spellings of one name
+        ->and($names)->toHaveKey('Afro House')->not->toHaveKey('Afrohouse')
+        // What importing again would give
+        ->and(app(RekordboxTagger::class)->syncAll())->toBe(0);
 });
 
 test('the DJ seeder gives every song tag filter something to show, and a hidden tag', function () {
@@ -182,7 +200,7 @@ test('the DJ admin pages load with the seeded data', function () {
 });
 
 test('running the DJ seeder again creates nothing new', function () {
-    $counts = fn () => [Library::count(), LibraryTrack::count(), Gig::count(), HistorySession::count(), HistoryPlay::count(), SongList::count(), SongListItem::count(), GuestPass::count(), SongTag::count(), SongTagAssignment::count()];
+    $counts = fn () => [Library::count(), LibraryTrack::count(), Gig::count(), HistorySession::count(), HistoryPlay::count(), SongList::count(), SongListItem::count(), GuestPass::count(), SongTag::count(), SongTagAssignment::count(), SongTagName::count()];
     $first = $counts();
 
     $this->seed(DjSeeder::class);

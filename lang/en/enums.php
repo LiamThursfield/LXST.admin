@@ -344,6 +344,12 @@ return [
         'energy' => 'Energy',
     ],
 
+    'song_tag_name_status' => [
+        'unmatched' => 'Unmatched',
+        'matched' => 'Matched',
+        'ignored' => 'Ignored',
+    ],
+
     'song_tag_source' => [
         'manual' => 'By hand',
         'rekordbox' => 'Rekordbox',

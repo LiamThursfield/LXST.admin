@@ -829,6 +829,7 @@ return [
             'name_taken' => 'There\'s already a ":name" tag in :category.',
             'name_taken_hidden' => 'There\'s already a ":name" tag in :category, but it\'s hidden. Show it instead.',
             'fixed' => 'Energy levels can\'t be changed.',
+            'one_meaning' => 'Choose tags, make a new one or ignore the name.',
         ],
         'flash' => [
             'added' => 'Tag added.',
@@ -836,6 +837,36 @@ return [
             'hidden' => '":name" is no longer offered. Songs that have it keep it.',
             'shown' => '":name" is offered again.',
             'merged' => '":name" merged into ":into".',
+        ],
+        'tabs' => [
+            'tags' => 'Tags',
+            'names' => 'Rekordbox names',
+        ],
+        'names' => [
+            'description' => 'The My Tags and genres in your libraries. Names that match a tag give it to their songs. For the rest, choose what they mean, or ignore them.',
+            'empty' => 'No My Tags or genres yet. Import a library to see them here.',
+            'none' => [
+                'unmatched' => 'Every name means something or is ignored.',
+                'matched' => 'No names match a tag yet.',
+                'ignored' => 'No names are ignored.',
+            ],
+            'show' => 'Show names',
+            'choose' => 'Choose tags',
+            'change' => 'Change',
+            'create' => 'Make a tag',
+            'ignore' => 'Ignore',
+            'reset' => 'Undo this choice',
+            'choose_title' => 'What does ":name" mean?',
+            'choose_help' => 'Songs with ":name" in Rekordbox get these tags, now and after each import.',
+            'create_title' => 'Make a tag for ":name"',
+            'create_help' => 'Songs with ":name" in Rekordbox get the new tag.',
+            'fields' => [
+                'tags' => 'Tags',
+            ],
+            'flash' => [
+                'saved' => '{0} Saved. No songs changed.|{1} Saved, and :count song updated.|[2,*] Saved, and :count songs updated.',
+                'ignored' => '":name" is ignored.',
+            ],
         ],
     ],
 
@@ -1092,7 +1123,7 @@ return [
                 'rekordbox_xml' => 'A Rekordbox XML export, up to :size MB.',
             ],
         ],
-        'xml_help' => 'In Rekordbox, choose File, then Export Collection in xml format. The export has no play history or My Tags, so use a master.db for those.',
+        'xml_help' => 'In Rekordbox, choose File, then Export Collection in xml format. It has My Tags only if Rekordbox adds them to comments, which you can turn on under My Tag in its settings. It has no play history, so use a master.db for that.',
         'decrypt_help' => 'Rekordbox encrypts its master.db, so decrypt a copy first, e.g. with pyrekordbox. Never upload the copy Rekordbox is using.',
         'decrypt_link' => 'How to decrypt with pyrekordbox',
         'counts' => [

@@ -10,6 +10,7 @@ use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\LibraryArtist;
 use App\Models\Dj\LibraryTrack;
 use App\Models\User;
+use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class CanonicalAssigner
     public function __construct(
         protected TrackNormaliser $normaliser,
         protected SongTagger $tagger,
+        protected RekordboxTagger $rekordboxTagger,
     ) {}
 
     /**
@@ -39,6 +41,7 @@ class CanonicalAssigner
 
             LibraryTrack::query()->whereKey($tracks->modelKeys())->update(['canonical_track_id' => $song->id]);
             $song->update(['verified_at' => $song->verified_at ?? now()]);
+            $changed = [$song->id];
 
             foreach ($previous as $previousId => $moved) {
                 if ($previousId === $song->id) {
@@ -52,8 +55,13 @@ class CanonicalAssigner
                 if ($old !== null && ! $old->isVerified() && ! $old->isInUse()) {
                     $this->tagger->move($old, $song);
                     $old->delete();
+                } elseif ($old !== null) {
+                    $changed[] = $old->id;
                 }
             }
+
+            // Each song's Rekordbox tags are those of the tracks it has now
+            $this->rekordboxTagger->sync($changed);
 
             return $song;
         });

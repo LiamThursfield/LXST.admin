@@ -5,6 +5,7 @@ namespace App\Services\Dj\Matching;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\LibraryTrack;
+use App\Services\Dj\Tags\RekordboxTagger;
 use Illuminate\Support\Collection;
 
 /**
@@ -18,6 +19,7 @@ class CanonicalRematcher
         protected TrackNormaliser $normaliser,
         protected CanonicalMatcher $matcher,
         protected CanonicalMerger $merger,
+        protected RekordboxTagger $tagger,
     ) {}
 
     /**
@@ -121,8 +123,9 @@ class CanonicalRematcher
     protected function linkUnmatched(): int
     {
         $linked = 0;
+        $songIds = [];
 
-        LibraryTrack::query()->whereNull('canonical_track_id')->with('artist')->each(function (LibraryTrack $track) use (&$linked): void {
+        LibraryTrack::query()->whereNull('canonical_track_id')->with('artist')->each(function (LibraryTrack $track) use (&$linked, &$songIds): void {
             $artist = $track->artist;
 
             if ($artist !== null && $artist->canonical_artist_id === null) {
@@ -141,7 +144,10 @@ class CanonicalRematcher
 
             $track->update(['canonical_track_id' => $canonical->id]);
             $linked++;
+            $songIds[] = $canonical->id;
         });
+
+        $this->tagger->sync($songIds);
 
         return $linked;
     }

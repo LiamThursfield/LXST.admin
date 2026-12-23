@@ -89,6 +89,16 @@ class Library extends Model
         return $this->hasMany(HistorySession::class);
     }
 
+    /**
+     * The songs its tracks are counted as, missing ones' included
+     *
+     * @return list<int>
+     */
+    public function songIds(): array
+    {
+        return array_values($this->tracks()->whereNotNull('canonical_track_id')->distinct()->pluck('canonical_track_id')->all());
+    }
+
     public function isHiddenFromRequests(): bool
     {
         return $this->hidden_from_requests_at !== null;
