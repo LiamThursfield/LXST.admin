@@ -216,7 +216,7 @@ test('a song in no library can be deleted with its plays, setlist places and req
     $this->get(route('admin.dj.songs.show', $song))->assertInertia(fn (Assert $page) => $page
         ->where('song.is_in_library', false)
         ->where('playsCount', 2)
-        ->where('deleteCounts', ['plays' => 2, 'setlists' => 1, 'requests' => 0]));
+        ->where('deleteCounts', ['plays' => 2, 'setlists' => 1, 'requests' => 0, 'tags' => 0]));
 
     $this->delete(route('admin.dj.songs.destroy', $song))->assertRedirect(route('admin.dj.songs.index'));
 

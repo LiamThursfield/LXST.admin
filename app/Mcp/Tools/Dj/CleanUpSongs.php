@@ -23,7 +23,7 @@ class CleanUpSongs extends McpTool
 
     protected string $name = 'clean_up_songs';
 
-    protected string $description = 'Deletes songs that aren\'t in any library\'s latest import, on a setlist, requested or played, with their missing library tracks, and artists left with no songs. Verified ones are kept. Without confirm, it only lists what would be deleted: show the user, and call it again with confirm true once they agree. Can\'t be undone, but a re-import brings back anything still in a library.';
+    protected string $description = 'Deletes songs that aren\'t in any library\'s latest import, on a setlist, requested, played or tagged by hand, with their missing library tracks, and artists left with no songs. Verified ones are kept. Without confirm, it only lists what would be deleted: show the user, and call it again with confirm true once they agree. Can\'t be undone, but a re-import brings back anything still in a library.';
 
     public function schema(JsonSchema $schema): array
     {

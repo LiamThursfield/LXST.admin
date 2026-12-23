@@ -14,10 +14,12 @@ import { formatDateTime, userTimezone } from '@/lib/timezone';
 import CanonicalMergeModal from '@/tenant/components/dj/CanonicalMergeModal.vue';
 import CanonicalMergesTable from '@/tenant/components/dj/CanonicalMergesTable.vue';
 import RequestVisibilityCard from '@/tenant/components/dj/RequestVisibilityCard.vue';
+import SongTagsCard from '@/tenant/components/dj/SongTagsCard.vue';
 import type {
     CanonicalMergeData,
     LibraryTrackData,
     MusicalKeyData,
+    SongTagCategoryData,
 } from '@/types';
 
 type Play = {
@@ -52,12 +54,18 @@ const props = defineProps<{
         is_hidden_from_requests: boolean;
         is_requestable: boolean;
     };
+    tagCategories: SongTagCategoryData[];
     libraryTracks: { data: LibraryTrackData[] };
     playsCount: number;
     plays: Play[];
     merges: { data: CanonicalMergeData[] };
     setlists: Setlist[];
-    deleteCounts: { plays: number; setlists: number; requests: number } | null;
+    deleteCounts: {
+        plays: number;
+        setlists: number;
+        requests: number;
+        tags: number;
+    } | null;
     canManage: boolean;
 }>();
 
@@ -171,7 +179,7 @@ const deleteOpen = ref(false);
 const deleting = ref(false);
 
 const alsoDeleted = computed(() =>
-    (['plays', 'setlists', 'requests'] as const).flatMap((key) => {
+    (['plays', 'setlists', 'requests', 'tags'] as const).flatMap((key) => {
         const count = props.deleteCounts?.[key] ?? 0;
 
         return count ? [transChoice(`dj.songs.delete.${key}`, count)] : [];
@@ -369,6 +377,11 @@ const menu = computed<DropdownMenuItem[]>(() =>
             <RecordFacts
                 :title="trans('common.record.details')"
                 :facts="details"
+            />
+            <SongTagsCard
+                :song-id="song.id"
+                :categories="tagCategories"
+                :can-manage="canManage"
             />
             <RecordFacts
                 :title="trans('common.record.activity')"

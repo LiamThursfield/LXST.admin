@@ -7,6 +7,7 @@ use App\Models\Dj\Concerns\HasDuration;
 use Carbon\CarbonImmutable;
 use Database\Factories\Dj\CanonicalTrackFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read CanonicalArtist|null $artist
+ * @property-read Collection<int, SongTagAssignment> $tagAssignments
  */
 class CanonicalTrack extends Model
 {
@@ -103,8 +105,18 @@ class CanonicalTrack extends Model
     }
 
     /**
+     * What each source says about the song's tags. SongTagger works out its tags from them.
+     *
+     * @return HasMany<SongTagAssignment, $this>
+     */
+    public function tagAssignments(): HasMany
+    {
+        return $this->hasMany(SongTagAssignment::class);
+    }
+
+    /**
      * Whether anything still points at the song, so deleting it would lose something: a library
-     * track, a setlist song or request, or a play
+     * track, a setlist song or request, or a play. Its tags don't count, as they move with its last track.
      */
     public function isInUse(): bool
     {

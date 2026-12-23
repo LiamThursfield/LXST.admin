@@ -105,6 +105,25 @@ export type LibraryTrackDetailData = LibraryTrackData & {
     history_plays: Array<{ session: string; played_at: string | null }>;
 };
 
+/** Where a song's tag came from (see backend `SongTagSource`). */
+export type SongTagSource = 'manual' | 'rekordbox' | 'ai';
+
+/** A category of song tags, with a song's tags in it (see backend `SongController`). */
+export type SongTagCategoryData = {
+    value: string;
+    label: string;
+    /** The song has one at most, e.g. an energy level. */
+    is_single: boolean;
+    tags: Array<{
+        id: number;
+        name: string;
+        source: SongTagSource;
+        source_label: string;
+    }>;
+    /** The tags to choose from; empty for those who can't change them. */
+    options: Array<{ id: number; name: string }>;
+};
+
 /** A library artist, as returned by `LibraryArtistResource`. */
 export type LibraryArtistData = {
     id: number;

@@ -7,6 +7,7 @@ use App\Enums\Dj\RequestStatus;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
+use App\Enums\Dj\SongTagCategory;
 use App\Enums\TenantModule;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalMerge;
@@ -20,11 +21,13 @@ use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\MatchDismissal;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
+use App\Models\Dj\SongTagAssignment;
 use App\Models\Settings\DjSettings;
 use App\Services\Authorisation\Enums\DjPermission;
 use App\Services\Dj\CurrentGig;
 use App\Services\Dj\HistoryLinker;
 use App\Services\Dj\Matching\MatchSuggestions;
+use App\Services\Dj\Tags\SongTagger;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DjSeeder;
 
@@ -142,6 +145,15 @@ test('the DJ seeder makes requests in every status, with votes, custom songs, a 
         ->and(SongListItem::query()->whereNotNull('status')->whereHas('song', fn ($query) => $query->where('title', 'Love Me JeJe'))->value('status'))->toBe(RequestStatus::Played);
 });
 
+test('the DJ seeder tags songs by hand in every category, one with a tag taken off', function () {
+    $byHand = SongTagAssignment::query()->addedByHand()->with('tag')->get();
+    $removed = SongTagAssignment::query()->where('is_removed', true)->with('song')->sole();
+
+    expect($byHand->pluck('tag.category')->unique()->values()->all())->toEqualCanonicalizing(SongTagCategory::cases())
+        ->and(CanonicalTrack::query()->doesntHave('tagAssignments')->exists())->toBeTrue()
+        ->and(app(SongTagger::class)->tagsFor($removed->song)->pluck('tag.name')->all())->toBe(['Pop']);
+});
+
 test('the DJ admin pages load with the seeded data', function () {
     $this->actingAs($this->createUserWithPermissions(DjPermission::cases()));
 
@@ -156,7 +168,7 @@ test('the DJ admin pages load with the seeded data', function () {
 });
 
 test('running the DJ seeder again creates nothing new', function () {
-    $counts = fn () => [Library::count(), LibraryTrack::count(), Gig::count(), HistorySession::count(), HistoryPlay::count(), SongList::count(), SongListItem::count(), GuestPass::count()];
+    $counts = fn () => [Library::count(), LibraryTrack::count(), Gig::count(), HistorySession::count(), HistoryPlay::count(), SongList::count(), SongListItem::count(), GuestPass::count(), SongTagAssignment::count()];
     $first = $counts();
 
     $this->seed(DjSeeder::class);

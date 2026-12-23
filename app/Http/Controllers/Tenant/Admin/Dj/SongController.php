@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant\Admin\Dj;
 
 use App\Enums\Dj\CanonicalRecord;
 use App\Enums\Dj\MusicalKey;
+use App\Enums\Dj\SongTagCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Queries\Tenant\Admin\Dj\SongIndexQuery;
 use App\Http\Requests\Tenant\Admin\Dj\SongIndexRequest;
@@ -16,10 +17,14 @@ use App\Models\Dj\CanonicalMerge;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\SongList;
+use App\Models\Dj\SongTag;
+use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Matching\CanonicalCleaner;
 use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Matching\TrackNormaliser;
+use App\Services\Dj\Tags\SongTagger;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -56,7 +61,7 @@ class SongController extends Controller
         ]);
     }
 
-    public function show(Request $request, CanonicalTrack $song, SongDeleter $deleter): Response
+    public function show(Request $request, CanonicalTrack $song, SongDeleter $deleter, SongTagger $tagger): Response
     {
         Gate::authorize('viewAny', CanonicalTrack::class);
 
@@ -85,6 +90,7 @@ class SongController extends Controller
                 // Whether visitors can find it in song request search, after every hiding rule
                 'is_requestable' => CanonicalTrack::query()->requestable()->whereKey($song->id)->exists(),
             ],
+            'tagCategories' => $this->tagCategories($song, $tagger, $canManage),
             'libraryTracks' => LibraryTrackResource::collection($song->libraryTracks),
             'playsCount' => (clone $plays)->count(),
             'plays' => (clone $plays)->with(['session', 'track.library'])->latest('played_at')->limit(50)->get()
@@ -161,7 +167,7 @@ class SongController extends Controller
     }
 
     /**
-     * Deletes a song in no library's latest import, with its plays, setlist places and requests
+     * Deletes a song in no library's latest import, with its plays, setlist places, requests and tags
      */
     public function destroy(CanonicalTrack $song, SongDeleter $deleter): RedirectResponse
     {
@@ -182,6 +188,36 @@ class SongController extends Controller
         $counts = $cleaner->run();
 
         return redirect()->back()->with('success', __('dj.songs.flash.cleaned', $counts));
+    }
+
+    /**
+     * Every tag category, with the song's tags in it and, for those who can change them, the tags
+     * to choose from
+     *
+     * @return list<array{value: string, label: string, is_single: bool, tags: list<array{id: int, name: string, source: string, source_label: string}>, options: list<array{id: int, name: string}>}>
+     */
+    protected function tagCategories(CanonicalTrack $song, SongTagger $tagger, bool $canManage): array
+    {
+        $tags = $tagger->tagsFor($song);
+        $options = $canManage ? SongTag::query()->where('is_hidden', false)->ordered()->get() : new Collection;
+
+        return array_map(fn (SongTagCategory $category) => [
+            ...$category->toSelectItem(),
+            'is_single' => $category->isSingle(),
+            'tags' => array_values($tags
+                ->filter(fn (SongTagAssignment $row) => $row->tag->category === $category)
+                ->map(fn (SongTagAssignment $row) => [
+                    'id' => $row->tag->id,
+                    'name' => $row->tag->name,
+                    'source' => $row->source->value,
+                    'source_label' => $row->source->label(),
+                ])
+                ->all()),
+            'options' => array_values($options
+                ->filter(fn (SongTag $tag) => $tag->category === $category)
+                ->map(fn (SongTag $tag) => ['id' => $tag->id, 'name' => $tag->name])
+                ->all()),
+        ], SongTagCategory::cases());
     }
 
     /**
