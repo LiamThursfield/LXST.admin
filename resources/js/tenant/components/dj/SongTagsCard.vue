@@ -77,6 +77,21 @@ function setLevel(category: SongTagCategoryData, tagId: number) {
     }
 }
 
+type SongTag = SongTagCategoryData['tags'][number];
+
+/** Where a tag came from: a playlist by name, when it was one. */
+function sourceOf(tag: SongTag): string {
+    if (tag.needs_review) {
+        return trans('dj.songs.tags.unchecked');
+    }
+
+    return tag.playlists.length
+        ? trans('dj.songs.tags.from_playlist', {
+              names: tag.playlists.join(', '),
+          })
+        : tag.source_label;
+}
+
 /** The category's tags the song doesn't have yet. */
 function choices(category: SongTagCategoryData) {
     const has = new Set(category.tags.map((tag) => tag.id));
@@ -173,11 +188,7 @@ function choices(category: SongTagCategoryData) {
                                 : 'text-muted'
                         "
                     >
-                        {{
-                            category.tags[0].needs_review
-                                ? trans('dj.songs.tags.unchecked')
-                                : category.tags[0].source_label
-                        }}
+                        {{ sourceOf(category.tags[0]) }}
                         <UButton
                             v-if="category.tags[0].needs_review"
                             color="primary"
@@ -206,7 +217,7 @@ function choices(category: SongTagCategoryData) {
                         variant="outline"
                         class="max-w-full"
                     >
-                        <span class="truncate">
+                        <span class="shrink-0">
                             {{
                                 category.is_single
                                     ? trans('dj.songs.tags.energy_level', {
@@ -216,19 +227,17 @@ function choices(category: SongTagCategoryData) {
                             }}
                         </span>
                         <span
-                            class="inline-flex items-center gap-1 font-normal"
+                            class="inline-flex min-w-0 items-center gap-1 font-normal"
                             :class="{ 'text-muted': !tag.needs_review }"
                         >
                             <UIcon
                                 v-if="songTagSourceIcons[tag.source]"
                                 :name="songTagSourceIcons[tag.source]!"
-                                class="size-3"
+                                class="size-3 shrink-0"
                             />
-                            {{
-                                tag.needs_review
-                                    ? trans('dj.songs.tags.unchecked')
-                                    : tag.source_label
-                            }}
+                            <span class="truncate" :title="sourceOf(tag)">
+                                {{ sourceOf(tag) }}
+                            </span>
                         </span>
                         <UButton
                             v-if="canManage && tag.needs_review"

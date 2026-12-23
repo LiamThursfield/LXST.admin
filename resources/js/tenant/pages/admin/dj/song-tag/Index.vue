@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import type { RekordboxNameData, SongTagListData } from '@/types';
+import type {
+    PlaylistTagsData,
+    RekordboxNameData,
+    SongTagListData,
+} from '@/types';
+import PlaylistTags from './components/PlaylistTags.vue';
 import RekordboxNames from './components/RekordboxNames.vue';
 import SongTagCategoryCard from './components/SongTagCategoryCard.vue';
 
 const props = defineProps<{
     categories: SongTagListData[];
     names: RekordboxNameData[];
+    playlists: PlaylistTagsData[];
     canManage: boolean;
 }>();
 
@@ -25,6 +31,7 @@ const tabs = computed(() => [
         label: trans('dj.song_tags.tabs.names'),
         count: unmatchedCount.value || undefined,
     },
+    { value: 'playlists', label: trans('dj.song_tags.tabs.playlists') },
 ]);
 </script>
 
@@ -53,8 +60,15 @@ const tabs = computed(() => [
         </template>
 
         <RekordboxNames
-            v-else
+            v-else-if="tab === 'names'"
             :names="names"
+            :categories="categories"
+            :can-manage="canManage"
+        />
+
+        <PlaylistTags
+            v-else
+            :playlists="playlists"
             :categories="categories"
             :can-manage="canManage"
         />

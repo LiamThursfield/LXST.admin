@@ -5,6 +5,7 @@ namespace App\Models\Dj;
 use Carbon\CarbonImmutable;
 use Database\Factories\Dj\LibraryPlaylistFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Library $library
+ * @property-read Collection<int, SongTag> $songTags
  */
 class LibraryPlaylist extends Model
 {
@@ -72,6 +74,16 @@ class LibraryPlaylist extends Model
         return $this->belongsToMany(LibraryTrack::class, 'dj_library_playlist_track')
             ->withPivot('position')
             ->orderByPivot('position');
+    }
+
+    /**
+     * The tags its songs get, if the DJ has linked it to any
+     *
+     * @return BelongsToMany<SongTag, $this>
+     */
+    public function songTags(): BelongsToMany
+    {
+        return $this->belongsToMany(SongTag::class, 'dj_library_playlist_song_tag');
     }
 
     /**

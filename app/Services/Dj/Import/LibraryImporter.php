@@ -75,9 +75,10 @@ class LibraryImporter
         }
 
         $this->markMissing($library, $seen);
+        // Before tagging, as songs get the tags their playlists are linked to
+        $this->importPlaylists($library, $playlists);
         // Missing tracks' songs too, as they lose what only those tracks had
         $this->tagger->sync($library->songIds());
-        $this->importPlaylists($library, $playlists);
         $this->importHistory($library, $source);
 
         return $this->counts;

@@ -26,6 +26,7 @@ use App\Services\Dj\Matching\CanonicalCleaner;
 use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Matching\TrackNormaliser;
 use App\Services\Dj\Tags\AiTagReview;
+use App\Services\Dj\Tags\PlaylistTags;
 use App\Services\Dj\Tags\SongTagger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -72,7 +73,7 @@ class SongController extends Controller
         ]);
     }
 
-    public function show(Request $request, CanonicalTrack $song, SongDeleter $deleter, SongTagger $tagger): Response
+    public function show(Request $request, CanonicalTrack $song, SongDeleter $deleter, SongTagger $tagger, PlaylistTags $playlistTags): Response
     {
         Gate::authorize('viewAny', CanonicalTrack::class);
 
@@ -101,7 +102,7 @@ class SongController extends Controller
                 // Whether visitors can find it in song request search, after every hiding rule
                 'is_requestable' => CanonicalTrack::query()->requestable()->whereKey($song->id)->exists(),
             ],
-            'tagCategories' => $this->tagCategories($song, $tagger, $canManage),
+            'tagCategories' => $this->tagCategories($song, $tagger, $playlistTags, $canManage),
             'libraryTracks' => LibraryTrackResource::collection($song->libraryTracks),
             'playsCount' => (clone $plays)->count(),
             'plays' => (clone $plays)->with(['session', 'track.library'])->latest('played_at')->limit(50)->get()
@@ -248,11 +249,12 @@ class SongController extends Controller
      * Every tag category, with the song's tags in it and, for those who can change them, the tags
      * to choose from
      *
-     * @return list<array{value: string, label: string, is_single: bool, tags: list<array{id: int, name: string, source: string, source_label: string, needs_review: bool}>, options: list<array{id: int, name: string}>}>
+     * @return list<array{value: string, label: string, is_single: bool, tags: list<array{id: int, name: string, source: string, source_label: string, needs_review: bool, playlists: list<string>}>, options: list<array{id: int, name: string}>}>
      */
-    protected function tagCategories(CanonicalTrack $song, SongTagger $tagger, bool $canManage): array
+    protected function tagCategories(CanonicalTrack $song, SongTagger $tagger, PlaylistTags $playlistTags, bool $canManage): array
     {
         $tags = $tagger->tagsFor($song);
+        $playlists = $playlistTags->used([$song->id])->toBase()->get()->groupBy('song_tag_id');
         $options = $canManage ? SongTag::query()->where('is_hidden', false)->ordered()->get() : new Collection;
 
         return array_map(fn (SongTagCategory $category) => [
@@ -266,6 +268,10 @@ class SongController extends Controller
                     'source' => $row->source->value,
                     'source_label' => $row->source->label(),
                     'needs_review' => $row->isAwaitingReview(),
+                    // The playlists that gave it the tag
+                    'playlists' => $row->source === SongTagSource::Rekordbox
+                        ? array_values($playlists->get($row->song_tag_id, collect())->pluck('playlist')->unique()->sort()->all())
+                        : [],
                 ])
                 ->all()),
             'options' => array_values($options

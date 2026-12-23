@@ -719,6 +719,7 @@ return [
             'energy_short' => 'Energy :level',
             'more' => ':count more tag|:count more tags',
             'unchecked' => 'AI, not checked',
+            'from_playlist' => 'From playlist: :names',
             'accept' => 'Accept :name',
             'fields' => [
                 'tag' => 'tag',
@@ -870,6 +871,22 @@ return [
         'tabs' => [
             'tags' => 'Tags',
             'names' => 'Rekordbox names',
+            'playlists' => 'Playlists',
+        ],
+        'playlists' => [
+            'description' => 'Link a playlist to tags, and every song in it gets them, now and after each import. Playlists don\'t tag anything until you link them.',
+            'empty' => 'No playlists yet. Import a library to see them here. If you already have, import it again to bring in its playlists.',
+            'show' => 'Show playlists',
+            'linked' => 'Linked',
+            'unlinked' => 'Not linked',
+            'none' => [
+                'linked' => 'No playlists are linked to tags.',
+                'unlinked' => 'Every playlist is linked to tags.',
+            ],
+            'link' => 'Link to tags',
+            'link_title' => 'Link ":name" to tags',
+            'link_help' => '{0} It has no songs yet. Any added later get these tags when you import.|{1} The :count song in it gets these tags, unless you\'ve taken them off it by hand.|[2,*] The :count songs in it get these tags, unless you\'ve taken them off by hand.',
+            'unlink' => 'Unlink ":name" from its tags',
         ],
         'names' => [
             'description' => 'The My Tags and genres in your libraries. Names that match a tag give it to their songs. For the rest, choose what they mean, or ignore them.',

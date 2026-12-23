@@ -8,6 +8,7 @@ use App\Http\Requests\Tenant\Admin\Dj\SongTagMergeRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SongTagOrderRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SongTagStoreRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SongTagUpdateRequest;
+use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Tags\RekordboxNames;
@@ -15,6 +16,7 @@ use App\Services\Dj\Tags\SongTagList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -56,6 +58,8 @@ class SongTagController extends Controller
             ], SongTagCategory::cases()),
             // The My Tags and genres in the DJ's libraries, with what each means
             'names' => $names->all(),
+            // Their playlists, with the tags the DJ has linked each to
+            'playlists' => $this->playlists(),
             'canManage' => $request->user()?->can('create', SongTag::class) ?? false,
         ]);
     }
@@ -110,6 +114,30 @@ class SongTagController extends Controller
         $list->reorder($request->category(), $request->tagIds());
 
         return redirect()->back();
+    }
+
+    /**
+     * @return list<array{id: int, name: string, folders: list<string>, library: string, songs_count: int, songs_url: string, tag_ids: list<int>}>
+     */
+    protected function playlists(): array
+    {
+        return array_values(LibraryPlaylist::query()
+            ->with(['library', 'songTags' => fn ($tags) => $tags->ordered()])
+            ->withCount(['tracks as songs_count' => fn (Builder $tracks) => $tracks
+                ->whereNull('missing_since')
+                ->select(DB::raw('count(distinct canonical_track_id)'))])
+            ->ordered()
+            ->get()
+            ->map(fn (LibraryPlaylist $playlist) => [
+                'id' => $playlist->id,
+                'name' => $playlist->name,
+                'folders' => $playlist->folders,
+                'library' => $playlist->library->name,
+                'songs_count' => (int) $playlist->getAttribute('songs_count'),
+                'songs_url' => route('admin.dj.songs.index', ['filter' => ['playlist' => $playlist->id]]),
+                'tag_ids' => array_values($playlist->songTags->map(fn (SongTag $tag): int => $tag->id)->all()),
+            ])
+            ->all());
     }
 
     protected function abortIfFixed(SongTag $songTag): void

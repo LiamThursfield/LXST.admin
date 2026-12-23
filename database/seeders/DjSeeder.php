@@ -40,6 +40,7 @@ use App\Services\Dj\Requests\RequestVotes;
 use App\Services\Dj\Requests\SongRequester;
 use App\Services\Dj\SongLists;
 use App\Services\Dj\Tags\AiTagReview;
+use App\Services\Dj\Tags\PlaylistTags;
 use App\Services\Dj\Tags\RekordboxNames;
 use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
@@ -64,7 +65,8 @@ use Illuminate\Database\Seeder;
  *   with a tag rejected, one not checked), and a hidden tag one song still has
  * - Rekordbox names: spelt differently from their tags ("Afrohouse"), pointed at others (see
  *   NAME_MEANINGS), ignored ("Local Files") and unmatched ("Percussion")
- * - Playlists: in folders in the main library, one of them empty, and one in the backup
+ * - Playlists: in folders in the main library, one of them empty and one linked to the tag
+ *   Wedding, and one in the backup
  * - Guest passes use the password GUEST_PASSWORD
  *
  * Run within a tenant, e.g. `php artisan tenants:seed --class=DjSeeder`. Safe to re-run: the DJ
@@ -161,6 +163,7 @@ class DjSeeder extends Seeder
         protected SongTagList $tagList,
         protected RekordboxNames $names,
         protected RekordboxTagger $rekordboxTagger,
+        protected PlaylistTags $playlistTags,
         protected AiTagReview $aiReview,
         protected CurrentGig $currentGig,
         protected DjSettings $settings,
@@ -364,6 +367,11 @@ class DjSeeder extends Seeder
         $this->song($main, 'Peru (Chris Estrella Remix)')->tagAssignments()
             ->where('source', SongTagSource::Ai)
             ->update(['created_at' => CarbonImmutable::now()->subDays(3)]);
+
+        // Its songs are tagged Wedding from the playlist
+        $playlist = $main->playlists()->where('name', 'Wedding Floorfillers')->sole();
+        $this->playlistTags->link($playlist, [$this->songTag(SongTagCategory::Setting, 'Wedding')->id]);
+        $this->rekordboxTagger->sync($this->playlistTags->songIdsIn($playlist));
 
         // No longer offered, but still on the song
         $hidden = $this->songTag(SongTagCategory::Genre, 'Moombahton');
