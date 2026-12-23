@@ -206,97 +206,104 @@
   </COLLECTION>
   <PLAYLISTS>
     <NODE Type="0" Name="ROOT" Count="3">
-      <NODE Name="Afro House" Type="1" KeyType="0" Entries="40">
-        <TRACK Key="86848884"/>
-        <TRACK Key="22034628"/>
-        <TRACK Key="63522449"/>
-        <TRACK Key="78846905"/>
-        <TRACK Key="73087744"/>
-        <TRACK Key="11245123"/>
-        <TRACK Key="75171986"/>
-        <TRACK Key="23203533"/>
-        <TRACK Key="97046671"/>
-        <TRACK Key="70563108"/>
-        <TRACK Key="10688684"/>
-        <TRACK Key="90280510"/>
-        <TRACK Key="72623684"/>
-        <TRACK Key="14583896"/>
-        <TRACK Key="48610449"/>
-        <TRACK Key="22498300"/>
-        <TRACK Key="24722812"/>
-        <TRACK Key="91504394"/>
-        <TRACK Key="48863507"/>
-        <TRACK Key="31759933"/>
-        <TRACK Key="57777679"/>
-        <TRACK Key="44222072"/>
-        <TRACK Key="17550517"/>
-        <TRACK Key="85375365"/>
-        <TRACK Key="31245891"/>
-        <TRACK Key="21302114"/>
-        <TRACK Key="49314126"/>
-        <TRACK Key="57735624"/>
-        <TRACK Key="19815488"/>
-        <TRACK Key="71194403"/>
-        <TRACK Key="68062135"/>
-        <TRACK Key="56781129"/>
-        <TRACK Key="45958274"/>
-        <TRACK Key="37698636"/>
-        <TRACK Key="44071544"/>
-        <TRACK Key="74773101"/>
-        <TRACK Key="85436113"/>
-        <TRACK Key="85012599"/>
-        <TRACK Key="29324407"/>
-        <TRACK Key="64599229"/>
+      <NODE Name="Club" Type="0" Count="2">
+        <NODE Name="Afro House" Type="1" KeyType="0" Entries="40">
+          <TRACK Key="86848884"/>
+          <TRACK Key="22034628"/>
+          <TRACK Key="63522449"/>
+          <TRACK Key="78846905"/>
+          <TRACK Key="73087744"/>
+          <TRACK Key="11245123"/>
+          <TRACK Key="75171986"/>
+          <TRACK Key="23203533"/>
+          <TRACK Key="97046671"/>
+          <TRACK Key="70563108"/>
+          <TRACK Key="10688684"/>
+          <TRACK Key="90280510"/>
+          <TRACK Key="72623684"/>
+          <TRACK Key="14583896"/>
+          <TRACK Key="48610449"/>
+          <TRACK Key="22498300"/>
+          <TRACK Key="24722812"/>
+          <TRACK Key="91504394"/>
+          <TRACK Key="48863507"/>
+          <TRACK Key="31759933"/>
+          <TRACK Key="57777679"/>
+          <TRACK Key="44222072"/>
+          <TRACK Key="17550517"/>
+          <TRACK Key="85375365"/>
+          <TRACK Key="31245891"/>
+          <TRACK Key="21302114"/>
+          <TRACK Key="49314126"/>
+          <TRACK Key="57735624"/>
+          <TRACK Key="19815488"/>
+          <TRACK Key="71194403"/>
+          <TRACK Key="68062135"/>
+          <TRACK Key="56781129"/>
+          <TRACK Key="45958274"/>
+          <TRACK Key="37698636"/>
+          <TRACK Key="44071544"/>
+          <TRACK Key="74773101"/>
+          <TRACK Key="85436113"/>
+          <TRACK Key="85012599"/>
+          <TRACK Key="29324407"/>
+          <TRACK Key="64599229"/>
+        </NODE>
+        <NODE Name="Hip Hop Warm Up" Type="1" KeyType="0" Entries="25">
+          <TRACK Key="99892850"/>
+          <TRACK Key="62399581"/>
+          <TRACK Key="12747414"/>
+          <TRACK Key="67090084"/>
+          <TRACK Key="34065539"/>
+          <TRACK Key="18536303"/>
+          <TRACK Key="54154075"/>
+          <TRACK Key="66309126"/>
+          <TRACK Key="65555028"/>
+          <TRACK Key="85530896"/>
+          <TRACK Key="63810144"/>
+          <TRACK Key="14878080"/>
+          <TRACK Key="49099626"/>
+          <TRACK Key="10533783"/>
+          <TRACK Key="60196661"/>
+          <TRACK Key="90867200"/>
+          <TRACK Key="80809146"/>
+          <TRACK Key="88430264"/>
+          <TRACK Key="67949237"/>
+          <TRACK Key="14938359"/>
+          <TRACK Key="37589331"/>
+          <TRACK Key="81718749"/>
+          <TRACK Key="30380767"/>
+          <TRACK Key="52440840"/>
+          <TRACK Key="25815935"/>
+        </NODE>
       </NODE>
-      <NODE Name="Hip Hop Warm Up" Type="1" KeyType="0" Entries="25">
-        <TRACK Key="99892850"/>
-        <TRACK Key="62399581"/>
-        <TRACK Key="12747414"/>
-        <TRACK Key="67090084"/>
-        <TRACK Key="34065539"/>
-        <TRACK Key="18536303"/>
-        <TRACK Key="54154075"/>
-        <TRACK Key="66309126"/>
-        <TRACK Key="65555028"/>
-        <TRACK Key="85530896"/>
-        <TRACK Key="63810144"/>
-        <TRACK Key="14878080"/>
-        <TRACK Key="49099626"/>
-        <TRACK Key="10533783"/>
-        <TRACK Key="60196661"/>
-        <TRACK Key="90867200"/>
-        <TRACK Key="80809146"/>
-        <TRACK Key="88430264"/>
-        <TRACK Key="67949237"/>
-        <TRACK Key="14938359"/>
-        <TRACK Key="37589331"/>
-        <TRACK Key="81718749"/>
-        <TRACK Key="30380767"/>
-        <TRACK Key="52440840"/>
-        <TRACK Key="25815935"/>
+      <NODE Name="Private Events" Type="0" Count="1">
+        <NODE Name="Weddings" Type="0" Count="1">
+          <NODE Name="Wedding Floorfillers" Type="1" KeyType="0" Entries="20">
+            <TRACK Key="65555028"/>
+            <TRACK Key="12747414"/>
+            <TRACK Key="88970129"/>
+            <TRACK Key="68062135"/>
+            <TRACK Key="44071544"/>
+            <TRACK Key="52440840"/>
+            <TRACK Key="37460878"/>
+            <TRACK Key="85436113"/>
+            <TRACK Key="52656849"/>
+            <TRACK Key="29418693"/>
+            <TRACK Key="85399597"/>
+            <TRACK Key="81374654"/>
+            <TRACK Key="94539529"/>
+            <TRACK Key="71520218"/>
+            <TRACK Key="67949237"/>
+            <TRACK Key="57737074"/>
+            <TRACK Key="22942714"/>
+            <TRACK Key="90867200"/>
+            <TRACK Key="15760107"/>
+            <TRACK Key="83353800"/>
+          </NODE>
+        </NODE>
       </NODE>
-      <NODE Name="Wedding Floorfillers" Type="1" KeyType="0" Entries="20">
-        <TRACK Key="65555028"/>
-        <TRACK Key="12747414"/>
-        <TRACK Key="88970129"/>
-        <TRACK Key="68062135"/>
-        <TRACK Key="44071544"/>
-        <TRACK Key="52440840"/>
-        <TRACK Key="37460878"/>
-        <TRACK Key="85436113"/>
-        <TRACK Key="52656849"/>
-        <TRACK Key="29418693"/>
-        <TRACK Key="85399597"/>
-        <TRACK Key="81374654"/>
-        <TRACK Key="94539529"/>
-        <TRACK Key="71520218"/>
-        <TRACK Key="67949237"/>
-        <TRACK Key="57737074"/>
-        <TRACK Key="22942714"/>
-        <TRACK Key="90867200"/>
-        <TRACK Key="15760107"/>
-        <TRACK Key="83353800"/>
-      </NODE>
+      <NODE Name="To Sort" Type="1" KeyType="0" Entries="0"/>
     </NODE>
   </PLAYLISTS>
 </DJ_PLAYLISTS>

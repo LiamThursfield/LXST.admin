@@ -7,6 +7,7 @@ use App\Enums\Dj\SongTagSource;
 use App\Enums\TenantModule;
 use App\Mcp\Servers\TenantDjServer;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
@@ -75,7 +76,9 @@ test('the list of tags leaves out hidden ones', function () {
 
 test('songs missing a category are listed with what helps to tag them', function () {
     $song = ($this->song)(['title' => 'Glue', 'bpm' => 130, 'key' => '8A'], ['genre' => 'Breaks', 'year' => 2019]);
-    LibraryTrack::factory()->create(['canonical_track_id' => $song->id, 'genre' => 'Breaks', 'year' => 2017]);
+    $second = LibraryTrack::factory()->create(['canonical_track_id' => $song->id, 'genre' => 'Breaks', 'year' => 2017]);
+    LibraryPlaylist::factory()->inFolders('Gigs')->withTracks($song->libraryTracks()->firstOrFail(), $second)->create(['name' => 'Festival']);
+    LibraryPlaylist::factory()->withTracks($second)->create(['name' => 'Closers']);
     LibraryTrack::factory()->missing()->create(['canonical_track_id' => $song->id, 'genre' => 'Gone', 'year' => 1999]);
     $this->tagger->add($song, ($this->tag)('House'), SongTagSource::Manual);
     $this->tagger->add($song, ($this->tag)('4', SongTagCategory::Energy), SongTagSource::Rekordbox);
@@ -99,6 +102,7 @@ test('songs missing a category are listed with what helps to tag them', function
             'artist' => $song->artist?->name,
             'year' => 2017,
             'rekordbox_genres' => ['Breaks'],
+            'playlists' => ['Festival', 'Closers'],
             'bpm' => 130,
             'key' => '8A',
             'energy' => 4,

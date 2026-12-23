@@ -82,6 +82,10 @@ class SongIndexQuery
                         $query->whereIn('dj_canonical_tracks.id', SongTagAssignment::query()->awaitingReview()->select('canonical_track_id'));
                     }
                 }),
+                AllowedFilter::callback('playlist', function (Builder $query, mixed $value): void {
+                    /** @var Builder<CanonicalTrack> $query */
+                    $query->inPlaylist((int) $value);
+                }),
                 AllowedFilter::callback('untagged', function (Builder $query, mixed $value): void {
                     if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
                         $query->whereNotIn('dj_canonical_tracks.id', $this->taggedSongIds());

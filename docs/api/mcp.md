@@ -121,7 +121,7 @@ Changes refresh the DJ API's cached responses, so stats and song request search 
 Songs are tagged by genre, mood, moment, setting, general and energy (1 to 5), as on the admin's **DJ › Song tags** page. Our server never calls an AI itself: the DJ's own assistant tags songs with these tools.
 
 - `list_song_tags` is the list to choose from. The DJ changes it in the admin, and hidden tags are left out.
-- `list_songs_to_tag` lists songs with no tag in at least one category, 100 at a time, with their artist, year, BPM, key, current tags and the genres Rekordbox has for them. General is optional, so it only counts when it's asked for with `categories`. `next_cursor` moves past songs left untagged, so one the assistant skips doesn't come up again in the same run.
+- `list_songs_to_tag` lists songs with no tag in at least one category, 100 at a time, with their artist, year, BPM, key, current tags, the genres Rekordbox has for them and the names of the playlists they're in. General is optional, so it only counts when it's asked for with `categories`. `next_cursor` moves past songs left untagged, so one the assistant skips doesn't come up again in the same run.
 - `tag_songs` tags up to 100 songs a call. Names match ignoring case, punctuation and spaces. One that isn't on the list is refused and comes back in `unknown_tags` with the closest that are, while the rest are saved.
 - Tags count straight away, marked as from AI. They never change what the DJ has done by hand: a tag taken off stays off, and nothing is added to a category tagged by hand. Those come back in `kept_by_dj`.
 - `remove_song_tags` takes off tags added by AI, except ones the DJ has accepted. It can't touch tags from the DJ or Rekordbox.

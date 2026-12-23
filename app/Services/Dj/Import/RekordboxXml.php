@@ -4,6 +4,7 @@ namespace App\Services\Dj\Import;
 
 use App\Enums\Dj\MusicalKey;
 use App\Services\Dj\Import\Data\ArtistData;
+use App\Services\Dj\Import\Data\PlaylistData;
 use App\Services\Dj\Import\Data\TagData;
 use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\Import\Exceptions\InvalidImportFile;
@@ -193,6 +194,75 @@ class RekordboxXml implements ImportSource
     public function historySessions(): array
     {
         return [];
+    }
+
+    /**
+     * Playlists, smart ones included, as the export lists the tracks they had. It has no playlist IDs, so
+     * each is known by its folders and name: one that's renamed or moved is a new playlist.
+     *
+     * @return Generator<int, PlaylistData>
+     *
+     * @throws InvalidImportFile
+     */
+    public function playlists(): Generator
+    {
+        $previous = libxml_use_internal_errors(true);
+        $reader = self::open($this->path);
+
+        /** @var list<string> $path The names of the nodes being read, ROOT first */
+        $path = [];
+        $trackIds = null;
+        $seen = [];
+        $inPlaylists = false;
+
+        try {
+            while ($reader->read()) {
+                $node = self::node($reader);
+
+                if ($node === [XMLReader::ELEMENT, 'PLAYLISTS']) {
+                    $inPlaylists = true;
+                } elseif (! $inPlaylists) {
+                    continue;
+                } elseif ($node === [XMLReader::ELEMENT, 'NODE']) {
+                    $path[] = trim((string) $reader->getAttribute('Name'));
+                    // Type 0 is a folder, and 1 a playlist
+                    $trackIds = $reader->getAttribute('Type') === '1' ? [] : null;
+
+                    if (! $reader->isEmptyElement) {
+                        continue;
+                    }
+                } elseif ($node === [XMLReader::ELEMENT, 'TRACK'] && $trackIds !== null) {
+                    $trackIds[] = (string) $reader->getAttribute('Key');
+                }
+
+                // The end of a node, including one with nothing in it
+                if ($reader->name === 'NODE') {
+                    if ($trackIds !== null) {
+                        $id = sha1((string) json_encode($path));
+                        $seen[$id] = ($seen[$id] ?? 0) + 1;
+
+                        yield new PlaylistData(
+                            // Two of the same name in one folder are told apart by their order
+                            $seen[$id] === 1 ? $id : "{$id}-{$seen[$id]}",
+                            (string) end($path),
+                            array_slice($path, 1, -1),
+                            $trackIds,
+                        );
+                    }
+
+                    array_pop($path);
+                    $trackIds = null;
+                }
+            }
+
+            if (libxml_get_errors() !== []) {
+                throw new InvalidImportFile(__('dj.imports.errors.malformed_xml'));
+            }
+        } finally {
+            $reader->close();
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
     }
 
     /**

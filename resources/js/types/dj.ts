@@ -134,6 +134,18 @@ export type SongTagOptionsData = {
     tags: Array<{ id: number; name: string; is_hidden: boolean }>;
 };
 
+/** A library's playlists, to filter songs by (see backend `SongController`). */
+export type PlaylistLibraryData = {
+    id: number;
+    name: string;
+    playlists: Array<{
+        id: number;
+        name: string;
+        /** The folders it's in, outermost first. */
+        folders: string[];
+    }>;
+};
+
 /** One of a song's tags, as listed when browsing (see backend `SongResource`). */
 export type SongListTagData = {
     id: number;

@@ -48,7 +48,7 @@ class TagLibrary extends McpPrompt
 
             - Skip it if you don't recognise the recording. Don't guess from the title, artist name or BPM alone: no tag is better than a wrong one. Skipped songs don't come up again as you move on.
             - For a remix or edit, tag that version, not the original. If you only know the original, skip what the remix would change, such as genre and energy.
-            - Fill only the categories it's missing. Its BPM, key and Rekordbox genres can help, but the genres may be wrong.
+            - Fill only the categories it's missing. Its BPM, key, Rekordbox genres and playlists can help, but the genres may be wrong, and a playlist's name may say nothing about its songs.
             - Give one or two tags a category, and one energy level. Add general tags only when they clearly apply.
 
             Finish with a short summary: how many songs you tagged, how many you skipped and any tags you kept wishing were on the list.

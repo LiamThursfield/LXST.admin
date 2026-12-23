@@ -4,6 +4,7 @@ namespace App\Services\Dj\Import;
 
 use App\Services\Dj\Import\Data\ArtistData;
 use App\Services\Dj\Import\Data\HistorySessionData;
+use App\Services\Dj\Import\Data\PlaylistData;
 use App\Services\Dj\Import\Data\TagData;
 use App\Services\Dj\Import\Data\TrackData;
 
@@ -34,4 +35,11 @@ interface ImportSource
      * @return iterable<HistorySessionData>
      */
     public function historySessions(): iterable;
+
+    /**
+     * Playlists in the order the DJ sees them
+     *
+     * @return iterable<PlaylistData>
+     */
+    public function playlists(): iterable;
 }

@@ -176,6 +176,20 @@ class CanonicalTrack extends Model
     }
 
     /**
+     * Songs in a library's playlist
+     *
+     * @param  Builder<CanonicalTrack>  $query
+     */
+    public function scopeInPlaylist(Builder $query, int $playlistId): void
+    {
+        $query->whereIn('dj_canonical_tracks.id', LibraryTrack::query()
+            ->join('dj_library_playlist_track', 'dj_library_playlist_track.library_track_id', '=', 'dj_library_tracks.id')
+            ->where('library_playlist_id', $playlistId)
+            ->whereNotNull('canonical_track_id')
+            ->select('canonical_track_id'));
+    }
+
+    /**
      * Songs at any of the energy levels
      *
      * @param  Builder<CanonicalTrack>  $query

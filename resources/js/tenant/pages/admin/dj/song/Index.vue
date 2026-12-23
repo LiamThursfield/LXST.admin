@@ -8,7 +8,12 @@ import {
 import SongAiTagModal from '@/tenant/components/dj/SongAiTagModal.vue';
 import SongBulkTagModal from '@/tenant/components/dj/SongBulkTagModal.vue';
 import SongTagBadges from '@/tenant/components/dj/SongTagBadges.vue';
-import type { SelectItem, SongData, SongTagOptionsData } from '@/types';
+import type {
+    PlaylistLibraryData,
+    SelectItem,
+    SongData,
+    SongTagOptionsData,
+} from '@/types';
 
 type SongFilter = {
     search?: string;
@@ -21,6 +26,7 @@ type SongFilter = {
     tags?: Array<string | number>;
     energy?: Array<string | number>;
     tag_source?: string;
+    playlist?: string | number;
     ai_unchecked?: boolean | string;
     untagged?: boolean | string;
 };
@@ -41,6 +47,7 @@ const props = defineProps<{
     keys: SelectItem[];
     tagCategories: SongTagOptionsData[];
     tagSources: SelectItem[];
+    playlistLibraries: PlaylistLibraryData[];
     artist: string | null;
     removableCount: number;
     uncheckedCount: number;
@@ -96,10 +103,40 @@ const energyItems = ['1', '2', '3', '4', '5'].map((level) => ({
     label: level,
 }));
 
+/** A playlist to filter by, or its library's heading, which has no value. */
+type PlaylistItem = {
+    type?: 'label';
+    label: string;
+    description?: string;
+    value?: string;
+};
+
+/** Playlists under their library, if more than one has any. Folders tell apart those of the same name. */
+const playlistGroups = computed<PlaylistItem[][]>(() =>
+    props.playlistLibraries.map((library) => [
+        ...(props.playlistLibraries.length > 1
+            ? [{ type: 'label' as const, label: library.name }]
+            : []),
+        ...library.playlists.map((playlist) => ({
+            value: String(playlist.id),
+            label: playlist.name,
+            description: playlist.folders.join(' › ') || undefined,
+        })),
+    ]),
+);
+
+const playlistItems = computed(() =>
+    playlistGroups.value.flat().map(({ value, label, description }) => ({
+        value: value ?? null,
+        label: description ? `${description} › ${label}` : label,
+    })),
+);
+
 const showMoreFilters = ref(
     Boolean(
         props.filter.energy?.length ||
         props.filter.tag_source ||
+        props.filter.playlist ||
         isTrue(props.filter.ai_unchecked) ||
         isTrue(props.filter.untagged),
     ),
@@ -118,6 +155,7 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         tags: (props.filter.tags ?? []).map(String),
         energy: (props.filter.energy ?? []).map(String),
         tag_source: props.filter.tag_source ?? '',
+        playlist: props.filter.playlist ? String(props.filter.playlist) : '',
         ai_unchecked: isTrue(props.filter.ai_unchecked),
         untagged: isTrue(props.filter.untagged),
     },
@@ -141,6 +179,10 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         tag_source: {
             label: trans('dj.songs.filters.tag_source'),
             items: () => props.tagSources,
+        },
+        playlist: {
+            label: trans('dj.songs.filters.playlist'),
+            items: playlistItems,
         },
         ai_unchecked: { label: trans('dj.songs.filters.ai_unchecked') },
         untagged: { label: trans('dj.songs.filters.untagged') },
@@ -360,6 +402,28 @@ function runCleanup() {
 
         <template #more-filters>
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <USelectMenu
+                    v-if="playlistLibraries.length"
+                    v-model="filters.playlist"
+                    class="w-full sm:w-56"
+                    :items="playlistGroups"
+                    value-key="value"
+                    :filter-fields="['label', 'description']"
+                    :content="{ align: 'start' }"
+                    :ui="{
+                        content: 'min-w-72 sm:min-w-96',
+                        itemDescription: 'whitespace-normal',
+                    }"
+                    :placeholder="trans('dj.songs.filters.playlist')"
+                    :aria-label="trans('dj.songs.filters.playlist')"
+                    :search-input="{
+                        placeholder: trans('dj.songs.filters.playlist_search'),
+                    }"
+                >
+                    <template #empty>
+                        {{ trans('dj.songs.filters.playlist_none') }}
+                    </template>
+                </USelectMenu>
                 <USelect
                     v-model="filters.energy"
                     class="w-full sm:w-36"

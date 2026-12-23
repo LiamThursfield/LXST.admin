@@ -7,8 +7,10 @@ use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryArtist;
+use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\LibraryTag;
 use App\Models\Dj\LibraryTrack;
+use App\Services\Dj\Import\Data\PlaylistData;
 use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\LiveHistoryCover;
 use App\Services\Dj\Matching\CanonicalMatcher;
@@ -43,8 +45,16 @@ class LibraryImporter
         $this->counts = array_fill_keys([
             'artists_added', 'artists_updated', 'tags',
             'tracks_added', 'tracks_updated', 'tracks_unchanged', 'tracks_skipped', 'tracks_missing',
+            'playlists', 'playlists_removed',
             'history_sessions', 'history_plays',
         ], 0);
+
+        // Read first, as they're at the end of an XML export: one cut off there fails before changing anything
+        $playlists = [];
+
+        foreach ($source->playlists() as $playlist) {
+            $playlists[] = $playlist;
+        }
 
         $artists = $this->importArtists($library, $source);
         $tags = $this->importTags($library, $source);
@@ -67,6 +77,7 @@ class LibraryImporter
         $this->markMissing($library, $seen);
         // Missing tracks' songs too, as they lose what only those tracks had
         $this->tagger->sync($library->songIds());
+        $this->importPlaylists($library, $playlists);
         $this->importHistory($library, $source);
 
         return $this->counts;
@@ -218,6 +229,64 @@ class LibraryImporter
         }
 
         $this->counts['tracks_missing'] = $missingIds->count();
+    }
+
+    /**
+     * Updates the library's playlists in place, and deletes those the snapshot left out
+     *
+     * @param  list<PlaylistData>  $playlists
+     */
+    protected function importPlaylists(Library $library, array $playlists): void
+    {
+        $trackIds = $library->tracks()->present()->pluck('id', 'source_track_id')->all();
+
+        DB::transaction(function () use ($library, $playlists, $trackIds): void {
+            $existing = $library->playlists()->get()->keyBy('source_playlist_id');
+            $kept = [];
+
+            foreach ($playlists as $index => $data) {
+                $playlist = $existing->get($data->sourcePlaylistId) ?? new LibraryPlaylist([
+                    'library_id' => $library->id,
+                    'source_playlist_id' => $data->sourcePlaylistId,
+                ]);
+                $playlist->fill([
+                    'name' => $data->name,
+                    'folders' => $data->folders,
+                    'position' => $index + 1,
+                ])->save();
+
+                $this->setPlaylistTracks($playlist, array_values(array_filter(array_map(
+                    fn (string $id): ?int => $trackIds[$id] ?? null,
+                    $data->sourceTrackIds,
+                ))));
+                $kept[] = $playlist->id;
+            }
+
+            $this->counts['playlists'] = count($kept);
+            $this->counts['playlists_removed'] = $library->playlists()->whereKeyNot($kept)->delete();
+        });
+    }
+
+    /**
+     * @param  list<int>  $trackIds  In order
+     */
+    protected function setPlaylistTracks(LibraryPlaylist $playlist, array $trackIds): void
+    {
+        $rows = DB::table('dj_library_playlist_track')->where('library_playlist_id', $playlist->id);
+
+        if ((clone $rows)->orderBy('position')->pluck('library_track_id')->all() === $trackIds) {
+            return;
+        }
+
+        $rows->delete();
+
+        foreach (array_chunk($trackIds, 1000, preserve_keys: true) as $chunk) {
+            DB::table('dj_library_playlist_track')->insert(array_map(fn (int $index, int $trackId) => [
+                'library_playlist_id' => $playlist->id,
+                'position' => $index + 1,
+                'library_track_id' => $trackId,
+            ], array_keys($chunk), $chunk));
+        }
     }
 
     /**

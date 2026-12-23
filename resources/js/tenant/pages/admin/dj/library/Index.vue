@@ -141,6 +141,8 @@ function countSummary(counts: Record<string, number> | null): string[] {
         'tracks_unchanged',
         'tracks_missing',
         'tracks_skipped',
+        'playlists',
+        'playlists_removed',
         'history_sessions',
     ]
         .filter((key) => (counts[key] ?? 0) > 0)

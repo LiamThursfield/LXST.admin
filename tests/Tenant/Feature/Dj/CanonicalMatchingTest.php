@@ -65,6 +65,11 @@ function importTracks(array $tracks, array $artists = []): Library
         {
             return [];
         }
+
+        public function playlists(): iterable
+        {
+            return [];
+        }
     };
 
     app(LibraryImporter::class)->import($library, $source, 500);

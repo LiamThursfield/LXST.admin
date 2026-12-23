@@ -74,6 +74,14 @@ class Library extends Model
     }
 
     /**
+     * @return HasMany<LibraryPlaylist, $this>
+     */
+    public function playlists(): HasMany
+    {
+        return $this->hasMany(LibraryPlaylist::class);
+    }
+
+    /**
      * @return HasMany<LibraryImport, $this>
      */
     public function imports(): HasMany

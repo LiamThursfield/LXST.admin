@@ -7,6 +7,7 @@ use App\Mcp\Support\ToolCall;
 use App\Mcp\Tools\Dj\Concerns\IsTaggingTool;
 use App\Mcp\Tools\McpTool;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\LibraryTrack;
 use App\Models\User;
 use App\Services\Dj\Tags\SongTagLookup;
@@ -25,7 +26,7 @@ class ListSongsToTag extends McpTool
 
     protected string $name = 'list_songs_to_tag';
 
-    protected string $description = 'Songs in the DJ\'s libraries with no tag in at least one category, with their current tags and the genres Rekordbox has for them. For the next songs, send next_cursor back as cursor. It moves past songs left untagged, so ones you skip don\'t come up again.';
+    protected string $description = 'Songs in the DJ\'s libraries with no tag in at least one category, with their current tags, and the genres and playlists Rekordbox has them in. For the next songs, send next_cursor back as cursor. It moves past songs left untagged, so ones you skip don\'t come up again.';
 
     public function schema(JsonSchema $schema): array
     {
@@ -60,7 +61,7 @@ class ListSongsToTag extends McpTool
         $total = (clone $query)->count();
 
         $songs = $query
-            ->with(['artist', 'tagAssignments.tag', 'libraryTracks' => fn ($tracks) => $tracks->present()->select(['id', 'canonical_track_id', 'genre', 'year'])])
+            ->with(['artist', 'tagAssignments.tag', 'libraryTracks' => fn ($tracks) => $tracks->present()->select(['id', 'canonical_track_id', 'genre', 'year'])->with('playlists')])
             ->where('id', '>', (int) ($validated['cursor'] ?? 0))
             ->orderBy('id')
             ->limit($limit + 1)
@@ -107,6 +108,8 @@ class ListSongsToTag extends McpTool
             // Libraries can have a reissue's year, so the earliest is the likeliest
             'year' => $years->min(),
             'rekordbox_genres' => $song->libraryTracks->map(fn (LibraryTrack $track) => $track->genre)->filter()->unique()->values()->all(),
+            'playlists' => $song->libraryTracks->flatMap(fn (LibraryTrack $track) => $track->playlists)
+                ->map(fn (LibraryPlaylist $playlist) => $playlist->name)->unique()->values()->all(),
             ...$this->songSound($song),
         ];
     }
