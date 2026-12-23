@@ -31,6 +31,14 @@ enum SongTagCategory: string
     }
 
     /**
+     * Whether a song without a tag of the category isn't missing anything
+     */
+    public function isOptional(): bool
+    {
+        return $this === self::General;
+    }
+
+    /**
      * Whether its tags are set in code, so the DJ can't change the list
      */
     public function isFixed(): bool

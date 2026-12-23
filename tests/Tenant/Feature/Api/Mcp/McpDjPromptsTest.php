@@ -35,10 +35,11 @@ function djPrompt(mixed $test, string $token, string $prompt, array $arguments =
 test('prompts are only listed when the token can use the tools they need', function (array $abilities, array $prompts) {
     expect(djPromptNames($this, mcpToken($this->user, $abilities)))->toBe($prompts);
 })->with([
-    'every ability' => [ApiTokenAbility::mcp(), ['gig_recap', 'match_gigs', 'plan_setlist', 'review_requests', 'tidy_songs']],
+    'every ability' => [ApiTokenAbility::mcp(), ['gig_recap', 'match_gigs', 'plan_setlist', 'review_requests', 'tag_library', 'tidy_songs']],
     'requests' => [[ApiTokenAbility::McpDjRequests], ['review_requests']],
     'history' => [[ApiTokenAbility::McpDjHistory], ['gig_recap', 'match_gigs']],
     'matching' => [[ApiTokenAbility::McpDjMatching], ['tidy_songs']],
+    'tags' => [[ApiTokenAbility::McpDjTags], ['tag_library']],
     'setlists without matching' => [[ApiTokenAbility::McpDjSetlists], []],
     'setlists and matching' => [[ApiTokenAbility::McpDjSetlists, ApiTokenAbility::McpDjMatching], ['plan_setlist', 'tidy_songs']],
 ]);
@@ -77,5 +78,7 @@ test('prompt arguments are validated and used', function () {
         ->and(djPrompt($this, $token, 'match_gigs', ['since' => 'last week'])['error'])->not->toBeNull()
         ->and(djPrompt($this, $token, 'plan_setlist', ['brief' => 'Wedding, first dance is Perfect'])['text'])->toContain('Wedding, first dance is Perfect')
         ->and(djPrompt($this, $token, 'plan_setlist')['error'])->not->toBeNull()
+        ->and(djPrompt($this, $token, 'tag_library', ['notes' => 'Energy 5 is rare'])['text'])->toContain('Energy 5 is rare')
+        ->and(djPrompt($this, $token, 'tag_library')['text'])->toContain('Skip it if you don\'t recognise the recording')->not->toContain('My notes')
         ->and(djPrompt($this, $token, 'gig_recap', ['gig' => 'Ministry'])['text'])->toContain('"Ministry"');
 });

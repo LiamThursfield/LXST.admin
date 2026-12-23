@@ -3,6 +3,7 @@
 namespace App\Models\Dj;
 
 use App\Enums\Dj\MusicalKey;
+use App\Enums\Dj\SongTagCategory;
 use App\Models\Dj\Concerns\HasDuration;
 use Carbon\CarbonImmutable;
 use Database\Factories\Dj\CanonicalTrackFactory;
@@ -158,6 +159,51 @@ class CanonicalTrack extends Model
 
         $query->whereNull('hidden_from_requests_at')
             ->whereDoesntHave('artist', fn (Builder $artist) => $artist->whereNotNull('hidden_from_requests_at'));
+    }
+
+    /**
+     * Songs with any of the tags. Only those shown on them count (see SongTagAssignment::scopeCounted()).
+     *
+     * @param  Builder<CanonicalTrack>  $query
+     * @param  list<int>  $tagIds
+     */
+    public function scopeTaggedWith(Builder $query, array $tagIds): void
+    {
+        $query->whereIn('dj_canonical_tracks.id', SongTagAssignment::query()
+            ->counted()
+            ->whereIn('song_tag_id', $tagIds)
+            ->select('canonical_track_id'));
+    }
+
+    /**
+     * Songs at any of the energy levels
+     *
+     * @param  Builder<CanonicalTrack>  $query
+     * @param  list<int>  $levels
+     */
+    public function scopeAtEnergy(Builder $query, array $levels): void
+    {
+        $query->whereIn('dj_canonical_tracks.id', SongTagAssignment::query()
+            ->counted()
+            ->whereIn('song_tag_id', SongTag::query()->where('category', SongTagCategory::Energy)->whereIn('position', $levels)->select('id'))
+            ->select('canonical_track_id'));
+    }
+
+    /**
+     * Songs with no tag in at least one of the categories
+     *
+     * @param  Builder<CanonicalTrack>  $query
+     * @param  list<SongTagCategory>  $categories
+     */
+    public function scopeMissingTagsIn(Builder $query, array $categories): void
+    {
+        $query->whereNotIn('dj_canonical_tracks.id', SongTagAssignment::query()
+            ->counted()
+            ->join('dj_song_tags', 'dj_song_tags.id', '=', 'dj_canonical_track_song_tag.song_tag_id')
+            ->whereIn('dj_song_tags.category', $categories)
+            ->groupBy('canonical_track_id')
+            ->havingRaw('count(distinct dj_song_tags.category) = ?', [count($categories)])
+            ->select('canonical_track_id'));
     }
 
     /**

@@ -62,6 +62,7 @@ A token needs at least one `mcp:*` ability to connect at all. Each tool needs on
 | `mcp:dj:history` (DJ server) | `list_gigs`, `get_gig`, `get_gig_stats`, `get_top_played`, `list_history_sessions`, `get_history_session`, `suggest_new_gigs`, `suggest_gig_links`, `link_sessions`, `unlink_sessions`, `create_gig_from_sessions`, `create_gig`, `update_gig`, `set_sessions_in_stats`, `add_manual_play`, `remove_manual_play` | View gigs (the list, get and suggest tools), and view stats too for `get_gig_stats` and `get_top_played` / manage gigs (the rest; creating a gig too) |
 | `mcp:dj:matching` (DJ server) | `list_match_suggestions`, `search_songs`, `get_song`, `search_artists`, `get_artist`, `search_library_tracks`, `search_library_artists`, `dismiss_match`, `split_library_track`, `assign_library_tracks`, `assign_library_artists`, `update_song`, `update_artist`, `set_verified`, `set_hidden_from_requests` | View the library (the list, search and get tools) / manage the library (the rest) |
 | `mcp:dj:merge` (DJ server) | `merge_songs`, `merge_artists`, `rematch_library`, `clean_up_songs` (can't be undone) | Manage the library |
+| `mcp:dj:tags` (DJ server) | `list_song_tags`, `list_songs_to_tag`, `tag_songs`, `remove_song_tags` | View the library (the list tools) / manage the library (the rest) |
 | `mcp:dj:setlists` (DJ server) | `list_setlists`, `get_setlist`, `create_setlist`, `update_setlist`, `duplicate_setlist`, `add_to_setlist`, `update_setlist_item`, `remove_from_setlist`, `reorder_setlist` | View gigs (the list and get tools) / manage setlists (the rest) |
 | `mcp:dj:requests` (DJ server) | `list_gig_requests`, `get_request_stats` (read-only) | Manage requests |
 
@@ -115,6 +116,19 @@ Each library track is counted as a song, and each library artist as an artist, s
 
 Changes refresh the DJ API's cached responses, so stats and song request search show them straight away.
 
+### Song tags
+
+Songs are tagged by genre, mood, moment, setting, general and energy (1 to 5), as on the admin's **DJ › Song tags** page. Our server never calls an AI itself: the DJ's own assistant tags songs with these tools.
+
+- `list_song_tags` is the list to choose from. The DJ changes it in the admin, and hidden tags are left out.
+- `list_songs_to_tag` lists songs with no tag in at least one category, 100 at a time, with their artist, year, BPM, key, current tags and the genres Rekordbox has for them. General is optional, so it only counts when it's asked for with `categories`. `next_cursor` moves past songs left untagged, so one the assistant skips doesn't come up again in the same run.
+- `tag_songs` tags up to 100 songs a call. Names match ignoring case, punctuation and spaces. One that isn't on the list is refused and comes back in `unknown_tags` with the closest that are, while the rest are saved.
+- Tags count straight away, marked as from AI. They never change what the DJ has done by hand: a tag taken off stays off, and nothing is added to a category tagged by hand. Those come back in `kept_by_dj`.
+- `remove_song_tags` takes off tags added by AI, except ones the DJ has accepted. It can't touch tags from the DJ or Rekordbox.
+- `search_songs` (`mcp:dj:matching`) gives each song's BPM, key, energy and tags, and filters by them: every one of the `tags`, and any of the `energy` levels and `keys`.
+
+A library of 3,600 songs takes at least 36 calls to `tag_songs`, which count towards the limit on changes (see [Rate limits](#rate-limits)).
+
 ### Setlists
 
 A setlist is a planned list of songs for a gig, as on the admin's **DJ › Setlists** page: each song is a must play, a maybe or a do not play, with an optional note. Songs come from the library (`search_songs`, with `mcp:dj:matching`), or are custom (an artist and maybe a title) when the DJ doesn't have them yet.
@@ -139,18 +153,19 @@ The DJ server also offers prompts: step-by-step instructions for common jobs, wh
 | --- | --- | --- |
 | `match_gigs` | `since` (optional date) | `mcp:dj:history` |
 | `tidy_songs` | none | `mcp:dj:matching` (merges with `mcp:dj:merge` too) |
+| `tag_library` | `notes` (optional, how to tag) | `mcp:dj:tags` |
 | `plan_setlist` | `brief` (required) | `mcp:dj:setlists` and `mcp:dj:matching` |
 | `gig_recap` | `gig` (optional name, venue or date) | `mcp:dj:history` (compares with the setlist with `mcp:dj:setlists` too) |
 | `review_requests` | `gig_id` (optional) | `mcp:dj:requests` (hides songs from request search with `mcp:dj:matching` too) |
 
-The local MCP token (above) has `mcp:dj:history`, `mcp:dj:matching`, `mcp:dj:setlists` and `mcp:dj:requests`, but not `mcp:dj:merge`, on sites with the DJ module.
+The local MCP token (above) has `mcp:dj:history`, `mcp:dj:matching`, `mcp:dj:tags`, `mcp:dj:setlists` and `mcp:dj:requests`, but not `mcp:dj:merge`, on sites with the DJ module.
 
 ## What the tools can and can't do
 
 - **Same rules as the admin.** Every change runs the admin's own validation and permission checks as the token's user, and is saved the same way. Validation errors come back as a tool error listing each field's problem, and nothing is saved.
 - **Pages are drafts.** `create_page` always makes a draft, and publishing fields sent with it are ignored. `update_page` can't change a page that's live, or rename or move a draft that has live pages under it, without `mcp:cms:publish`.
 - **Layouts, templates, menus and forms go live straight away.** They have no draft state, which is why they have their own abilities. A layout's content shows on every page that uses it.
-- **Nothing can be deleted.** There are no delete tools, apart from merging and cleaning up DJ songs and artists (`mcp:dj:merge`), which delete duplicates and unused records, and taking back songs added to a setlist or plays added to a gig by hand. `update_template` and `update_form` refuse to drop existing fields, as that would delete their content or answers. A person can remove fields in the admin.
+- **Nothing can be deleted.** There are no delete tools, apart from merging and cleaning up DJ songs and artists (`mcp:dj:merge`), which delete duplicates and unused records, taking off song tags added by AI, and taking back songs added to a setlist or plays added to a gig by hand. `update_template` and `update_form` refuse to drop existing fields, as that would delete their content or answers. A person can remove fields in the admin.
 - **Updates are partial.** Only what you send changes. Page and layout content, and page metadata, are merged field by field. A list you send (template fields, sections, menu items, form fields) replaces the whole list. Existing fields and sections are matched by `id`, or by slug or name when there's no id.
 - **Rich text can be sent as HTML.** It's sanitised to what the editor allows and stored as the editor's JSON plus HTML, like content saved in the admin.
 - Submissions, contacts, files and settings other than the public site settings aren't available.
