@@ -40,8 +40,8 @@ test('the song list shows each song\'s tags, and every tag to filter by', functi
 
     $this->get(route('admin.dj.songs.index'))->assertInertia(fn (Assert $page) => $page
         ->where('songs.data.0.tags', [
-            ['id' => ($this->tag)('House')->id, 'name' => 'House', 'category' => 'genre', 'source' => 'manual', 'source_label' => 'By hand'],
-            ['id' => ($this->level)(3)->id, 'name' => '3', 'category' => 'energy', 'source' => 'ai', 'source_label' => SongTagSource::Ai->label()],
+            ['id' => ($this->tag)('House')->id, 'name' => 'House', 'category' => 'genre', 'source' => 'manual', 'source_label' => 'By hand', 'needs_review' => false],
+            ['id' => ($this->level)(3)->id, 'name' => '3', 'category' => 'energy', 'source' => 'ai', 'source_label' => SongTagSource::Ai->label(), 'needs_review' => true],
         ])
         ->where('tagCategories.0.tags', fn ($tags) => $tags->firstWhere('id', $hidden->id)['is_hidden'] === true)
         ->has('tagSources', 3)

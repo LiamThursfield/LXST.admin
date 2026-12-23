@@ -6,7 +6,8 @@ import type { SongListTagData } from '@/types';
 
 /**
  * A song's tags in a list: the energy level, then the first few of the rest, with how many more
- * there are. Tags from Rekordbox or AI have an icon.
+ * there are. Tags from Rekordbox or AI have an icon,
+ * and AI ones nobody has checked stand out.
  */
 const props = withDefaults(
     defineProps<{
@@ -24,6 +25,12 @@ function nameOf(tag: SongListTagData): string {
         : tag.name;
 }
 
+function sourceOf(tag: SongListTagData): string {
+    return tag.needs_review
+        ? trans('dj.songs.tags.unchecked')
+        : tag.source_label;
+}
+
 const ordered = computed(() => [
     ...props.tags.filter((tag) => tag.category === 'energy'),
     ...props.tags.filter((tag) => tag.category !== 'energy'),
@@ -38,15 +45,15 @@ const rest = computed(() => ordered.value.slice(props.max).map(nameOf));
         <UBadge
             v-for="tag in shown"
             :key="tag.id"
-            color="neutral"
+            :color="tag.needs_review ? 'primary' : 'neutral'"
             :variant="tag.category === 'energy' ? 'outline' : 'subtle'"
             size="sm"
             :icon="songTagSourceIcons[tag.source]"
-            v-bind="tag.source === 'manual' ? {} : { title: tag.source_label }"
+            v-bind="tag.source === 'manual' ? {} : { title: sourceOf(tag) }"
         >
             {{ nameOf(tag) }}
             <span v-if="tag.source !== 'manual'" class="sr-only">
-                ({{ tag.source_label }})
+                ({{ sourceOf(tag) }})
             </span>
         </UBadge>
         <UTooltip v-if="rest.length" :text="rest.join(', ')">

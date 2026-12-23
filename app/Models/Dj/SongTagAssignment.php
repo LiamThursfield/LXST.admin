@@ -33,6 +33,12 @@ class SongTagAssignment extends Model
     /** @use HasFactory<SongTagAssignmentFactory> */
     use HasFactory;
 
+    /**
+     * The index on song, tag and source. The queries that compare a song's rows name it, as just after
+     * many are added (e.g. by AI) MySQL can choose to read the whole table for each one instead.
+     */
+    protected const string SONG_INDEX = 'dj_track_song_tag_source_unique';
+
     protected $table = 'dj_canonical_track_song_tag';
 
     /**
@@ -104,6 +110,7 @@ class SongTagAssignment extends Model
             // A higher source's row for the same tag, or for the same category if a song has only one of it
             ->whereNotExists(fn (QueryBuilder $higher) => $higher
                 ->from("{$table} as higher")
+                ->forceIndex(self::SONG_INDEX)
                 ->join('dj_song_tags as higher_tag', 'higher_tag.id', '=', 'higher.song_tag_id')
                 ->whereColumn('higher.canonical_track_id', "{$table}.canonical_track_id")
                 ->where('higher.is_removed', false)
@@ -126,15 +133,47 @@ class SongTagAssignment extends Model
     }
 
     /**
+     * AI tags nobody has accepted or rejected, whether or not another source's row hides them
+     *
+     * @param  Builder<SongTagAssignment>  $query
+     */
+    public function scopeUnreviewed(Builder $query): void
+    {
+        $query
+            ->where("{$this->getTable()}.source", SongTagSource::Ai)
+            ->whereNull("{$this->getTable()}.reviewed_at")
+            ->whereNotExists(fn (QueryBuilder $removed) => $this->removalsOf($removed, $this->getTable()));
+    }
+
+    /**
+     * AI tags showing on songs that nobody has accepted or rejected
+     *
+     * @param  Builder<SongTagAssignment>  $query
+     */
+    public function scopeAwaitingReview(Builder $query): void
+    {
+        $query->counted()->where("{$this->getTable()}.source", SongTagSource::Ai)->whereNull("{$this->getTable()}.reviewed_at");
+    }
+
+    /**
      * Rows taking the given table's (or alias's) tag off its song
      */
     protected function removalsOf(QueryBuilder $query, string $table): QueryBuilder
     {
         return $query
             ->from("{$this->getTable()} as removed")
+            ->forceIndex(self::SONG_INDEX)
             ->whereColumn('removed.canonical_track_id', "{$table}.canonical_track_id")
             ->whereColumn('removed.song_tag_id', "{$table}.song_tag_id")
             ->where('removed.is_removed', true);
+    }
+
+    /**
+     * Whether it's an AI tag nobody has checked. Of the rows for the tags a song shows.
+     */
+    public function isAwaitingReview(): bool
+    {
+        return $this->source === SongTagSource::Ai && $this->reviewed_at === null;
     }
 
     public function isAddedByHand(): bool

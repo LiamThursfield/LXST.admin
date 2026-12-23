@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { accept as acceptAiTags } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongAiTagController';
 import {
     cleanup,
     index,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongController';
+import SongAiTagModal from '@/tenant/components/dj/SongAiTagModal.vue';
 import SongBulkTagModal from '@/tenant/components/dj/SongBulkTagModal.vue';
 import SongTagBadges from '@/tenant/components/dj/SongTagBadges.vue';
 import type { SelectItem, SongData, SongTagOptionsData } from '@/types';
@@ -19,6 +21,7 @@ type SongFilter = {
     tags?: Array<string | number>;
     energy?: Array<string | number>;
     tag_source?: string;
+    ai_unchecked?: boolean | string;
     untagged?: boolean | string;
 };
 
@@ -40,10 +43,12 @@ const props = defineProps<{
     tagSources: SelectItem[];
     artist: string | null;
     removableCount: number;
+    uncheckedCount: number;
+    aiTagDays: Array<{ date: string; tags_count: number }>;
     canManage: boolean;
 }>();
 
-const { trans } = useTrans();
+const { trans, transChoice } = useTrans();
 
 const isTrue = (value: unknown) =>
     value === true || value === '1' || value === 'true';
@@ -95,6 +100,7 @@ const showMoreFilters = ref(
     Boolean(
         props.filter.energy?.length ||
         props.filter.tag_source ||
+        isTrue(props.filter.ai_unchecked) ||
         isTrue(props.filter.untagged),
     ),
 );
@@ -112,6 +118,7 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         tags: (props.filter.tags ?? []).map(String),
         energy: (props.filter.energy ?? []).map(String),
         tag_source: props.filter.tag_source ?? '',
+        ai_unchecked: isTrue(props.filter.ai_unchecked),
         untagged: isTrue(props.filter.untagged),
     },
     labels: {
@@ -135,6 +142,7 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
             label: trans('dj.songs.filters.tag_source'),
             items: () => props.tagSources,
         },
+        ai_unchecked: { label: trans('dj.songs.filters.ai_unchecked') },
         untagged: { label: trans('dj.songs.filters.untagged') },
     },
     extra: () => ({ sort: sort.value }),
@@ -155,6 +163,54 @@ function openTagging(mode: 'add' | 'remove') {
     tagMode.value = mode;
     tagOpen.value = true;
 }
+
+/** The ticked songs with AI tags to check. */
+const uncheckedIds = computed(() =>
+    props.songs.data
+        .filter(
+            (song) =>
+                selected.value.includes(song.id) &&
+                song.tags.some((tag) => tag.needs_review),
+        )
+        .map((song) => song.id),
+);
+
+const aiOpen = ref(false);
+const aiMode = ref<'reject' | 'undo'>('undo');
+/** The songs being changed, or null for every song. Kept apart from the ticks, as for tagging. */
+const aiSongIds = ref<number[] | null>(null);
+
+function openAi(mode: 'reject' | 'undo', songIds: number[] | null) {
+    aiMode.value = mode;
+    aiSongIds.value = songIds;
+    aiOpen.value = true;
+}
+
+const aiItems = computed(() => [
+    {
+        label: trans('dj.songs.ai.accept'),
+        icon: 'i-lucide-check',
+        onSelect: () =>
+            router.post(
+                acceptAiTags.url(),
+                { song_ids: uncheckedIds.value },
+                {
+                    preserveScroll: true,
+                    onSuccess: () => (selected.value = []),
+                },
+            ),
+    },
+    {
+        label: trans('dj.songs.ai.reject'),
+        icon: 'i-lucide-x',
+        onSelect: () => openAi('reject', uncheckedIds.value),
+    },
+    {
+        label: trans('dj.songs.ai.undo'),
+        icon: 'i-lucide-undo-2',
+        onSelect: () => openAi('undo', uncheckedIds.value),
+    },
+]);
 
 const cleanupOpen = ref(false);
 const cleaning = ref(false);
@@ -224,6 +280,41 @@ function runCleanup() {
                         : []
                 "
             />
+
+            <UAlert
+                v-if="uncheckedCount"
+                color="primary"
+                variant="subtle"
+                icon="i-lucide-sparkles"
+                :description="
+                    transChoice('dj.songs.ai.notice', uncheckedCount, {
+                        count: uncheckedCount,
+                    })
+                "
+                :actions="[
+                    ...(filters.ai_unchecked
+                        ? []
+                        : [
+                              {
+                                  label: trans('dj.songs.ai.show'),
+                                  variant: 'outline' as const,
+                                  onClick: () => {
+                                      filters.ai_unchecked = true;
+                                  },
+                              },
+                          ]),
+                    ...(canManage
+                        ? [
+                              {
+                                  label: trans('dj.songs.ai.undo'),
+                                  color: 'neutral' as const,
+                                  variant: 'outline' as const,
+                                  onClick: () => openAi('undo', null),
+                              },
+                          ]
+                        : []),
+                ]"
+            />
         </template>
 
         <template #filters>
@@ -285,6 +376,10 @@ function runCleanup() {
                     :aria-label="trans('dj.songs.filters.tag_source')"
                 />
                 <ListFilterToggle
+                    v-model="filters.ai_unchecked"
+                    :label="trans('dj.songs.filters.ai_unchecked')"
+                />
+                <ListFilterToggle
                     v-model="filters.untagged"
                     :label="trans('dj.songs.filters.untagged')"
                 />
@@ -306,6 +401,16 @@ function runCleanup() {
                 :label="trans('dj.songs.bulk.remove')"
                 @click="openTagging('remove')"
             />
+            <UDropdownMenu v-if="uncheckedIds.length" :items="aiItems">
+                <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="outline"
+                    icon="i-lucide-sparkles"
+                    trailing-icon="i-lucide-chevron-down"
+                    :label="trans('dj.songs.ai.title')"
+                />
+            </UDropdownMenu>
         </template>
 
         <template #title-cell="{ row }">
@@ -383,6 +488,14 @@ function runCleanup() {
             :mode="tagMode"
             :songs="tagging"
             :categories="tagCategories"
+            @saved="selected = []"
+        />
+
+        <SongAiTagModal
+            v-model:open="aiOpen"
+            :mode="aiMode"
+            :song-ids="aiSongIds"
+            :days="aiTagDays"
             @saved="selected = []"
         />
 

@@ -73,8 +73,8 @@ test('a song page shows its tags by category, with where each came from', functi
             ->has('tagCategories', count(SongTagCategory::cases()))
             ->where('tagCategories.0.value', 'genre')
             ->where('tagCategories.0.tags', [
-                ['id' => starterTag('House')->id, 'name' => 'House', 'source' => 'manual', 'source_label' => 'By hand'],
-                ['id' => starterTag('Pop')->id, 'name' => 'Pop', 'source' => 'rekordbox', 'source_label' => 'Rekordbox'],
+                ['id' => starterTag('House')->id, 'name' => 'House', 'source' => 'manual', 'source_label' => 'By hand', 'needs_review' => false],
+                ['id' => starterTag('Pop')->id, 'name' => 'Pop', 'source' => 'rekordbox', 'source_label' => 'Rekordbox', 'needs_review' => false],
             ])
             ->where('tagCategories.0.options', fn ($options) => $options->contains('name', 'Techno') && ! $options->contains('id', $hidden->id))
             ->where('tagCategories.4.value', 'general')

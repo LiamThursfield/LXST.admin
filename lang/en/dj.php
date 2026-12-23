@@ -668,6 +668,7 @@ return [
             'energy' => 'Energy',
             'tag_source' => 'Tagged from',
             'untagged' => 'Not tagged',
+            'ai_unchecked' => 'AI tags to check',
         ],
         'fields' => [
             'title' => 'Title',
@@ -714,8 +715,33 @@ return [
             'energy_level' => ':level out of 5',
             'energy_short' => 'Energy :level',
             'more' => ':count more tag|:count more tags',
+            'unchecked' => 'AI, not checked',
+            'accept' => 'Accept :name',
             'fields' => [
                 'tag' => 'tag',
+            ],
+        ],
+        'ai' => [
+            'notice' => ':count song has tags from AI to check.|:count songs have tags from AI to check.',
+            'show' => 'Show them',
+            'title' => 'AI tags',
+            'accept' => 'Accept AI tags',
+            'reject' => 'Reject AI tags',
+            'undo' => 'Undo AI tags',
+            'reject_title' => 'Reject the AI tags on :count song?|Reject the AI tags on :count songs?',
+            'reject_help' => 'Takes off the ones you haven\'t accepted. AI can\'t add them to these songs again.',
+            'undo_title' => 'Undo the AI tags on :count song?|Undo the AI tags on :count songs?',
+            'undo_since_title' => 'Undo AI tags?',
+            'undo_help' => 'Takes off the ones you haven\'t accepted or rejected, as if AI had never added them. AI can tag the songs again.',
+            'since' => 'Since :date (:count tag)|Since :date (:count tags)',
+            'all' => 'All of them (:count tag)|All of them (:count tags)',
+            'fields' => [
+                'since' => 'Which tags',
+            ],
+            'flash' => [
+                'accepted' => '{0} No AI tags to accept.|{1} AI tags accepted on :count song.|[2,*] AI tags accepted on :count songs.',
+                'rejected' => '{0} No AI tags to reject.|{1} AI tags rejected on :count song.|[2,*] AI tags rejected on :count songs.',
+                'undone' => '{0} No AI tags to undo.|{1} :count AI tag undone.|[2,*] :count AI tags undone.',
             ],
         ],
         'bulk' => [
