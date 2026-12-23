@@ -26,4 +26,14 @@ enum SongTagSource: string
             self::Ai => 3,
         };
     }
+
+    /**
+     * The sources that win over it
+     *
+     * @return list<self>
+     */
+    public function higher(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $source) => $source->rank() < $this->rank()));
+    }
 }

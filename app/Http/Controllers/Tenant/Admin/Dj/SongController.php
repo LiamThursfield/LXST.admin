@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tenant\Admin\Dj;
 use App\Enums\Dj\CanonicalRecord;
 use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\SongTagCategory;
+use App\Enums\Dj\SongTagSource;
 use App\Http\Controllers\Controller;
 use App\Http\Queries\Tenant\Admin\Dj\SongIndexQuery;
 use App\Http\Requests\Tenant\Admin\Dj\SongIndexRequest;
@@ -51,10 +52,13 @@ class SongController extends Controller
                 ['accessorKey' => 'bpm', 'header' => __('dj.songs.columns.bpm')],
                 ['accessorKey' => 'key', 'header' => __('dj.songs.columns.key')],
                 ['accessorKey' => 'duration', 'header' => __('dj.songs.columns.duration')],
+                ['accessorKey' => 'tags', 'header' => __('dj.songs.columns.tags')],
                 ['accessorKey' => 'library_tracks_count', 'header' => __('dj.songs.columns.sources')],
             ],
             'songs' => SongResource::collection($query->handle($request)),
             'keys' => $this->keyItems(),
+            'tagCategories' => $this->tagItems(),
+            'tagSources' => SongTagSource::asSelectItems(),
             'artist' => $artistId === null ? null : CanonicalArtist::query()->whereKey($artistId)->value('name'),
             'removableCount' => CanonicalCleaner::removableTracks(CanonicalTrack::query())->count(),
             'canManage' => $request->user()?->can('update', CanonicalTrack::class) ?? false,
@@ -188,6 +192,25 @@ class SongController extends Controller
         $counts = $cleaner->run();
 
         return redirect()->back()->with('success', __('dj.songs.flash.cleaned', $counts));
+    }
+
+    /**
+     * Every tag by category, to filter by or add to songs
+     *
+     * @return list<array{value: string, label: string, is_single: bool, tags: list<array{id: int, name: string, is_hidden: bool}>}>
+     */
+    protected function tagItems(): array
+    {
+        $tags = SongTag::query()->ordered()->get();
+
+        return array_map(fn (SongTagCategory $category) => [
+            ...$category->toSelectItem(),
+            'is_single' => $category->isSingle(),
+            'tags' => array_values($tags
+                ->filter(fn (SongTag $tag) => $tag->category === $category)
+                ->map(fn (SongTag $tag) => ['id' => $tag->id, 'name' => $tag->name, 'is_hidden' => $tag->is_hidden])
+                ->all()),
+        ], SongTagCategory::cases());
     }
 
     /**

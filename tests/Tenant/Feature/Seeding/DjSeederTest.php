@@ -8,6 +8,7 @@ use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use App\Enums\Dj\SongTagCategory;
+use App\Enums\Dj\SongTagSource;
 use App\Enums\TenantModule;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalMerge;
@@ -21,6 +22,7 @@ use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\MatchDismissal;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
+use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
 use App\Models\Settings\DjSettings;
 use App\Services\Authorisation\Enums\DjPermission;
@@ -30,6 +32,7 @@ use App\Services\Dj\Matching\MatchSuggestions;
 use App\Services\Dj\Tags\SongTagger;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DjSeeder;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-21 21:00', 'UTC'));
@@ -150,14 +153,25 @@ test('the DJ seeder tags songs by hand in every category, one with a tag taken o
     $removed = SongTagAssignment::query()->where('is_removed', true)->with('song')->sole();
 
     expect($byHand->pluck('tag.category')->unique()->values()->all())->toEqualCanonicalizing(SongTagCategory::cases())
-        ->and(CanonicalTrack::query()->doesntHave('tagAssignments')->exists())->toBeTrue()
         ->and(app(SongTagger::class)->tagsFor($removed->song)->pluck('tag.name')->all())->toBe(['Pop']);
+});
+
+test('the DJ seeder gives every song tag filter something to show, and a hidden tag', function () {
+    $this->actingAs($this->createUserWithPermissions(DjPermission::cases()));
+    $hidden = SongTag::query()->where('is_hidden', true)->sole();
+
+    $filters = [['tags' => [$hidden->id]], ['energy' => [4]], ['untagged' => 1], ...array_map(fn (SongTagSource $source) => ['tag_source' => $source->value], SongTagSource::cases())];
+
+    foreach ($filters as $filter) {
+        $this->get(route('admin.dj.songs.index', ['filter' => $filter]))
+            ->assertInertia(fn (Assert $page) => $page->where('songs.meta.total', fn (int $total) => $total > 0));
+    }
 });
 
 test('the DJ admin pages load with the seeded data', function () {
     $this->actingAs($this->createUserWithPermissions(DjPermission::cases()));
 
-    foreach (['libraries', 'tracks', 'artists', 'songs', 'canonical-artists', 'matching', 'history', 'gigs', 'setlists', 'requests', 'requests/booth', 'annual-drop'] as $page) {
+    foreach (['libraries', 'tracks', 'artists', 'songs', 'canonical-artists', 'song-tags', 'matching', 'history', 'gigs', 'setlists', 'requests', 'requests/booth', 'annual-drop'] as $page) {
         $this->get("/admin/dj/{$page}")->assertOk();
     }
 
@@ -168,7 +182,7 @@ test('the DJ admin pages load with the seeded data', function () {
 });
 
 test('running the DJ seeder again creates nothing new', function () {
-    $counts = fn () => [Library::count(), LibraryTrack::count(), Gig::count(), HistorySession::count(), HistoryPlay::count(), SongList::count(), SongListItem::count(), GuestPass::count(), SongTagAssignment::count()];
+    $counts = fn () => [Library::count(), LibraryTrack::count(), Gig::count(), HistorySession::count(), HistoryPlay::count(), SongList::count(), SongListItem::count(), GuestPass::count(), SongTag::count(), SongTagAssignment::count()];
     $first = $counts();
 
     $this->seed(DjSeeder::class);

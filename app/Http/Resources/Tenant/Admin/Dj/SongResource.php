@@ -3,12 +3,14 @@
 namespace App\Http\Resources\Tenant\Admin\Dj;
 
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\SongTagAssignment;
+use App\Services\Dj\Tags\SongTagger;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A canonical track ("song"), as listed when browsing. Expects `artist` loaded and
- * `library_tracks_count` and `libraries_count` counted.
+ * A canonical track ("song"), as listed when browsing. Expects `artist` and
+ * `tagAssignments.tag` loaded, and `library_tracks_count` and `libraries_count` counted.
  */
 class SongResource extends JsonResource
 {
@@ -34,6 +36,13 @@ class SongResource extends JsonResource
             'is_artist_hidden_from_requests' => $song->artist?->isHiddenFromRequests() ?? false,
             'library_tracks_count' => (int) $song->getAttribute('library_tracks_count'),
             'libraries_count' => (int) $song->getAttribute('libraries_count'),
+            'tags' => app(SongTagger::class)->tagsFor($song)->map(fn (SongTagAssignment $row) => [
+                'id' => $row->tag->id,
+                'name' => $row->tag->name,
+                'category' => $row->tag->category->value,
+                'source' => $row->source->value,
+                'source_label' => $row->source->label(),
+            ])->all(),
             'url' => route('admin.dj.songs.show', $song),
         ];
     }

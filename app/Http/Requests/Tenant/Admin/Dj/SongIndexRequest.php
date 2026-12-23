@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Tenant\Admin\Dj;
 
 use App\Enums\Dj\MusicalKey;
+use App\Enums\Dj\SongTagSource;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\SongTag;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,6 +41,15 @@ class SongIndexRequest extends FormRequest
             // Hidden from song requests
             'filter.hidden' => ['nullable', 'boolean'],
             'filter.key' => ['nullable', Rule::enum(MusicalKey::class)],
+            // Songs with all of the tags
+            'filter.tags' => ['nullable', 'array', 'max:20'],
+            'filter.tags.*' => ['integer', Rule::exists(SongTag::class, 'id')],
+            // Songs at any of the levels
+            'filter.energy' => ['nullable', 'array'],
+            'filter.energy.*' => ['integer', 'between:1,5'],
+            // With a tag from the source
+            'filter.tag_source' => ['nullable', Rule::enum(SongTagSource::class)],
+            'filter.untagged' => ['nullable', 'boolean'],
             'filter.bpm_min' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'filter.bpm_max' => ['nullable', 'numeric', 'min:0', 'max:999', Rule::when($this->filled('filter.bpm_min'), 'gte:filter.bpm_min')],
             'sort' => ['nullable', Rule::in(['title', '-title', 'artist', '-artist', 'bpm', '-bpm', 'library_tracks_count', '-library_tracks_count'])],

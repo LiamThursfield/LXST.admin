@@ -124,6 +124,42 @@ export type SongTagCategoryData = {
     options: Array<{ id: number; name: string }>;
 };
 
+/** A category of song tags, with every tag in it, to filter by or add to songs (see backend `SongController`). */
+export type SongTagOptionsData = {
+    value: string;
+    label: string;
+    is_single: boolean;
+    tags: Array<{ id: number; name: string; is_hidden: boolean }>;
+};
+
+/** One of a song's tags, as listed when browsing (see backend `SongResource`). */
+export type SongListTagData = {
+    id: number;
+    name: string;
+    category: string;
+    source: SongTagSource;
+    source_label: string;
+};
+
+/** A tag in the list songs can have (see backend `SongTagController`). */
+export type SongTagData = {
+    id: number;
+    name: string;
+    is_hidden: boolean;
+    songs_count: number;
+    /** The song list, showing those with it. */
+    songs_url: string;
+};
+
+/** A category of the song tag list. */
+export type SongTagListData = {
+    value: string;
+    label: string;
+    /** Its tags can't be changed, e.g. the energy levels. */
+    is_fixed: boolean;
+    tags: SongTagData[];
+};
+
 /** A library artist, as returned by `LibraryArtistResource`. */
 export type LibraryArtistData = {
     id: number;
@@ -182,6 +218,7 @@ export type SongData = {
     is_artist_hidden_from_requests: boolean;
     library_tracks_count: number;
     libraries_count: number;
+    tags: SongListTagData[];
     url: string;
 };
 

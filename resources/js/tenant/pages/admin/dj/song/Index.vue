@@ -4,7 +4,9 @@ import {
     cleanup,
     index,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongController';
-import type { SelectItem, SongData } from '@/types';
+import SongBulkTagModal from '@/tenant/components/dj/SongBulkTagModal.vue';
+import SongTagBadges from '@/tenant/components/dj/SongTagBadges.vue';
+import type { SelectItem, SongData, SongTagOptionsData } from '@/types';
 
 type SongFilter = {
     search?: string;
@@ -14,6 +16,10 @@ type SongFilter = {
     orphaned?: boolean | string;
     hidden?: boolean | string;
     key?: string;
+    tags?: Array<string | number>;
+    energy?: Array<string | number>;
+    tag_source?: string;
+    untagged?: boolean | string;
 };
 
 const props = defineProps<{
@@ -30,6 +36,8 @@ const props = defineProps<{
         };
     };
     keys: SelectItem[];
+    tagCategories: SongTagOptionsData[];
+    tagSources: SelectItem[];
     artist: string | null;
     removableCount: number;
     canManage: boolean;
@@ -54,6 +62,43 @@ const verifiedItems = [
     { value: 'no', label: trans('dj.songs.filters.verified_no') },
 ];
 
+/** A tag to filter by, or its category's heading, which has no value. */
+type TagItem = { type?: 'label'; label: string; value?: string };
+
+/** Every tag but the energy levels, grouped by category. Hidden ones can still be on songs. */
+const tagGroups = computed<TagItem[][]>(() =>
+    props.tagCategories
+        .filter((category) => !category.is_single && category.tags.length)
+        .map((category) => [
+            { type: 'label', label: category.label },
+            ...category.tags.map((tag) => ({
+                value: String(tag.id),
+                label: tag.is_hidden
+                    ? trans('dj.songs.filters.hidden_tag', { name: tag.name })
+                    : tag.name,
+            })),
+        ]),
+);
+
+const tagItems = computed(() =>
+    tagGroups.value
+        .flat()
+        .map(({ value, label }) => ({ value: value ?? null, label })),
+);
+
+const energyItems = ['1', '2', '3', '4', '5'].map((level) => ({
+    value: level,
+    label: level,
+}));
+
+const showMoreFilters = ref(
+    Boolean(
+        props.filter.energy?.length ||
+        props.filter.tag_source ||
+        isTrue(props.filter.untagged),
+    ),
+);
+
 const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
     url: () => index.url(),
     initial: {
@@ -64,6 +109,10 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         shared: isTrue(props.filter.shared),
         orphaned: isTrue(props.filter.orphaned),
         hidden: isTrue(props.filter.hidden),
+        tags: (props.filter.tags ?? []).map(String),
+        energy: (props.filter.energy ?? []).map(String),
+        tag_source: props.filter.tag_source ?? '',
+        untagged: isTrue(props.filter.untagged),
     },
     labels: {
         // Filtering by artist comes from the artist's page
@@ -80,9 +129,32 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         shared: { label: trans('dj.songs.filters.shared') },
         orphaned: { label: trans('dj.songs.filters.orphaned') },
         hidden: { label: trans('dj.requests_visibility.filter') },
+        tags: { label: trans('dj.songs.filters.tags'), items: tagItems },
+        energy: { label: trans('dj.songs.filters.energy'), items: energyItems },
+        tag_source: {
+            label: trans('dj.songs.filters.tag_source'),
+            items: () => props.tagSources,
+        },
+        untagged: { label: trans('dj.songs.filters.untagged') },
     },
     extra: () => ({ sort: sort.value }),
 });
+
+// Songs ticked on this page, for tagging them together
+const selected = ref<Array<string | number>>([]);
+const tagOpen = ref(false);
+const tagMode = ref<'add' | 'remove'>('add');
+
+/** The songs being tagged. Kept apart from the ticks, which clear before the modal has closed. */
+const tagging = ref<SongData[]>([]);
+
+function openTagging(mode: 'add' | 'remove') {
+    tagging.value = props.songs.data.filter((song) =>
+        selected.value.includes(song.id),
+    );
+    tagMode.value = mode;
+    tagOpen.value = true;
+}
 
 const cleanupOpen = ref(false);
 const cleaning = ref(false);
@@ -106,6 +178,8 @@ function runCleanup() {
 <template>
     <ListLayout
         v-model:search="filters.search"
+        v-model:selected="selected"
+        v-model:more-open="showMoreFilters"
         :title="trans('dj.songs.title')"
         :columns="columns"
         link-column="title"
@@ -114,6 +188,7 @@ function runCleanup() {
         :search-placeholder="trans('dj.songs.search')"
         :chips="chips"
         :has-filters="hasFilters"
+        :selectable="canManage"
         :empty-title="trans('dj.songs.empty')"
         v-model:sort="sort"
         :sort-options="sortOptions"
@@ -152,6 +227,20 @@ function runCleanup() {
         </template>
 
         <template #filters>
+            <USelectMenu
+                v-model="filters.tags"
+                class="w-full sm:w-44"
+                :items="tagGroups"
+                value-key="value"
+                multiple
+                :placeholder="trans('dj.songs.filters.tags')"
+                :aria-label="trans('dj.songs.filters.tags')"
+                :search-input="{ placeholder: trans('dj.songs.tags.search') }"
+            >
+                <template #empty>
+                    {{ trans('dj.songs.tags.no_results') }}
+                </template>
+            </USelectMenu>
             <USelect
                 v-model="filters.key"
                 class="w-full sm:w-36"
@@ -175,6 +264,47 @@ function runCleanup() {
             <ListFilterToggle
                 v-model="filters.hidden"
                 :label="trans('dj.requests_visibility.filter')"
+            />
+        </template>
+
+        <template #more-filters>
+            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <USelect
+                    v-model="filters.energy"
+                    class="w-full sm:w-36"
+                    :items="energyItems"
+                    multiple
+                    :placeholder="trans('dj.songs.filters.energy')"
+                    :aria-label="trans('dj.songs.filters.energy')"
+                />
+                <USelect
+                    v-model="filters.tag_source"
+                    class="w-full sm:w-40"
+                    :items="tagSources"
+                    :placeholder="trans('dj.songs.filters.tag_source')"
+                    :aria-label="trans('dj.songs.filters.tag_source')"
+                />
+                <ListFilterToggle
+                    v-model="filters.untagged"
+                    :label="trans('dj.songs.filters.untagged')"
+                />
+            </div>
+        </template>
+
+        <template #bulk-actions>
+            <UButton
+                size="sm"
+                icon="i-lucide-tag"
+                :label="trans('dj.songs.bulk.add')"
+                @click="openTagging('add')"
+            />
+            <UButton
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-x"
+                :label="trans('dj.songs.bulk.remove')"
+                @click="openTagging('remove')"
             />
         </template>
 
@@ -229,6 +359,10 @@ function runCleanup() {
             </UBadge>
         </template>
 
+        <template #tags-cell="{ row }">
+            <SongTagBadges :tags="row.original.tags" />
+        </template>
+
         <template #library_tracks_count-cell="{ row }">
             <span>{{ row.original.library_tracks_count }}</span>
             <span
@@ -243,6 +377,14 @@ function runCleanup() {
                 }}
             </span>
         </template>
+
+        <SongBulkTagModal
+            v-model:open="tagOpen"
+            :mode="tagMode"
+            :songs="tagging"
+            :categories="tagCategories"
+            @saved="selected = []"
+        />
 
         <UModal v-model:open="cleanupOpen" :title="trans('dj.songs.cleanup')">
             <template #body>
