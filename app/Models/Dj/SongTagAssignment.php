@@ -2,6 +2,7 @@
 
 namespace App\Models\Dj;
 
+use App\Enums\Dj\SongTagCategory;
 use App\Enums\Dj\SongTagSource;
 use Carbon\CarbonImmutable;
 use Database\Factories\Dj\SongTagAssignmentFactory;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * What one source says about a tag on a song. A song's tags are worked out from all of them, so
@@ -83,6 +85,56 @@ class SongTagAssignment extends Model
     public function scopeAddedByHand(Builder $query): void
     {
         $query->where('source', SongTagSource::Manual)->where('is_removed', false);
+    }
+
+    /**
+     * The rows that count as their songs' tags: one for each tag a song has, the same ones as
+     * SongTagger::tagsFor() gives. For finding and counting songs by tag.
+     *
+     * @param  Builder<SongTagAssignment>  $query
+     */
+    public function scopeCounted(Builder $query): void
+    {
+        $table = $this->getTable();
+        $singleCategories = array_filter(SongTagCategory::cases(), fn (SongTagCategory $category) => $category->isSingle());
+
+        $query
+            ->where("{$table}.is_removed", false)
+            ->whereNotExists(fn (QueryBuilder $removed) => $this->removalsOf($removed, $table))
+            // A higher source's row for the same tag, or for the same category if a song has only one of it
+            ->whereNotExists(fn (QueryBuilder $higher) => $higher
+                ->from("{$table} as higher")
+                ->join('dj_song_tags as higher_tag', 'higher_tag.id', '=', 'higher.song_tag_id')
+                ->whereColumn('higher.canonical_track_id', "{$table}.canonical_track_id")
+                ->where('higher.is_removed', false)
+                ->where(function (QueryBuilder $sources) use ($table): void {
+                    foreach (SongTagSource::cases() as $source) {
+                        $sources->orWhere(fn (QueryBuilder $pair) => $pair
+                            ->where("{$table}.source", $source)
+                            ->whereIn('higher.source', $source->higher()));
+                    }
+                })
+                ->where(fn (QueryBuilder $same) => $same
+                    ->whereColumn('higher.song_tag_id', "{$table}.song_tag_id")
+                    ->orWhere(fn (QueryBuilder $single) => $single
+                        ->whereIn('higher_tag.category', $singleCategories)
+                        ->whereExists(fn (QueryBuilder $tag) => $tag
+                            ->from('dj_song_tags as own_tag')
+                            ->whereColumn('own_tag.id', "{$table}.song_tag_id")
+                            ->whereColumn('own_tag.category', 'higher_tag.category'))))
+                ->whereNotExists(fn (QueryBuilder $removed) => $this->removalsOf($removed, 'higher')));
+    }
+
+    /**
+     * Rows taking the given table's (or alias's) tag off its song
+     */
+    protected function removalsOf(QueryBuilder $query, string $table): QueryBuilder
+    {
+        return $query
+            ->from("{$this->getTable()} as removed")
+            ->whereColumn('removed.canonical_track_id', "{$table}.canonical_track_id")
+            ->whereColumn('removed.song_tag_id', "{$table}.song_tag_id")
+            ->where('removed.is_removed', true);
     }
 
     public function isAddedByHand(): bool

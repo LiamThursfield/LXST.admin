@@ -68,8 +68,10 @@ use App\Http\Controllers\Tenant\Admin\Dj\MatchingController;
 use App\Http\Controllers\Tenant\Admin\Dj\RequestQueueController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistItemController;
+use App\Http\Controllers\Tenant\Admin\Dj\SongBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongTagAssignmentController;
+use App\Http\Controllers\Tenant\Admin\Dj\SongTagController;
 use App\Http\Controllers\Tenant\Admin\Dj\TagSetController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileManagerController;
@@ -286,9 +288,19 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
 
     // Songs and artists: the canonical records, counted once across libraries
     Route::post('songs/cleanup', [SongController::class, 'cleanup'])->name('songs.cleanup');
+    Route::post('songs/bulk/tag', [SongBulkController::class, 'tag'])->name('songs.bulk.tag');
+    Route::post('songs/bulk/untag', [SongBulkController::class, 'untag'])->name('songs.bulk.untag');
     Route::resource('songs', SongController::class)->only(['index', 'show', 'edit', 'update', 'destroy']);
     Route::post('songs/{song}/tags', [SongTagAssignmentController::class, 'store'])->name('songs.tags.store');
     Route::delete('songs/{song}/tags/{songTag}', [SongTagAssignmentController::class, 'destroy'])->name('songs.tags.destroy');
+
+    // The list of tags songs can have
+    Route::put('song-tags/order', [SongTagController::class, 'reorder'])->name('song-tags.reorder');
+    Route::get('song-tags', [SongTagController::class, 'index'])->name('song-tags.index');
+    Route::post('song-tags', [SongTagController::class, 'store'])->name('song-tags.store');
+    Route::patch('song-tags/{songTag}', [SongTagController::class, 'update'])->name('song-tags.update');
+    Route::post('song-tags/{songTag}/merge', [SongTagController::class, 'merge'])->name('song-tags.merge');
+
     Route::get('canonical-artists/search', [CanonicalArtistController::class, 'search'])->name('canonical-artists.search');
     Route::patch('canonical-artists/{canonicalArtist}/verification', [CanonicalArtistController::class, 'verify'])->name('canonical-artists.verify');
     Route::patch('canonical-artists/{canonicalArtist}/hidden', [CanonicalArtistController::class, 'hide'])->name('canonical-artists.hide');

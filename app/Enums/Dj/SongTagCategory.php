@@ -29,4 +29,22 @@ enum SongTagCategory: string
     {
         return $this === self::Energy;
     }
+
+    /**
+     * Whether its tags are set in code, so the DJ can't change the list
+     */
+    public function isFixed(): bool
+    {
+        return $this === self::Energy;
+    }
+
+    /**
+     * Those whose list of tags the DJ can change
+     *
+     * @return list<self>
+     */
+    public static function editable(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $category) => ! $category->isFixed()));
+    }
 }

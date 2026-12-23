@@ -187,6 +187,8 @@ class TenantMenu
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_CANONICAL_ARTISTS = 'canonical-artists';
 
+    public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_SONG_TAGS = 'song-tags';
+
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_TRACKS = 'tracks';
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_ARTISTS = 'artists';

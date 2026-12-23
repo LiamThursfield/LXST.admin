@@ -40,6 +40,7 @@ use App\Services\Dj\Requests\RequestVotes;
 use App\Services\Dj\Requests\SongRequester;
 use App\Services\Dj\SongLists;
 use App\Services\Dj\Tags\SongTagger;
+use App\Services\Dj\Tags\SongTagList;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Dj\DemoLibrarySource;
 use Illuminate\Database\Eloquent\Collection;
@@ -55,7 +56,8 @@ use Illuminate\Database\Seeder;
  *   public ones are on the website, with tags, a description and a ticket link; the private ones
  *   and those made from history aren't.
  * - Tag sets: "Club night" (the default) and "Wedding"
- * - Song tags: songs tagged by hand, one with a Rekordbox tag taken off (see SONG_TAGS)
+ * - Song tags: songs tagged by hand (see SONG_TAGS), one by Rekordbox with a tag taken off, two by
+ *   AI, and a hidden tag one song still has
  * - Guest passes use the password GUEST_PASSWORD
  *
  * Run within a tenant, e.g. `php artisan tenants:seed --class=DjSeeder`. Safe to re-run: the DJ
@@ -113,6 +115,16 @@ class DjSeeder extends Seeder
         'Feelings (David Mackay Remix)' => ['genre' => ['Afro House', 'R&B'], 'mood' => ['Chill', 'Emotional'], 'moment' => ['Warm Up']],
     ];
 
+    /**
+     * Tags from AI, not checked by anyone, on songs with none added by hand
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    protected const array AI_SONG_TAGS = [
+        'Peru (Chris Estrella Remix)' => ['genre' => ['Afro House', 'Afrobeats'], 'mood' => ['Feel Good'], 'energy' => ['4']],
+        'Fast Car - Chris Wallem Remix' => ['genre' => ['House'], 'mood' => ['Nostalgic'], 'moment' => ['Closing']],
+    ];
+
     protected string $timezone;
 
     protected ?User $admin;
@@ -126,6 +138,7 @@ class DjSeeder extends Seeder
         protected RequestVotes $votes,
         protected SongLists $songLists,
         protected SongTagger $tagger,
+        protected SongTagList $tagList,
         protected CurrentGig $currentGig,
         protected DjSettings $settings,
     ) {
@@ -299,15 +312,8 @@ class DjSeeder extends Seeder
      */
     protected function seedSongTags(Library $main): void
     {
-        foreach (self::SONG_TAGS as $title => $categories) {
-            $song = $this->song($main, $title);
-
-            foreach ($categories as $category => $names) {
-                foreach ($names as $name) {
-                    $this->tagger->add($song, $this->songTag(SongTagCategory::from($category), $name), SongTagSource::Manual, $this->admin);
-                }
-            }
-        }
+        $this->addSongTags($main, self::SONG_TAGS, SongTagSource::Manual);
+        $this->addSongTags($main, self::AI_SONG_TAGS, SongTagSource::Ai);
 
         $song = $this->song($main, 'Show Me Love');
         $dance = $this->songTag(SongTagCategory::Genre, 'Dance');
@@ -315,6 +321,27 @@ class DjSeeder extends Seeder
         $this->tagger->add($song, $this->songTag(SongTagCategory::Genre, 'Pop'), SongTagSource::Rekordbox);
         $this->tagger->add($song, $dance, SongTagSource::Rekordbox);
         $this->tagger->removeByHand($song, $dance, $this->admin);
+
+        // No longer offered, but still on the song
+        $hidden = $this->songTag(SongTagCategory::Genre, 'Moombahton');
+        $hidden->update(['is_hidden' => true]);
+        $this->tagger->add($this->song($main, 'Water'), $hidden, SongTagSource::Manual, $this->admin);
+    }
+
+    /**
+     * @param  array<string, array<string, list<string>>>  $songs  Tag names by song title, then category
+     */
+    protected function addSongTags(Library $main, array $songs, SongTagSource $source): void
+    {
+        foreach ($songs as $title => $categories) {
+            $song = $this->song($main, $title);
+
+            foreach ($categories as $category => $names) {
+                foreach ($names as $name) {
+                    $this->tagger->add($song, $this->songTag(SongTagCategory::from($category), $name), $source, $this->admin);
+                }
+            }
+        }
     }
 
     /**
@@ -647,11 +674,12 @@ class DjSeeder extends Seeder
     }
 
     /**
-     * A tag from the starter list, added again if the DJ has changed it
+     * A tag by name, added if it isn't in the list, e.g. as the DJ has changed it
      */
     protected function songTag(SongTagCategory $category, string $name): SongTag
     {
-        return SongTag::query()->firstOrCreate(['category' => $category, 'match_key' => SongTag::keyFor($name)], ['name' => $name]);
+        return SongTag::query()->where('category', $category)->where('match_key', SongTag::keyFor($name))->first()
+            ?? $this->tagList->add($category, $name);
     }
 
     /**

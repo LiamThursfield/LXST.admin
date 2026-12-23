@@ -3,7 +3,8 @@ import {
     destroy,
     store,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongTagAssignmentController';
-import type { SongTagCategoryData, SongTagSource } from '@/types';
+import { songTagSourceIcons } from '@/tenant/components/dj/songTagSources';
+import type { SongTagCategoryData } from '@/types';
 
 /**
  * A song's tags by category, each with where it came from, added and taken off in place
@@ -15,13 +16,6 @@ const props = defineProps<{
 }>();
 
 const { trans } = useTrans();
-
-/** Tags no one added by hand stand out with an icon, next to the source's name. */
-const sourceIcons: Record<SongTagSource, string | undefined> = {
-    manual: undefined,
-    rekordbox: 'i-lucide-disc-3',
-    ai: 'i-lucide-sparkles',
-};
 
 /**
  * The add menus' value, as nothing stays chosen. Null, as they'd keep the last choice themselves if
@@ -146,8 +140,8 @@ function choices(category: SongTagCategoryData) {
                             class="text-muted inline-flex items-center gap-1 font-normal"
                         >
                             <UIcon
-                                v-if="sourceIcons[tag.source]"
-                                :name="sourceIcons[tag.source]!"
+                                v-if="songTagSourceIcons[tag.source]"
+                                :name="songTagSourceIcons[tag.source]!"
                                 class="size-3"
                             />
                             {{ tag.source_label }}

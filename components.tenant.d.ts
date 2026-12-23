@@ -67,6 +67,8 @@ declare module 'vue' {
     SelectOptionsEditor: typeof import('./resources/js/tenant/components/builder/SelectOptionsEditor.vue')['default']
     SettingsPage: typeof import('./resources/js/components/settings/SettingsPage.vue')['default']
     SettingsRow: typeof import('./resources/js/components/settings/SettingsRow.vue')['default']
+    SongBulkTagModal: typeof import('./resources/js/tenant/components/dj/SongBulkTagModal.vue')['default']
+    SongTagBadges: typeof import('./resources/js/tenant/components/dj/SongTagBadges.vue')['default']
     SongTagsCard: typeof import('./resources/js/tenant/components/dj/SongTagsCard.vue')['default']
     SubmitOnEnter: typeof import('./resources/js/components/SubmitOnEnter.vue')['default']
     TextareaContentField: typeof import('./resources/js/tenant/components/cms/fields/TextareaContentField.vue')['default']
