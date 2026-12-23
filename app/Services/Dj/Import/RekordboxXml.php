@@ -4,6 +4,7 @@ namespace App\Services\Dj\Import;
 
 use App\Enums\Dj\MusicalKey;
 use App\Services\Dj\Import\Data\ArtistData;
+use App\Services\Dj\Import\Data\TagData;
 use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\Import\Exceptions\InvalidImportFile;
 use Carbon\CarbonImmutable;
@@ -14,8 +15,8 @@ use XMLReader;
 
 /**
  * Reads Rekordbox's "Export Collection in xml format" file, streaming it so large libraries fit
- * in memory. See the spike (#111) for how its fields map. The export has no artist IDs, My Tags
- * (except inside comments) or play history.
+ * in memory. See the spike (#111) for how its fields map. The export has no artist IDs or play history,
+ * and My Tags only where Rekordbox adds them to comments.
  */
 class RekordboxXml implements ImportSource
 {
@@ -95,13 +96,24 @@ class RekordboxXml implements ImportSource
     }
 
     /**
-     * My Tags are only in the export inside comments, which are kept as they are
+     * The export only has My Tags inside comments, without IDs or categories, so each distinct name
+     * (ignoring case) is a tag. The comments are kept as they are.
      *
-     * @return list<never>
+     * @return Generator<int, TagData>
      */
-    public function tags(): array
+    public function tags(): Generator
     {
-        return [];
+        $seen = [];
+
+        foreach ($this->collectionTracks() as $attributes) {
+            foreach (self::myTags($attributes['Comments'] ?? null) as $id => $name) {
+                if (! isset($seen[$id])) {
+                    $seen[$id] = true;
+
+                    yield new TagData((string) $id, $name);
+                }
+            }
+        }
     }
 
     /**
@@ -132,6 +144,7 @@ class RekordboxXml implements ImportSource
                 rating: $rating > 0 ? min(5, (int) round($rating / 51)) : null,
                 dateAdded: self::date($attributes['DateAdded'] ?? null),
                 location: self::location($attributes['Location'] ?? null),
+                sourceTagIds: array_map(strval(...), array_keys(self::myTags($attributes['Comments'] ?? null))),
             );
 
             if (count($chunk) >= $size) {
@@ -143,6 +156,33 @@ class RekordboxXml implements ImportSource
         if ($chunk !== []) {
             yield $chunk;
         }
+    }
+
+    /**
+     * The My Tags Rekordbox has added to a comment, e.g. "/* Peak Time / Vocal *\/", by a stable ID
+     *
+     * @return array<string, string>
+     */
+    public static function myTags(?string $comments): array
+    {
+        if (preg_match_all('#/\*(.*?)\*/#s', (string) $comments, $matches) === 0) {
+            return [];
+        }
+
+        $names = [];
+
+        foreach ($matches[1] as $list) {
+            // Only a slash between spaces separates tags, so one named "R/B" stays whole
+            foreach ((array) preg_split('#\s+/\s+#', trim($list)) as $name) {
+                $name = Str::limit(trim((string) $name), 250, '');
+
+                if ($name !== '') {
+                    $names[Str::lower($name)] ??= $name;
+                }
+            }
+        }
+
+        return $names;
     }
 
     /**

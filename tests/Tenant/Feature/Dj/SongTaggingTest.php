@@ -217,7 +217,7 @@ test('a hand-made energy level on the merged song beats the kept song\'s from an
 
 test('tags move with a song\'s last track when it is split off or reassigned', function (Closure $move) {
     $song = CanonicalTrack::factory()->create();
-    $track = LibraryTrack::factory()->create(['canonical_track_id' => $song->id]);
+    $track = LibraryTrack::factory()->create(['canonical_track_id' => $song->id, 'genre' => 'Pop']);
     $this->tagger->add($song, starterTag('House'), SongTagSource::Manual);
     $this->tagger->add($song, starterTag('Pop'), SongTagSource::Rekordbox);
 

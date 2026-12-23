@@ -10,6 +10,7 @@ use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\MatchDismissal;
 use App\Models\User;
+use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +23,7 @@ class CanonicalMerger
     public function __construct(
         protected TrackNormaliser $normaliser,
         protected SongTagger $tagger,
+        protected RekordboxTagger $rekordboxTagger,
     ) {}
 
     /**
@@ -99,6 +101,9 @@ class CanonicalMerger
                 $this->tagger->move($previous, $canonical);
                 $previous->delete();
             }
+
+            // Each song's Rekordbox tags are those of the tracks it has now
+            $this->rekordboxTagger->sync(array_filter([$canonical->id, $previous?->exists ? $previous->id : null]));
 
             return $canonical;
         });

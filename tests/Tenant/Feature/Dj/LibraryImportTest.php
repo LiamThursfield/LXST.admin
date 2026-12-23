@@ -276,7 +276,8 @@ test('an XML import brings in tracks with their details, and artists by name', f
             'artists_added' => 1,
             'tracks_added' => 2,
             'history_sessions' => 0,
-            'tags' => 0,
+            // Read from the comments
+            'tags' => 1,
         ])
         // The playlist's reference to the first track isn't a second track
         ->and($library->tracks()->count())->toBe(2);

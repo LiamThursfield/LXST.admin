@@ -10,6 +10,7 @@ use App\Http\Requests\Tenant\Admin\Dj\SongTagStoreRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SongTagUpdateRequest;
 use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
+use App\Services\Dj\Tags\RekordboxNames;
 use App\Services\Dj\Tags\SongTagList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class SongTagController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, RekordboxNames $names): Response
     {
         Gate::authorize('viewAny', SongTag::class);
 
@@ -53,6 +54,8 @@ class SongTagController extends Controller
                     ])
                     ->all()),
             ], SongTagCategory::cases()),
+            // The My Tags and genres in the DJ's libraries, with what each means
+            'names' => $names->all(),
             'canManage' => $request->user()?->can('create', SongTag::class) ?? false,
         ]);
     }
@@ -76,7 +79,7 @@ class SongTagController extends Controller
         }
 
         if ($request->has('is_hidden')) {
-            $songTag->update(['is_hidden' => $request->boolean('is_hidden')]);
+            $list->setHidden($songTag, $request->boolean('is_hidden'));
         }
 
         return redirect()->back()->with('success', match (true) {

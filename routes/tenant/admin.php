@@ -72,6 +72,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\SongBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongTagAssignmentController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongTagController;
+use App\Http\Controllers\Tenant\Admin\Dj\SongTagNameController;
 use App\Http\Controllers\Tenant\Admin\Dj\TagSetController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileController;
 use App\Http\Controllers\Tenant\Admin\FileManager\FileManagerController;
@@ -296,6 +297,9 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
 
     // The list of tags songs can have
     Route::put('song-tags/order', [SongTagController::class, 'reorder'])->name('song-tags.reorder');
+    // What My Tag and genre names from Rekordbox mean
+    Route::put('song-tags/names', [SongTagNameController::class, 'update'])->name('song-tags.names.update');
+    Route::delete('song-tags/names', [SongTagNameController::class, 'destroy'])->name('song-tags.names.destroy');
     Route::get('song-tags', [SongTagController::class, 'index'])->name('song-tags.index');
     Route::post('song-tags', [SongTagController::class, 'store'])->name('song-tags.store');
     Route::patch('song-tags/{songTag}', [SongTagController::class, 'update'])->name('song-tags.update');

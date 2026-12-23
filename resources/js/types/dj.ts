@@ -160,6 +160,17 @@ export type SongTagListData = {
     tags: SongTagData[];
 };
 
+/** A My Tag or genre name in the libraries, and the song tags it means (see backend `RekordboxNames`). */
+export type RekordboxNameData = {
+    key: string;
+    name: string;
+    status: 'unmatched' | 'matched' | 'ignored';
+    songs_count: number;
+    /** Someone has said what it means, rather than it matching a tag's name. */
+    is_saved: boolean;
+    tag_ids: number[];
+};
+
 /** A library artist, as returned by `LibraryArtistResource`. */
 export type LibraryArtistData = {
     id: number;

@@ -11,9 +11,11 @@ use App\Http\Resources\Tenant\Admin\Dj\LibraryImportResource;
 use App\Http\Resources\Tenant\Admin\Dj\LibraryResource;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryImport;
+use App\Services\Dj\Tags\RekordboxTagger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -66,11 +68,16 @@ class LibraryController extends Controller
         return redirect()->back()->with('success', __($hidden ? 'dj.requests_visibility.flash.library_hidden' : 'dj.requests_visibility.flash.library_shown'));
     }
 
-    public function destroy(Library $library): RedirectResponse
+    public function destroy(Library $library, RekordboxTagger $tagger): RedirectResponse
     {
         Gate::authorize('delete', $library);
 
-        $library->delete();
+        DB::transaction(function () use ($library, $tagger): void {
+            $songIds = $library->songIds();
+            $library->delete();
+            // Songs lose the Rekordbox tags only this library gave them
+            $tagger->sync($songIds);
+        });
 
         return redirect()->route('admin.dj.libraries.index')
             ->with('success', __('dj.libraries.flash.deleted'));

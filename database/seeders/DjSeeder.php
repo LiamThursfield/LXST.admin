@@ -39,6 +39,8 @@ use App\Services\Dj\NowPlaying\NowPlayingRecorder;
 use App\Services\Dj\Requests\RequestVotes;
 use App\Services\Dj\Requests\SongRequester;
 use App\Services\Dj\SongLists;
+use App\Services\Dj\Tags\RekordboxNames;
+use App\Services\Dj\Tags\RekordboxTagger;
 use App\Services\Dj\Tags\SongTagger;
 use App\Services\Dj\Tags\SongTagList;
 use Carbon\CarbonImmutable;
@@ -56,8 +58,10 @@ use Illuminate\Database\Seeder;
  *   public ones are on the website, with tags, a description and a ticket link; the private ones
  *   and those made from history aren't.
  * - Tag sets: "Club night" (the default) and "Wedding"
- * - Song tags: songs tagged by hand (see SONG_TAGS), one by Rekordbox with a tag taken off, two by
- *   AI, and a hidden tag one song still has
+ * - Song tags: songs tagged by hand (see SONG_TAGS), by the My Tags and genres in the exports, with
+ *   one taken off by hand, two by AI, and a hidden tag one song still has
+ * - Rekordbox names: spelt differently from their tags ("Afrohouse"), pointed at others (see
+ *   NAME_MEANINGS), ignored ("Local Files") and unmatched ("Percussion")
  * - Guest passes use the password GUEST_PASSWORD
  *
  * Run within a tenant, e.g. `php artisan tenants:seed --class=DjSeeder`. Safe to re-run: the DJ
@@ -125,6 +129,16 @@ class DjSeeder extends Seeder
         'Fast Car - Chris Wallem Remix' => ['genre' => ['House'], 'mood' => ['Nostalgic'], 'moment' => ['Closing']],
     ];
 
+    /**
+     * What names in the exports mean, where it isn't the tag of the same name: tag names by category
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    protected const array NAME_MEANINGS = [
+        'RnB' => ['genre' => ['R&B']],
+        'House - Vocals' => ['genre' => ['House'], 'general' => ['Vocal']],
+    ];
+
     protected string $timezone;
 
     protected ?User $admin;
@@ -139,6 +153,8 @@ class DjSeeder extends Seeder
         protected SongLists $songLists,
         protected SongTagger $tagger,
         protected SongTagList $tagList,
+        protected RekordboxNames $names,
+        protected RekordboxTagger $rekordboxTagger,
         protected CurrentGig $currentGig,
         protected DjSettings $settings,
     ) {
@@ -155,6 +171,8 @@ class DjSeeder extends Seeder
         }
 
         $this->admin = RoleUserSeeder::userFor(RoleEnum::Admin);
+        // Before the imports, which use them
+        $this->seedNameMeanings();
 
         $mainXml = new RekordboxXml(database_path('seeders/data/dj/'.self::MAIN_XML));
         $main = $this->importLibrary('Rekordbox', self::MAIN_XML, new DemoLibrarySource($mainXml, $this->history($mainXml)));
@@ -307,20 +325,31 @@ class DjSeeder extends Seeder
     }
 
     /**
-     * Songs tagged by hand (#300), and one with two tags from Rekordbox, one of them taken off by
-     * hand so it stays off
+     * Names saved as meaning other tags (#302)
+     */
+    protected function seedNameMeanings(): void
+    {
+        foreach (self::NAME_MEANINGS as $name => $categories) {
+            $tagIds = [];
+
+            foreach ($categories as $category => $tags) {
+                array_push($tagIds, ...array_map(fn (string $tag) => $this->songTag(SongTagCategory::from($category), $tag)->id, $tags));
+            }
+
+            $this->names->point($name, $tagIds);
+        }
+    }
+
+    /**
+     * Songs tagged by hand (#300) and by AI, and one with a tag from Rekordbox taken off by hand, so
+     * it stays off. The imports have already added the Rekordbox ones.
      */
     protected function seedSongTags(Library $main): void
     {
         $this->addSongTags($main, self::SONG_TAGS, SongTagSource::Manual);
         $this->addSongTags($main, self::AI_SONG_TAGS, SongTagSource::Ai);
 
-        $song = $this->song($main, 'Show Me Love');
-        $dance = $this->songTag(SongTagCategory::Genre, 'Dance');
-
-        $this->tagger->add($song, $this->songTag(SongTagCategory::Genre, 'Pop'), SongTagSource::Rekordbox);
-        $this->tagger->add($song, $dance, SongTagSource::Rekordbox);
-        $this->tagger->removeByHand($song, $dance, $this->admin);
+        $this->tagger->removeByHand($this->song($main, 'Show Me Love'), $this->songTag(SongTagCategory::Setting, 'Beach Club'), $this->admin);
 
         // No longer offered, but still on the song
         $hidden = $this->songTag(SongTagCategory::Genre, 'Moombahton');
@@ -358,6 +387,9 @@ class DjSeeder extends Seeder
             ->orderBy('id')
             ->firstOrFail()
             ->update(['missing_since' => CarbonImmutable::now()]);
+
+        // As the import would have, now fewer tracks give songs their Rekordbox tags
+        $this->rekordboxTagger->syncAll();
     }
 
     /**
