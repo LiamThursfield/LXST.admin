@@ -121,13 +121,15 @@ test('the setlist page shows the transitions and the rules they\'re rated by', f
             ->where('mixingRules.key_shift', 0)
             ->where('mixingRules.max_bpm_change', 6)
             ->where('mixingRules.allow_half_time', true)
+            ->where('mixingRules.play_percent', 65)
+            ->where('mixingRules.play_seconds', null)
         );
 });
 
 test('a setlist\'s mixing rules can be changed, and are copied with it', function () {
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewGigs, DjPermission::ManageSetlists]));
     $setlist = SongList::factory()->create();
-    $rules = ['key_rule' => 'harmonic', 'key_required' => true, 'key_shift' => 1, 'max_bpm_change' => 3.5, 'allow_half_time' => false];
+    $rules = ['key_rule' => 'harmonic', 'key_required' => true, 'key_shift' => 1, 'max_bpm_change' => 3.5, 'allow_half_time' => false, 'play_percent' => 50, 'play_seconds' => 90];
 
     $this->put(route('admin.dj.setlists.mixing-rules.update', $setlist), $rules)
         ->assertRedirect()->assertSessionHas('success', __('dj.setlists.flash.mixing_rules_updated'));
@@ -148,6 +150,8 @@ test('mixing rules need sensible values', function (array $change, string $error
     'an unknown key rule' => [['key_rule' => 'vibes'], 'key_rule'],
     'a shift past two semitones' => [['key_shift' => 3], 'key_shift'],
     'no BPM change at all' => [['max_bpm_change' => 0], 'max_bpm_change'],
+    'more than all of a song' => [['play_percent' => 101], 'play_percent'],
+    'no time at all' => [['play_seconds' => 0], 'play_seconds'],
 ]);
 
 test('only people who manage setlists can change their mixing rules, and not on a gig\'s requests', function () {
@@ -158,4 +162,28 @@ test('only people who manage setlists can change their mixing rules, and not on 
 
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewGigs, DjPermission::ManageSetlists, DjPermission::ManageGigs]));
     $this->put(route('admin.dj.setlists.mixing-rules.update', SongList::factory()->requests()->forGig()->create()), $rules)->assertNotFound();
+});
+
+test('a setlist is as long as its songs are played for, not end to end', function () {
+    $setlist = setlistOf([[120, '8A'], [120, '8A'], [120, '8A']]);
+    CanonicalTrack::query()->update(['duration' => 200]);
+    $setlist->items->last()->update(['type' => SetlistSongType::DoNotPlay]);
+
+    expect($setlist->fresh()->playingTime())->toBe(260);
+
+    // A song shorter than the time given only plays for its length
+    CanonicalTrack::query()->whereKey($setlist->items->first()->canonical_track_id)->update(['duration' => 45]);
+    $setlist->update(['mixing_rules' => new MixingRules(play_seconds: 60)]);
+
+    expect($setlist->fresh()->playingTime())->toBe(105);
+
+    $this->actingAs($this->createUserWithPermissions([DjPermission::ViewGigs]));
+    $this->get(route('admin.dj.setlists.show', $setlist))->assertInertia(fn (Assert $page) => $page->where('playingTime', 105));
+});
+
+test('a custom song counts as a typical length, as its own isn\'t known', function () {
+    $setlist = SongList::factory()->create();
+    SongListItem::factory()->for($setlist)->custom('Cousin Dave')->create();
+
+    expect($setlist->playingTime())->toBe((int) round(MixingRules::TYPICAL_DURATION * 0.65));
 });

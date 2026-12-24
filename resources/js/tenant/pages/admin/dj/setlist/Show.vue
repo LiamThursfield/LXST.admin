@@ -38,6 +38,8 @@ const props = defineProps<{
     transitions: TransitionData[];
     mixingRules: MixingRulesData;
     keyRules: SelectItem[];
+    /** About how long the running order takes, in seconds. */
+    playingTime: number;
     canManage: boolean;
     guestPasses?: { data: GuestPassData[] } | null;
 }>();
@@ -226,6 +228,17 @@ const breadcrumbs = computed(() => [
     { label: setlist.value.name },
 ]);
 
+const setLength = computed(() => {
+    const minutes = Math.max(1, Math.round(props.playingTime / 60));
+
+    return minutes < 60
+        ? trans('dj.setlists.length_minutes', { minutes })
+        : trans('dj.setlists.length_hours', {
+              hours: Math.floor(minutes / 60),
+              minutes: minutes % 60,
+          });
+});
+
 const facts = computed(() => [
     {
         label: trans('dj.setlists.fields.gig'),
@@ -236,6 +249,14 @@ const facts = computed(() => [
         label: trans('dj.setlists.fields.visibility'),
         value: setlist.value.visibility_label,
     },
+    ...(runningOrder.value.length
+        ? [
+              {
+                  label: trans('dj.setlists.length'),
+                  value: setLength.value,
+              },
+          ]
+        : []),
     ...typeOrder.map((type) => ({
         label: props.types.find((item) => item.value === type)?.label ?? type,
         value: setlist.value.counts[type],

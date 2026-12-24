@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Data\Dj\GigRequestSettings;
 use App\Data\Dj\MixingRules;
 use App\Data\Dj\NowPlayingData;
+use App\Data\Dj\SetBrief;
 use App\Data\Dj\SongRequestData;
 use App\Enums\Dj\CanonicalRecord;
 use App\Enums\Dj\ImportStatus;
@@ -37,6 +38,7 @@ use App\Services\Dj\Import\Data\TrackData;
 use App\Services\Dj\Import\LibraryImporter;
 use App\Services\Dj\Import\RekordboxXml;
 use App\Services\Dj\Matching\CanonicalMerger;
+use App\Services\Dj\Mixing\SetBuilder;
 use App\Services\Dj\NowPlaying\NowPlayingRecorder;
 use App\Services\Dj\Requests\RequestVotes;
 use App\Services\Dj\Requests\SongRequester;
@@ -161,6 +163,7 @@ class DjSeeder extends Seeder
         protected SongRequester $requester,
         protected RequestVotes $votes,
         protected SongLists $songLists,
+        protected SetBuilder $setBuilder,
         protected SongTagger $tagger,
         protected SongTagList $tagList,
         protected RekordboxNames $names,
@@ -646,7 +649,8 @@ class DjSeeder extends Seeder
     }
 
     /**
-     * Setlists without a gig: a public one to share, and a private one to copy from
+     * Setlists without a gig: a public one to share, a private one to copy from, and one the set
+     * builder made
      */
     protected function seedSetlists(Library $main): void
     {
@@ -666,6 +670,16 @@ class DjSeeder extends Seeder
             [$this->songOf($main, 'Whenever, Wherever (JARP & Dario Hessabi Remix)'), SetlistSongType::Maybe, null],
             [['custom_artist' => 'Black Lace', 'custom_title' => 'Agadoo'], SetlistSongType::DoNotPlay, null],
         ]);
+
+        // Built from the library, as an AI assistant would, playing a minute and a half of each song
+        $rules = new MixingRules(play_seconds: 90);
+        $set = $this->setBuilder->build(new SetBrief(
+            rules: $rules,
+            mustPlay: [$this->song($main, 'Show Me Love')],
+            candidates: array_values(CanonicalTrack::query()->whereBetween('bpm', [115, 132])->whereNotNull('key')->orderBy('id')->get()->all()),
+            minutes: 20,
+        ));
+        $this->songLists->saveSet($set, 'Quick House Mix', $rules, description: 'Twenty minutes, mixed fast.', user: $this->admin);
     }
 
     /**

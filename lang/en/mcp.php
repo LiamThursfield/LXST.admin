@@ -20,6 +20,15 @@ return [
         'imported_play' => 'This play was imported from Rekordbox, so it comes back on the next import. Only plays added by hand can be removed; unlink the session instead.',
     ],
 
+    'build_setlist' => [
+        'no_songs' => 'Give some songs to build the set from: candidates, artists, must_play, or a start or end song.',
+        'unknown_songs' => 'No songs have these ids: :ids. Find songs with search_songs.',
+        'short' => 'The candidates ran out before the set was full. Add more that suit the brief.',
+        'long' => 'The songs that must be played take longer than the set, so nothing else was added.',
+        'unknown_artist' => 'No songs in the library are by ":name". Check the name with search_songs.',
+        'artist_run' => 'An artist plays :count times in a row, more than asked for, as nothing else fitted better. Add candidates by other artists.',
+    ],
+
     'activity' => [
         'title' => 'MCP activity',
         'description' => 'Every tool call AI assistants have made with this site\'s API tokens, including refused ones. Kept for :days days.',

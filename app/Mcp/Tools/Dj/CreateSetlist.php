@@ -22,7 +22,7 @@ class CreateSetlist extends McpTool
 
     protected string $name = 'create_setlist';
 
-    protected string $description = 'Creates an empty setlist, optionally for a gig, then add songs with add_to_setlist. It\'s private: a person makes it public (for guests to see) in the admin.';
+    protected string $description = 'Creates an empty setlist, optionally for a gig, then add songs with add_to_setlist. To have songs picked and ordered for you, use build_setlist instead. It\'s private: a person makes it public (for guests to see) in the admin.';
 
     public function schema(JsonSchema $schema): array
     {

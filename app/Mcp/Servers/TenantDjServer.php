@@ -13,6 +13,7 @@ use App\Mcp\Tools\Dj\AddManualPlay;
 use App\Mcp\Tools\Dj\AddToSetlist;
 use App\Mcp\Tools\Dj\AssignLibraryArtists;
 use App\Mcp\Tools\Dj\AssignLibraryTracks;
+use App\Mcp\Tools\Dj\BuildSetlist;
 use App\Mcp\Tools\Dj\CheckSetlist;
 use App\Mcp\Tools\Dj\CleanUpSongs;
 use App\Mcp\Tools\Dj\CreateGig;
@@ -108,6 +109,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     - A setlist is a planned list of songs for a gig, e.g. a wedding's: each song is a must_play, a maybe or a do_not_play, with an optional note. Songs come from the library (search_songs) or are custom (an artist, and maybe a title) when the DJ doesn't have them yet.
     - Setlists made here are private. A person makes one public in the admin, for the gig's guests to see; songs added to a public setlist show to them straight away.
     - Guests with a guest pass can add songs too. Only a person can remove those, so change their type instead if they shouldn't be played.
+    - build_setlist picks and orders songs into a set that mixes well, from the songs that must be in it and plenty of candidates (search_songs), for a length in minutes or a number of songs. It only knows BPM, key and length, so the candidates are where the vibe comes from. For a set of one artist, send artists instead; to allow a run of an artist's songs, send max_same_artist_in_a_row. Try it without save_as first, then save the one the DJ likes.
     - duplicate_setlist copies a setlist as a starting point, e.g. for a repeat booking.
     - A setlist's songs are in running order. check_setlist rates how well each mixes into the next by BPM and key, under the setlist's mixing rules, which update_setlist changes. reorder_setlist changes the order.
 
@@ -151,6 +153,7 @@ class TenantDjServer extends Server
         ListSetlists::class,
         GetSetlist::class,
         CheckSetlist::class,
+        BuildSetlist::class,
         CreateSetlist::class,
         UpdateSetlist::class,
         DuplicateSetlist::class,
