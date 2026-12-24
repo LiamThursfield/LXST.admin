@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import { useHttp } from '@inertiajs/vue3';
-import { build as buildSet } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
+import {
+    build as buildSet,
+    shortlist as buildShortlist,
+} from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
 import { index } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistController';
 import BuiltSetCard from '@/tenant/components/dj/BuiltSetCard.vue';
 import { clock } from '@/tenant/components/dj/clock';
+import { copyWhenReady } from '@/tenant/components/dj/copyWhenReady';
 import SearchPicker from '@/tenant/components/dj/SearchPicker.vue';
 import type { PickedRecord } from '@/tenant/components/dj/SearchPicker.vue';
 import SetlistMixingRulesFields from '@/tenant/components/dj/SetlistMixingRulesFields.vue';
+import SetlistPromptCard from '@/tenant/components/dj/SetlistPromptCard.vue';
 import SetlistSaveModal from '@/tenant/components/dj/SetlistSaveModal.vue';
 import { useSetlistPrompt } from '@/tenant/components/dj/useSetlistPrompt';
+import { useShortlistPrompt } from '@/tenant/components/dj/useShortlistPrompt';
 import type {
     BuilderSetlistData,
     BuiltSetData,
     MixingRulesData,
     PlaylistLibraryData,
     SelectItem,
+    SetlistShortlistData,
     SongTagOptionsData,
 } from '@/types';
 
@@ -176,12 +183,18 @@ const mixingSummary = computed(() => {
     });
 });
 
-async function build() {
+/** Builds from the library, or from only the songs in an AI's reply, in the order asked for. */
+async function build(replyOrder: 'builder' | 'reply' | null = null) {
     const builtFrom = JSON.stringify(payload.value);
 
     try {
         const set = (await builder
-            .transform(() => ({ ...payload.value, keep: kept.value }))
+            .transform(() => ({
+                ...payload.value,
+                ...(replyOrder === null
+                    ? { keep: kept.value }
+                    : { reply: reply.value, reply_order: replyOrder }),
+            }))
             .post(buildSet.url())) as BuiltSetData | undefined;
 
         // Nothing comes back from a failed validation; the fields show what went wrong
@@ -204,6 +217,14 @@ async function build() {
             toast.add({ title: label('errors.failed'), color: 'error' });
         }
     }
+}
+
+/** Keeps every song from the AI's reply, and adds more from the library to fill the set. */
+function fill() {
+    kept.value = (result.value?.set.songs ?? [])
+        .filter((song) => !song.is_must_play)
+        .map((song) => song.id);
+    build();
 }
 
 const saveOpen = ref(false);
@@ -277,57 +298,127 @@ const gigItems = computed(() => [
 // The same choices, worded for the DJ's own AI
 const wordPrompt = useSetlistPrompt();
 const brief = ref('');
+const reply = ref('');
 
 const nameOf = (items: SelectItem[], id: number) =>
     items.find((item) => item.value === id)?.label ?? String(id);
 
-async function copyPrompt() {
+/** For an AI connected over MCP, which finds the songs and builds the set itself. */
+function connectedPrompt(): string {
     const tags = props.tagCategories.flatMap((category) => category.tags);
     const playlists = props.playlistLibraries.flatMap(
         (library) => library.playlists,
     );
 
-    await navigator.clipboard.writeText(
-        wordPrompt({
-            brief: brief.value,
-            setlist: props.setlist,
-            gig:
-                choices.gigId === null
-                    ? null
-                    : {
-                          id: choices.gigId,
-                          name: nameOf(props.gigs, choices.gigId),
-                      },
-            minutes: payload.value.minutes,
-            songCount: payload.value.song_count,
-            mustPlay: choices.mustPlay,
-            start: choices.start[0] ?? null,
-            end: choices.end[0] ?? null,
-            tags: tags
-                .filter(({ id }) => choices.tags.includes(id))
-                .map(({ name }) => name),
-            tagMatch: choices.tagMatch,
-            energy: [...choices.energy].sort(),
-            bpmMin: choices.bpmMin,
-            bpmMax: choices.bpmMax,
-            artists: choices.artists.map((artist) => artist.label),
-            playlists: playlists
-                .filter(({ id }) => choices.playlists.includes(id))
-                .map(({ name }) => name),
-            excludedGigs: choices.excludedGigs.map((id) => ({
-                id,
-                name: nameOf(props.gigs, id),
-            })),
-            preference: choices.preference,
-            maxArtistRun: payload.value.max_artist_run,
-            mixingRules: choices.mixingRules,
-        }),
-    );
-    toast.add({
-        title: label('prompt.copied'),
-        icon: 'i-lucide-check',
-        color: 'success',
+    return wordPrompt({
+        brief: brief.value,
+        setlist: props.setlist,
+        gig:
+            choices.gigId === null
+                ? null
+                : {
+                      id: choices.gigId,
+                      name: nameOf(props.gigs, choices.gigId),
+                  },
+        minutes: payload.value.minutes,
+        songCount: payload.value.song_count,
+        mustPlay: choices.mustPlay,
+        start: choices.start[0] ?? null,
+        end: choices.end[0] ?? null,
+        tags: tags
+            .filter(({ id }) => choices.tags.includes(id))
+            .map(({ name }) => name),
+        tagMatch: choices.tagMatch,
+        energy: [...choices.energy].sort(),
+        bpmMin: choices.bpmMin,
+        bpmMax: choices.bpmMax,
+        artists: choices.artists.map((artist) => artist.label),
+        playlists: playlists
+            .filter(({ id }) => choices.playlists.includes(id))
+            .map(({ name }) => name),
+        excludedGigs: choices.excludedGigs.map((id) => ({
+            id,
+            name: nameOf(props.gigs, id),
+        })),
+        preference: choices.preference,
+        maxArtistRun: payload.value.max_artist_run,
+        mixingRules: choices.mixingRules,
     });
+}
+
+const shortlister = useHttp();
+const wordShortlistPrompt = useShortlistPrompt();
+
+/** For an AI that isn't connected, with songs to pick from. */
+async function shortlistPrompt(): Promise<[string, number]> {
+    const shortlist = (await shortlister
+        .transform(() => payload.value)
+        .post(buildShortlist.url())) as SetlistShortlistData | undefined;
+
+    // Nothing comes back from a failed validation
+    if (!shortlist) {
+        throw new Error('invalid');
+    }
+
+    const chosen = new Set(payload.value.must_play);
+
+    return [
+        wordShortlistPrompt(
+            {
+                brief: brief.value,
+                minutes: payload.value.minutes,
+                mustPlay: choices.mustPlay,
+                start: choices.start[0] ?? null,
+                end: choices.end[0] ?? null,
+                maybes: (props.setlist?.items ?? [])
+                    .filter(
+                        (item) =>
+                            item.type === 'maybe' &&
+                            item.song_id !== null &&
+                            shortlist.list.includes(`#${item.song_id} `) &&
+                            !chosen.has(item.song_id),
+                    )
+                    .map((item) => ({
+                        id: item.song_id!,
+                        label: item.title,
+                        detail: item.artist,
+                    })),
+                maxArtistRun: payload.value.max_artist_run,
+                mixingRules: choices.mixingRules,
+            },
+            shortlist,
+        ),
+        shortlist.count,
+    ];
+}
+
+async function copyPrompt(mode: 'connected' | 'shortlist') {
+    let copied = label('prompt.copied');
+
+    try {
+        if (mode === 'connected') {
+            await navigator.clipboard.writeText(connectedPrompt());
+        } else {
+            const prompt = shortlistPrompt();
+            await copyWhenReady(prompt.then(([text]) => text));
+            const [, count] = await prompt;
+            copied = trans('dj.setlists.builder.prompt.copied_shortlist', {
+                count,
+            });
+        }
+    } catch {
+        toast.add({
+            title:
+                Object.values(
+                    shortlister.errors as Record<string, string>,
+                )[0] ?? label('errors.copy_failed'),
+            color: 'error',
+        });
+
+        return;
+    }
+
+    toast.add({ title: copied, icon: 'i-lucide-check', color: 'success' });
 }
 
 const breadcrumbs = computed(() => [
@@ -601,7 +692,7 @@ const breadcrumbs = computed(() => [
                 icon="i-lucide-wand-sparkles"
                 :loading="builder.processing"
                 :label="label('build')"
-                @click="build"
+                @click="build()"
             />
         </div>
 
@@ -613,7 +704,8 @@ const breadcrumbs = computed(() => [
                 :rates-keys="result.mixingRules.key_rule !== 'off'"
                 :is-outdated="isOutdated"
                 :building="builder.processing"
-                @build="build"
+                @build="build()"
+                @fill="fill"
                 @save="saveOpen = true"
             />
             <p v-else class="text-muted text-center text-sm">
@@ -622,29 +714,15 @@ const breadcrumbs = computed(() => [
         </div>
 
         <template #sidebar>
-            <UPageCard
-                :title="label('prompt.title')"
-                :description="label('prompt.help')"
-                variant="subtle"
-            >
-                <UFormField :label="label('prompt.brief')">
-                    <UTextarea
-                        v-model="brief"
-                        :rows="2"
-                        autoresize
-                        class="w-full"
-                        :placeholder="label('prompt.brief_placeholder')"
-                    />
-                </UFormField>
-                <UButton
-                    color="neutral"
-                    variant="outline"
-                    icon="i-lucide-copy"
-                    class="self-start"
-                    :label="label('prompt.copy')"
-                    @click="copyPrompt"
-                />
-            </UPageCard>
+            <SetlistPromptCard
+                v-model:brief="brief"
+                v-model:reply="reply"
+                :copying="shortlister.processing"
+                :building="builder.processing"
+                :reply-error="errorOf('reply')"
+                @copy="copyPrompt"
+                @build="build"
+            />
         </template>
 
         <SetlistSaveModal

@@ -472,7 +472,20 @@ export type BuiltSetData = {
     length: number;
     /** How many songs fitted what it was picked from. */
     matching_count: number;
+    /** Made from the songs in an AI's reply, rather than the library. */
+    is_from_reply: boolean;
+    /** There weren't enough songs to fill it. */
+    is_short: boolean;
     warnings: string[];
+};
+
+/** Songs for an AI that can't see the library to pick from (see backend `SetlistBuilderController`). */
+export type SetlistShortlistData = {
+    /** A line for each song, starting with its number, e.g. #123. */
+    list: string;
+    count: number;
+    /** About how many the set needs. */
+    songs_needed: number;
 };
 
 /** A play history session, as returned by `HistorySessionResource`. */

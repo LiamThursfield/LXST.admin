@@ -5,6 +5,7 @@ namespace App\Http\Requests\Tenant\Admin\Dj;
 use App\Data\Dj\MixingRules;
 use App\Data\Dj\SetBrief;
 use App\Data\Dj\SongPool;
+use App\Enums\Dj\ReplyOrder;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongPreference;
@@ -80,6 +81,9 @@ class SetlistBuildRequest extends FormRequest
             'minutes' => ['nullable', 'required_without:song_count', 'prohibits:song_count', 'integer', 'between:'.SetBrief::MIN_MINUTES.','.SetBrief::MAX_MINUTES],
             'song_count' => ['nullable', 'integer', 'between:2,'.SetBrief::MAX_SONGS],
             'max_artist_run' => ['nullable', 'integer', 'between:1,'.SetBrief::MAX_SONGS],
+            // An AI's reply to build from instead, and who orders its songs
+            'reply' => ['nullable', 'string', 'max:50000'],
+            'reply_order' => ['nullable', 'required_with:reply', Rule::enum(ReplyOrder::class)],
             'mixing_rules' => ['required', 'array'],
             ...$this->mixingRuleRules('mixing_rules.'),
         ];
@@ -110,7 +114,7 @@ class SetlistBuildRequest extends FormRequest
      */
     public function attributes(): array
     {
-        $fields = ['tags', 'tag_match', 'energy', 'bpm_min', 'bpm_max', 'playlists', 'artists', 'exclude_gigs', 'preference', 'must_play', 'start_song_id', 'end_song_id', 'minutes', 'song_count', 'max_artist_run'];
+        $fields = ['tags', 'tag_match', 'energy', 'bpm_min', 'bpm_max', 'playlists', 'artists', 'exclude_gigs', 'preference', 'must_play', 'start_song_id', 'end_song_id', 'minutes', 'song_count', 'max_artist_run', 'reply'];
 
         return [
             ...array_combine($fields, array_map(fn (string $field) => __("dj.setlists.builder.fields.{$field}"), $fields)),
@@ -156,6 +160,37 @@ class SetlistBuildRequest extends FormRequest
             maxArtistRun: $this->validated('max_artist_run') === null ? null : (int) $this->validated('max_artist_run'),
             favourites: $picker->songs($this->maybes()),
         );
+    }
+
+    /**
+     * The same, from only the songs an AI picked: the setlist's maybes are its to pick or leave
+     *
+     * @param  list<CanonicalTrack>  $picks
+     */
+    public function briefFromPicks(SongPicker $picker, array $picks): SetBrief
+    {
+        $brief = $this->brief($picker, []);
+
+        return new SetBrief(
+            rules: $brief->rules,
+            mustPlay: $brief->mustPlay,
+            start: $brief->start,
+            end: $brief->end,
+            minutes: $brief->minutes,
+            songs: $brief->songs,
+            maxArtistRun: $brief->maxArtistRun,
+            favourites: $picks,
+        );
+    }
+
+    public function reply(): string
+    {
+        return trim((string) $this->validated('reply'));
+    }
+
+    public function replyOrder(): ReplyOrder
+    {
+        return ReplyOrder::from((string) $this->validated('reply_order'));
     }
 
     /**
@@ -208,7 +243,7 @@ class SetlistBuildRequest extends FormRequest
     /**
      * @return list<int>
      */
-    protected function doNotPlays(): array
+    public function doNotPlays(): array
     {
         $setlist = $this->setlist();
 

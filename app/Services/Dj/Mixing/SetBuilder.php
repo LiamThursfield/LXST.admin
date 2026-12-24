@@ -84,7 +84,69 @@ class SetBuilder
     {
         $this->prepare($brief);
 
-        $path = $this->search($brief);
+        return $this->finished($brief, $this->search($brief));
+    }
+
+    /**
+     * Keeps the songs in the order given, however they mix. The brief's first and last songs go there,
+     * and any must play that isn't in the order goes where it mixes best.
+     *
+     * @param  list<CanonicalTrack>  $songs
+     */
+    public function inOrder(SetBrief $brief, array $songs): BuiltSet
+    {
+        $this->prepare(new SetBrief(
+            rules: $brief->rules,
+            mustPlay: $brief->mustPlay,
+            candidates: $songs,
+            start: $brief->start,
+            end: $brief->end,
+            minutes: $brief->minutes,
+            songs: $brief->songs,
+            maxArtistRun: $brief->maxArtistRun,
+        ));
+
+        $places = array_flip(array_map(fn (CanonicalTrack $song) => $song->id, $this->songs));
+        $start = $brief->start === null ? null : $places[$brief->start->id];
+        $path = array_values(array_unique(array_map(fn (CanonicalTrack $song) => $places[$song->id], $songs)));
+        $path = array_values(array_diff($path, array_filter([$start, $this->end], fn (?int $index) => $index !== null)));
+        $path = [...($start === null ? [] : [$start]), ...$path, ...($this->end === null ? [] : [$this->end])];
+
+        for ($must = 0; $must < $this->mustCount; $must++) {
+            if (! in_array($must, $path, true)) {
+                array_splice($path, $this->bestPlace($path, $must, $start), 0, [$must]);
+            }
+        }
+
+        return $this->finished($brief, $path);
+    }
+
+    /**
+     * Where in the order a song adds least to what the mixes cost
+     *
+     * @param  list<int>  $path
+     */
+    protected function bestPlace(array $path, int $song, ?int $start): int
+    {
+        $costs = [];
+        $last = count($path) - ($this->end === null ? 0 : 1);
+
+        for ($place = $start === null ? 0 : 1; $place <= $last; $place++) {
+            $before = $path[$place - 1] ?? null;
+            $after = $path[$place] ?? null;
+            $costs[$place] = ($before === null ? 0 : $this->mixCost($before, $song, 0)[0])
+                + ($after === null ? 0 : $this->mixCost($song, $after, 0)[0])
+                - ($before === null || $after === null ? 0 : $this->mixCost($before, $after, 0)[0]);
+        }
+
+        return $costs === [] ? 0 : (int) array_search(min($costs), $costs, true);
+    }
+
+    /**
+     * @param  list<int>  $path  The set, as places in the songs
+     */
+    protected function finished(SetBrief $brief, array $path): BuiltSet
+    {
         $songs = array_map(fn (int $index) => $this->songs[$index], $path);
         $mixes = [];
         $shift = 0;
