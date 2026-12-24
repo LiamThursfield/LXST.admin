@@ -125,7 +125,7 @@ Songs are tagged by genre, mood, moment, setting, general and energy (1 to 5), a
 - `tag_songs` tags up to 100 songs a call. Names match ignoring case, punctuation and spaces. One that isn't on the list is refused and comes back in `unknown_tags` with the closest that are, while the rest are saved.
 - Tags count straight away, marked as from AI. They never change what the DJ has done by hand: a tag taken off stays off, and nothing is added to a category tagged by hand. Those come back in `kept_by_dj`.
 - `remove_song_tags` takes off tags added by AI, except ones the DJ has accepted. It can't touch tags from the DJ or Rekordbox.
-- `search_songs` (`mcp:dj:matching`) gives each song's BPM, key, energy and tags, and filters by them: every one of the `tags`, and any of the `energy` levels and `keys`.
+- `search_songs` (`mcp:dj:matching`) gives each song's BPM, key, energy and tags, and filters by them: every one of the `tags`, and any of the `energy` levels and `keys`. Its `search` takes words from the title, the artist or both in any order, ignores punctuation, and tries close spellings when nothing matches well; the best matches come first.
 
 A library of 3,600 songs takes at least 36 calls to `tag_songs`, which count towards the limit on changes (see [Rate limits](#rate-limits)).
 
