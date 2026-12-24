@@ -14,6 +14,7 @@ readonly class SetBrief
      * @param  list<CanonicalTrack>  $candidates  To fill the rest of the set from, best first
      * @param  int|null  $minutes  How long the set is, or null to go by the number of songs
      * @param  int|null  $songs  How many songs the set has, when it isn't going by time
+     * @param  int|null  $maxArtistRun  The most songs in a row by the same artist, or null for no limit
      */
     public function __construct(
         public MixingRules $rules,
@@ -23,5 +24,6 @@ readonly class SetBrief
         public ?CanonicalTrack $end = null,
         public ?int $minutes = null,
         public ?int $songs = null,
+        public ?int $maxArtistRun = 1,
     ) {}
 }

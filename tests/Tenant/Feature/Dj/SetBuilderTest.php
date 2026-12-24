@@ -7,6 +7,7 @@ use App\Data\Dj\SetBrief;
 use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\TransitionRating;
+use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
 use App\Services\Dj\Mixing\SetBuilder;
 use App\Services\Dj\Mixing\TransitionRater;
@@ -14,7 +15,7 @@ use App\Services\Dj\Mixing\TransitionRater;
 /**
  * Songs with these BPMs and keys, by different artists and 200 seconds long, without saving them
  *
- * @param  list<array{0: float|null, 1: string|null, 2?: int, 3?: int}>  $songs  BPM, key, duration and artist ID
+ * @param  list<array{0: float|null, 1: string|null, 2?: int, 3?: string}>  $songs  BPM, key, duration and artist
  * @return list<CanonicalTrack>
  */
 function songsOf(array $songs): array
@@ -25,8 +26,7 @@ function songsOf(array $songs): array
         'bpm' => $song[0],
         'key' => $song[1],
         'duration' => $song[2] ?? 200,
-        'canonical_artist_id' => $song[3] ?? $index + 1,
-    ]), $songs, array_keys($songs));
+    ])->setRelation('artist', new CanonicalArtist(['name' => $song[3] ?? 'Artist '.($index + 1)])), $songs, array_keys($songs));
 }
 
 /**
@@ -154,14 +154,43 @@ test('earlier candidates are picked when they mix just as well', function () {
     expect(max(songIds(buildSet(new SetBrief(new MixingRules, candidates: $songs, songs: 10)))))->toBe(10);
 });
 
-test('the same artist isn\'t played twice in a row when it can be helped', function () {
-    $songs = songsOf([[120, '8A', 200, 1], [120, '8A', 200, 1], [120, '8A', 200, 2], [120, '8A', 200, 2]]);
-    $set = buildSet(new SetBrief(new MixingRules, mustPlay: $songs, songs: 4));
-    $artists = array_map(fn (CanonicalTrack $song) => $song->canonical_artist_id, $set->songs);
+test('an artist plays no more times in a row than asked for, counting collaborations', function (?int $max, int $longest) {
+    // Theirs are the best candidates, so only the limit breaks them up
+    $songs = songsOf([
+        ...array_fill(0, 6, [120, '8A', 200, 'J. Cole']),
+        [120, '8A', 200, 'J. Cole, Miguel'],
+        [120, '8A', 200, 'Tee Grizzley ft. J. Cole'],
+        ...array_fill(0, 12, [125, '8A', 200]),
+    ]);
+    $set = buildSet(new SetBrief(new MixingRules, mustPlay: array_slice($songs, 0, 8), candidates: $songs, songs: 18, maxArtistRun: $max));
+    $run = $longestRun = 0;
 
-    expect($artists[0])->not->toBe($artists[1])
-        ->and($artists[1])->not->toBe($artists[2])
-        ->and($artists[2])->not->toBe($artists[3]);
+    foreach ($set->songs as $song) {
+        $run = str_contains((string) $song->artist?->name, 'J. Cole') ? $run + 1 : 0;
+        $longestRun = max($longestRun, $run);
+    }
+
+    expect($set->songs)->toHaveCount(18)
+        ->and($longestRun)->toBeLessThanOrEqual($longest)
+        ->and($set->longestArtistRun)->toBe($longestRun);
+})->with([
+    'never twice' => [1, 1],
+    'up to three' => [3, 3],
+    'as many as fit' => [null, 8],
+]);
+
+test('a run of an artist is allowed when it mixes best', function () {
+    // Jumping between the two BPMs costs more than staying with an artist
+    $songs = songsOf([...array_fill(0, 3, [120, '8A', 200, 'J. Cole']), ...array_fill(0, 3, [126, '8A', 200, 'Drake'])]);
+
+    expect(buildSet(new SetBrief(new MixingRules, mustPlay: $songs, songs: 6, maxArtistRun: 3)))->longestArtistRun->toBe(3)
+        ->and(buildSet(new SetBrief(new MixingRules, mustPlay: $songs, songs: 6, maxArtistRun: 1)))->longestArtistRun->toBe(1);
+});
+
+test('a set of one artist is still made when the limit can\'t be kept', function () {
+    $songs = songsOf(array_fill(0, 5, [120, '8A', 200, 'J. Cole']));
+
+    expect(buildSet(new SetBrief(new MixingRules, candidates: $songs, songs: 5)))->songs->toHaveCount(5)->longestArtistRun->toBe(5);
 });
 
 test('it goes by the mixing rules it\'s given', function () {

@@ -16,6 +16,7 @@ readonly class BuiltSet
      * @param  list<int>  $mustPlayIds
      * @param  bool  $isShort  Whether the candidates ran out before the set was full
      * @param  bool  $isLong  Whether the must plays alone take longer than the set
+     * @param  int  $longestArtistRun  The most songs in a row by the same artist
      */
     public function __construct(
         public array $songs,
@@ -24,6 +25,7 @@ readonly class BuiltSet
         public array $mustPlayIds,
         public bool $isShort,
         public bool $isLong,
+        public int $longestArtistRun,
     ) {}
 
     /**

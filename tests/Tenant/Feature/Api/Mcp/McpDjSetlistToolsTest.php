@@ -11,6 +11,7 @@ use App\Models\Dj\Gig;
 use App\Models\Dj\GuestPass;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 use App\Models\McpAuditLog;
@@ -261,6 +262,48 @@ test('songs and past gigs can be left out of a set, but never its must plays', f
     expect($everything['song_count'])->toBe(6)
         ->and(array_column($without['songs'], 'song_id'))->toEqualCanonicalizing([$songs[0]->id, $songs[3]->id, $songs[4]->id, $songs[5]->id])
         ->and($without['warnings'])->toBe([__('mcp.build_setlist.short')]);
+});
+
+test('a set of one artist is made from their songs, with collaborations', function () {
+    $byArtist = fn (string $name, int $count = 1, array $attributes = []) => CanonicalTrack::factory()->count($count)
+        ->for(CanonicalArtist::factory()->state(['name' => $name]), 'artist')
+        ->has(LibraryTrack::factory())
+        ->create(['bpm' => 90, 'key' => '8A', ...$attributes]);
+    $own = $byArtist('J. Cole', 3);
+    $featured = $byArtist('Tee Grizzley ft. J. Cole');
+    $byArtist('James Cole');
+    $byArtist('Drake', 3);
+    $byArtist('J. Cole', 1, ['title' => 'Intro', 'hidden_from_requests_at' => now()]);
+    CanonicalTrack::factory()->for($own[0]->artist, 'artist')->create(['title' => 'No longer in a library']);
+    HistoryPlay::factory()->count(2)->create(['library_track_id' => $featured[0]->libraryTracks()->sole()->id]);
+
+    $set = setlistCall($this, 'build_setlist', ['artists' => ['j cole'], 'song_count' => 4, 'save_as' => ['name' => 'J. Cole Only']])['structuredContent'];
+    $played = setlistCall($this, 'build_setlist', ['artists' => ['J. Cole'], 'song_count' => 2])['structuredContent'];
+    $limited = setlistCall($this, 'build_setlist', ['artists' => ['J. Cole'], 'song_count' => 4, 'max_same_artist_in_a_row' => 2])['structuredContent'];
+    $unknown = setlistCall($this, 'build_setlist', ['artists' => ['J. Coal'], 'song_count' => 4]);
+
+    expect(array_column($set['songs'], 'song_id'))->toEqualCanonicalizing([...$own->modelKeys(), $featured[0]->id])
+        ->and($set['warnings'])->toBe([])
+        ->and($set['saved_as']['name'])->toBe('J. Cole Only')
+        // The most played is first in line
+        ->and(array_column($played['songs'], 'song_id'))->toContain($featured[0]->id)
+        ->and($limited['warnings'])->toBe([__('mcp.build_setlist.artist_run', ['count' => 4])])
+        ->and($unknown['isError'])->toBeTrue()
+        ->and($unknown['content'][0]['text'])->toContain('J. Coal');
+});
+
+test('how many times in a row an artist can play is up to the DJ', function () {
+    $cole = CanonicalTrack::factory()->count(3)->for(CanonicalArtist::factory()->state(['name' => 'J. Cole']), 'artist')->create(['bpm' => 90, 'key' => '8A']);
+    $drake = CanonicalTrack::factory()->count(3)->for(CanonicalArtist::factory()->state(['name' => 'Drake']), 'artist')->create(['bpm' => 95, 'key' => '8A']);
+    $brief = ['must_play' => [...$cole->modelKeys(), ...$drake->modelKeys()], 'song_count' => 6];
+    $order = fn (array $change) => array_column(setlistCall($this, 'build_setlist', [...$brief, ...$change])['structuredContent']['songs'], 'artist');
+
+    $usual = $order([]);
+    $runs = $order(['max_same_artist_in_a_row' => 3]);
+
+    expect($usual)->toBeIn([['J. Cole', 'Drake', 'J. Cole', 'Drake', 'J. Cole', 'Drake'], ['Drake', 'J. Cole', 'Drake', 'J. Cole', 'Drake', 'J. Cole']])
+        ->and($runs)->toBeIn([['J. Cole', 'J. Cole', 'J. Cole', 'Drake', 'Drake', 'Drake'], ['Drake', 'Drake', 'Drake', 'J. Cole', 'J. Cole', 'J. Cole']])
+        ->and($order(['max_same_artist_in_a_row' => null]))->toBe($runs);
 });
 
 test('a set needs known songs and one length', function (array $change) {

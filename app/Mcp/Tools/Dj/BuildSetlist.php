@@ -18,6 +18,7 @@ use App\Models\Dj\Gig;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\SongList;
 use App\Models\User;
+use App\Services\Dj\Matching\ArtistCredits;
 use App\Services\Dj\Mixing\SetBuilder;
 use App\Services\Dj\SongLists;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -37,14 +38,19 @@ class BuildSetlist extends McpTool
 
     protected const int MAX_SONGS = 150;
 
+    /** How many songs in a row an artist can have, unless asked for */
+    protected const int ARTIST_RUN = 1;
+
     protected string $name = 'build_setlist';
 
-    protected string $description = 'Picks and orders songs into a set that mixes well by BPM and key. Give it the songs that must be in it, optionally the ones it starts and ends with, and plenty of candidates that suit the brief (3 or more for each one needed), best first. It fills the time or number of songs you ask for, counting only how much of each song is played. Without save_as nothing is saved, so you can try different candidates or mixing rules; with it, the set is saved as a new private setlist.';
+    protected string $description = 'Picks and orders songs into a set that mixes well by BPM and key. Give it the songs that must be in it, optionally the ones it starts and ends with, and plenty of candidates that suit the brief (3 or more for each one needed), best first. Or give it artists, for a set of only their songs, e.g. all J. Cole. It fills the time or number of songs you ask for, counting only how much of each song is played. Without save_as nothing is saved, so you can try different candidates or mixing rules; with it, the set is saved as a new private setlist.';
 
     public function schema(JsonSchema $schema): array
     {
         return [
             'candidates' => $schema->array()->items($schema->integer())->max(self::MAX_CANDIDATES)->description('Song ids from search_songs to pick from, best first'),
+            'artists' => $schema->array()->items($schema->string()->max(255))->max(10)->description('Artist names, e.g. ["J. Cole"]: all their songs become candidates, with collaborations, most played first. Leave out candidates for a set of only them.'),
+            'max_same_artist_in_a_row' => $schema->integer()->min(1)->max(self::MAX_SONGS)->nullable()->description('How many songs in a row can be by the same artist, collaborations included. 1 unless sent, or no limit when artists is sent. Send e.g. 3 when the DJ likes a run of an artist, or null for no limit.'),
             'must_play' => $schema->array()->items($schema->integer())->max(self::MAX_SONGS)->description('Song ids that are always in the set, wherever they fit best'),
             'start_song_id' => $schema->integer()->description('The song it starts with'),
             'end_song_id' => $schema->integer()->description('The song it ends with'),
@@ -76,6 +82,9 @@ class BuildSetlist extends McpTool
         $validated = $request->validate([
             'candidates' => ['sometimes', 'array', 'list', 'max:'.self::MAX_CANDIDATES],
             'candidates.*' => ['integer'],
+            'artists' => ['sometimes', 'array', 'list', 'max:10'],
+            'artists.*' => ['required', 'string', 'max:255'],
+            'max_same_artist_in_a_row' => ['sometimes', 'nullable', 'integer', 'between:1,'.self::MAX_SONGS],
             'must_play' => ['sometimes', 'array', 'list', 'max:'.self::MAX_SONGS],
             'must_play.*' => ['integer'],
             'start_song_id' => ['nullable', 'integer'],
@@ -96,7 +105,11 @@ class BuildSetlist extends McpTool
 
         $rules = $this->mixingRulesFrom($validated['mixing_rules'] ?? [], new SongList(['kind' => SongListKind::Setlist]), $user);
         $excluded = [...$validated['exclude_song_ids'] ?? [], ...$this->playedAt($validated['exclude_gig_ids'] ?? [])];
-        $candidateIds = array_values(array_diff($validated['candidates'] ?? [], $excluded));
+        $artists = array_values($validated['artists'] ?? []);
+        $candidateIds = array_slice(array_values(array_diff([...$validated['candidates'] ?? [], ...$this->songsBy($artists)], $excluded)), 0, self::MAX_CANDIDATES);
+        $maxArtistRun = array_key_exists('max_same_artist_in_a_row', $validated)
+            ? $validated['max_same_artist_in_a_row']
+            : ($artists === [] ? self::ARTIST_RUN : null);
         $mustPlayIds = $validated['must_play'] ?? [];
         $startId = $validated['start_song_id'] ?? null;
         $endId = $validated['end_song_id'] ?? null;
@@ -110,6 +123,7 @@ class BuildSetlist extends McpTool
             end: $endId === null ? null : $songs[(int) $endId],
             minutes: isset($validated['minutes']) ? (int) $validated['minutes'] : null,
             songs: isset($validated['song_count']) ? (int) $validated['song_count'] : null,
+            maxArtistRun: $maxArtistRun === null ? null : (int) $maxArtistRun,
         );
         $set = app(SetBuilder::class)->build($brief);
         $setlist = null;
@@ -129,6 +143,7 @@ class BuildSetlist extends McpTool
             'warnings' => array_values(array_filter([
                 $set->isShort ? __('mcp.build_setlist.short') : null,
                 $set->isLong ? __('mcp.build_setlist.long') : null,
+                $maxArtistRun !== null && $set->longestArtistRun > $maxArtistRun ? __('mcp.build_setlist.artist_run', ['count' => $set->longestArtistRun]) : null,
             ])),
             'counts' => collect(TransitionRating::cases())->mapWithKeys(fn (TransitionRating $rating) => [
                 $rating->value => count(array_filter($set->mixes, fn ($mix) => $mix->rating === $rating)),
@@ -157,6 +172,33 @@ class BuildSetlist extends McpTool
         }
 
         return $songs;
+    }
+
+    /**
+     * Each artist's songs, most played first, taking turns so none is crowded out
+     *
+     * @param  list<string>  $artists
+     * @return list<int>
+     */
+    protected function songsBy(array $artists): array
+    {
+        $ranked = [];
+
+        foreach ($artists as $artist) {
+            $ids = app(ArtistCredits::class)->songsBy($artist)->modelKeys();
+
+            if ($ids === []) {
+                throw new ToolRefused(__('mcp.build_setlist.unknown_artist', ['name' => $artist]));
+            }
+
+            foreach ($ids as $rank => $id) {
+                $ranked[$rank][] = $id;
+            }
+        }
+
+        ksort($ranked);
+
+        return array_values(array_unique(array_merge(...$ranked)));
     }
 
     /**

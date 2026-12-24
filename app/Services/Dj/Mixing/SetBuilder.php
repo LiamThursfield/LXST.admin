@@ -10,6 +10,7 @@ use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\TempoMatch;
 use App\Models\Dj\CanonicalTrack;
+use App\Services\Dj\Matching\ArtistCredits;
 
 /**
  * Picks and orders songs for a set, so each mixes into the next as well as it can.
@@ -17,7 +18,7 @@ use App\Models\Dj\CanonicalTrack;
  * It's a beam search: it builds many part-made sets side by side, a song at a time, and keeps only
  * the most promising ones at each step. The same brief always gives the same set.
  *
- * @phpstan-type PartSet array{path: list<int>, used: array<int, true>, hash: int, shift: int, size: float, cost: float, musts: list<int>, mustSize: float}
+ * @phpstan-type PartSet array{path: list<int>, used: array<int, true>, hash: int, shift: int, runs: array<int, int>, size: float, cost: float, musts: list<int>, mustSize: float}
  */
 class SetBuilder
 {
@@ -26,6 +27,9 @@ class SetBuilder
 
     /** How many of those can end on the same song, so they stay different from each other */
     protected const int PER_SONG = 4;
+
+    /** What it costs to play an artist more times in a row than asked for: only breaking a BPM rule is worse */
+    protected const float ARTIST_RUN = 9.0;
 
     /** What it costs that a BPM or key isn't known */
     protected const float UNKNOWN = 3.0;
@@ -47,7 +51,7 @@ class SetBuilder
     /** @var list<MusicalKey|null> */
     protected array $keys = [];
 
-    /** @var list<int|null> */
+    /** @var list<list<int>> A number for each name in the song's artist credit */
     protected array $artists = [];
 
     /** @var array<int, float> What each pair of songs costs, leaving out their keys */
@@ -66,7 +70,9 @@ class SetBuilder
 
     protected int $mustCount = 0;
 
-    public function __construct(protected TransitionRater $rater) {}
+    protected ?int $maxArtistRun = 1;
+
+    public function __construct(protected TransitionRater $rater, protected ArtistCredits $credits) {}
 
     public function build(SetBrief $brief): BuiltSet
     {
@@ -84,6 +90,13 @@ class SetBuilder
 
         $size = array_sum(array_map(fn (int $index) => $this->sizes[$index], $path));
         $wanted = $this->mustPlay($brief);
+        $runs = [];
+        $longestRun = 0;
+
+        foreach ($path as $index) {
+            $runs = $this->runs($runs, $index);
+            $longestRun = max($longestRun, 0, ...$runs);
+        }
 
         return new BuiltSet(
             songs: $songs,
@@ -92,6 +105,7 @@ class SetBuilder
             mustPlayIds: array_map(fn (CanonicalTrack $song) => $song->id, $wanted),
             isShort: $this->target - $size >= $this->typicalSize / 2,
             isLong: count($path) === count($wanted) && $size - $this->target >= $this->typicalSize / 2,
+            longestArtistRun: $longestRun,
         );
     }
 
@@ -133,7 +147,8 @@ class SetBuilder
 
         $this->bpms = array_map(fn (CanonicalTrack $song) => $this->rater->bpm($song), $this->songs);
         $this->keys = array_map(fn (CanonicalTrack $song) => $song->key, $this->songs);
-        $this->artists = array_map(fn (CanonicalTrack $song) => $song->canonical_artist_id, $this->songs);
+        $this->artists = $this->artistNumbers();
+        $this->maxArtistRun = $brief->maxArtistRun;
 
         $byTime = $brief->minutes !== null;
         $this->target = (float) ($byTime ? $brief->minutes * 60 : (int) $brief->songs);
@@ -154,7 +169,7 @@ class SetBuilder
     protected function search(SetBrief $brief): array
     {
         $musts = array_values(array_filter(range(0, max(0, $this->mustCount - 1)), fn (int $index) => $index < $this->mustCount && $index !== $this->end));
-        $empty = ['path' => [], 'used' => [], 'hash' => 0, 'shift' => 0, 'size' => 0.0, 'cost' => 0.0, 'musts' => $musts, 'mustSize' => (float) array_sum(array_map(fn (int $index) => $this->sizes[$index], $musts))];
+        $empty = ['path' => [], 'used' => [], 'hash' => 0, 'shift' => 0, 'runs' => [], 'size' => 0.0, 'cost' => 0.0, 'musts' => $musts, 'mustSize' => (float) array_sum(array_map(fn (int $index) => $this->sizes[$index], $musts))];
 
         $beam = $brief->start === null
             ? [$empty]
@@ -231,7 +246,51 @@ class SetBuilder
 
         [$cost, $shift] = $this->mixCost($last, $next, $set['shift']);
 
+        if ($this->maxArtistRun !== null) {
+            foreach ($this->artists[$next] as $artist) {
+                if (($set['runs'][$artist] ?? 0) >= $this->maxArtistRun) {
+                    $cost += self::ARTIST_RUN;
+
+                    break;
+                }
+            }
+        }
+
         return [$cost + $this->picks[$next], $shift];
+    }
+
+    /**
+     * How many songs in a row each of the song's artists has played, once it's been played
+     *
+     * @param  array<int, int>  $before  The same for the song before it
+     * @return array<int, int>
+     */
+    protected function runs(array $before, int $next): array
+    {
+        $runs = [];
+
+        foreach ($this->artists[$next] as $artist) {
+            $runs[$artist] = ($before[$artist] ?? 0) + 1;
+        }
+
+        return $runs;
+    }
+
+    /**
+     * @return list<list<int>>
+     */
+    protected function artistNumbers(): array
+    {
+        $numbers = [];
+        $artists = [];
+
+        foreach ($this->songs as $song) {
+            $artists[] = array_map(function (string $name) use (&$numbers): int {
+                return $numbers[$name] ??= count($numbers);
+            }, $this->credits->names($song->artist?->name));
+        }
+
+        return $artists;
     }
 
     /**
@@ -280,7 +339,7 @@ class SetBuilder
         foreach (array_keys($leading) as $index) {
             [$place, $next, $cost, $shift] = $options[$index];
             // The same songs in another order, ending the same way: the first is the better one
-            $key = ($beam[$place]['hash'] ^ $this->hash($next)).'|'.$next.'|'.$shift;
+            $key = ($beam[$place]['hash'] ^ $this->hash($next)).'|'.$next.'|'.$shift.'|'.implode(',', $this->runs($beam[$place]['runs'], $next));
 
             if (isset($seen[$key]) || ($perSong[$next] ?? 0) >= self::PER_SONG) {
                 continue;
@@ -349,6 +408,7 @@ class SetBuilder
         $set['used'][$next] = true;
         $set['hash'] ^= $this->hash($next);
         $set['shift'] = $shift;
+        $set['runs'] = $this->runs($set['runs'], $next);
         $set['size'] += $this->sizes[$next];
         $set['cost'] += $cost;
 
@@ -396,19 +456,16 @@ class SetBuilder
 
     protected function pairCost(int $from, int $to): float
     {
-        // The same artist twice in a row
-        $cost = $this->artists[$from] !== null && $this->artists[$from] === $this->artists[$to] ? 1.5 : 0.0;
         [$tempo, $bpmChange] = $this->rater->tempo($this->bpms[$from], $this->bpms[$to], $this->rules);
 
         if ($tempo === null || $bpmChange === null) {
-            return $cost + self::UNKNOWN;
+            return self::UNKNOWN;
         }
 
         $change = abs($bpmChange);
         $limit = $this->rules->max_bpm_change;
 
-        return $cost
-            + 0.4 * min(1.0, $change / $limit)
+        return 0.4 * min(1.0, $change / $limit)
             + ($change > $limit ? 12 + ($change - $limit) / 2 : 0)
             + ($tempo === TempoMatch::Same ? 0 : 1.5);
     }
