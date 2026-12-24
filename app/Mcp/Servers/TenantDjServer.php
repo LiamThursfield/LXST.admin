@@ -110,6 +110,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Setlists made here are private. A person makes one public in the admin, for the gig's guests to see; songs added to a public setlist show to them straight away.
     - Guests with a guest pass can add songs too. Only a person can remove those, so change their type instead if they shouldn't be played.
     - build_setlist picks and orders songs into a set that mixes well, from the songs that must be in it and plenty of candidates (search_songs), for a length in minutes or a number of songs. It only knows BPM, key and length, so the candidates are where the vibe comes from. For a set of one artist, send artists instead; to allow a run of an artist's songs, send max_same_artist_in_a_row. Try it without save_as first, then save the one the DJ likes.
+    - Some songs have several copies in the library, e.g. an intro edit as a file and the original on TIDAL. search_songs lists them with how often each is played: choose the one that suits the set with copies in build_setlist, or library_track_id elsewhere. It's the one exported to Rekordbox; without a choice, the most played is.
     - duplicate_setlist copies a setlist as a starting point, e.g. for a repeat booking.
     - A setlist's songs are in running order. check_setlist rates how well each mixes into the next by BPM and key, under the setlist's mixing rules, which update_setlist changes. reorder_setlist changes the order.
 

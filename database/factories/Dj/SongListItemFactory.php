@@ -4,6 +4,7 @@ namespace Database\Factories\Dj;
 
 use App\Enums\Dj\SetlistSongType;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -31,6 +32,14 @@ class SongListItemFactory extends Factory
             'position' => 0,
             'note' => null,
         ];
+    }
+
+    /**
+     * A song with this copy of it chosen
+     */
+    public function withCopy(LibraryTrack $track): static
+    {
+        return $this->state(fn () => ['canonical_track_id' => $track->canonical_track_id, 'library_track_id' => $track->id]);
     }
 
     public function custom(string $artist, ?string $title = null): static

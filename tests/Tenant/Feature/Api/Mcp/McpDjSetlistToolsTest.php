@@ -334,3 +334,33 @@ test('asking for a share of each song replaces a set play time', function () {
     setlistCall($this, 'update_setlist', ['id' => $setlist->id, 'mixing_rules' => ['play_percent' => 50]]);
     expect($setlist->fresh()->mixingRules())->play_seconds->toBeNull()->play_percent->toBe(50);
 });
+
+test('an assistant chooses which copy of a song a setlist uses', function () {
+    $song = CanonicalTrack::factory()->create(['title' => 'Humble']);
+    $original = LibraryTrack::factory()->streamed()->create(['canonical_track_id' => $song->id, 'title' => 'Humble', 'play_count' => 2]);
+    $intro = LibraryTrack::factory()->create(['library_id' => $original->library_id, 'canonical_track_id' => $song->id, 'title' => 'Humble (Intro)', 'play_count' => 9]);
+    $other = LibraryTrack::factory()->for(CanonicalTrack::factory(), 'canonicalTrack')->create();
+    $matching = mcpToken($this->user, [ApiTokenAbility::McpDjMatching]);
+
+    $found = setlistCall($this, 'search_songs', ['search' => 'Humble'], $matching)['structuredContent']['songs'][0];
+    expect($found['play_count'])->toBe(11)
+        ->and(array_column($found['copies'], 'id'))->toBe([$intro->id, $original->id])
+        ->and(array_column($found['copies'], 'service'))->toBe([null, 'Tidal']);
+
+    $build = ['must_play' => [$song->id], 'song_count' => 2, 'save_as' => ['name' => 'Copies']];
+    $refused = setlistCall($this, 'build_setlist', [...$build, 'copies' => [['song_id' => $song->id, 'library_track_id' => $other->id]]]);
+    expect($refused['isError'])->toBeTrue()->and(SongList::query()->exists())->toBeFalse();
+
+    $built = setlistCall($this, 'build_setlist', [...$build, 'copies' => [['song_id' => $song->id, 'library_track_id' => $original->id]]]);
+    $item = SongListItem::query()->sole();
+    expect($built['structuredContent']['songs'][0]['library_track_id'])->toBe($original->id)
+        ->and($item->library_track_id)->toBe($original->id);
+
+    $change = ['setlist_id' => $item->song_list_id, 'item_id' => $item->id];
+    expect(setlistCall($this, 'update_setlist_item', [...$change, 'library_track_id' => $other->id])['isError'])->toBeTrue();
+    $changed = setlistCall($this, 'update_setlist_item', [...$change, 'library_track_id' => $intro->id]);
+    expect($changed['structuredContent']['setlist']['songs'][0]['library_track_id'])->toBe($intro->id);
+
+    setlistCall($this, 'add_to_setlist', ['setlist_id' => $item->song_list_id, 'song_id' => $song->id, 'library_track_id' => $original->id, 'type' => 'maybe']);
+    expect(SongListItem::query()->latest('id')->first()->library_track_id)->toBe($original->id);
+});

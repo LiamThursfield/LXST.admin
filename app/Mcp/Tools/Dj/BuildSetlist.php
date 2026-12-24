@@ -15,11 +15,13 @@ use App\Mcp\Tools\Dj\Concerns\IsSetlistTool;
 use App\Mcp\Tools\McpTool;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\User;
 use App\Services\Dj\Matching\ArtistCredits;
 use App\Services\Dj\Mixing\SetBuilder;
 use App\Services\Dj\Mixing\SongPicker;
+use App\Services\Dj\SongCopies;
 use App\Services\Dj\SongLists;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
@@ -43,6 +45,10 @@ class BuildSetlist extends McpTool
             'artists' => $schema->array()->items($schema->string()->max(255))->max(10)->description('Artist names, e.g. ["J. Cole"]: all their songs become candidates, with collaborations, most played first. Leave out candidates for a set of only them.'),
             'max_same_artist_in_a_row' => $schema->integer()->min(1)->max(SetBrief::MAX_SONGS)->nullable()->description('How many songs in a row can be by the same artist, collaborations included. '.SetBrief::ARTIST_RUN.' unless sent, or no limit when artists is sent. Send more when the DJ wants a longer run of an artist, 1 for never back to back, or null for no limit.'),
             'must_play' => $schema->array()->items($schema->integer())->max(SetBrief::MAX_SONGS)->description('Song ids that are always in the set, wherever they fit best'),
+            'copies' => $schema->array()->items($schema->object([
+                'song_id' => $schema->integer()->required(),
+                'library_track_id' => $schema->integer()->required(),
+            ]))->max(SongPicker::MAX_CANDIDATES)->description('Which copy to use of songs that have several, from their copies in search_songs. It\'s saved with the set, for exporting to Rekordbox. Others use the most played.'),
             'start_song_id' => $schema->integer()->description('The song it starts with'),
             'end_song_id' => $schema->integer()->description('The song it ends with'),
             'minutes' => $schema->integer()->min(SetBrief::MIN_MINUTES)->max(SetBrief::MAX_MINUTES)->description('How long the set is. Give this or song_count.'),
@@ -78,6 +84,9 @@ class BuildSetlist extends McpTool
             'max_same_artist_in_a_row' => ['sometimes', 'nullable', 'integer', 'between:1,'.SetBrief::MAX_SONGS],
             'must_play' => ['sometimes', 'array', 'list', 'max:'.SetBrief::MAX_SONGS],
             'must_play.*' => ['integer'],
+            'copies' => ['sometimes', 'array', 'list', 'max:'.SongPicker::MAX_CANDIDATES],
+            'copies.*.song_id' => ['required', 'integer', 'distinct'],
+            'copies.*.library_track_id' => ['required', 'integer'],
             'start_song_id' => ['nullable', 'integer'],
             'end_song_id' => ['nullable', 'integer', 'different:start_song_id'],
             'minutes' => ['nullable', 'required_without:song_count', 'prohibits:song_count', 'integer', 'between:'.SetBrief::MIN_MINUTES.','.SetBrief::MAX_MINUTES],
@@ -104,6 +113,7 @@ class BuildSetlist extends McpTool
         $mustPlayIds = $validated['must_play'] ?? [];
         $startId = $validated['start_song_id'] ?? null;
         $endId = $validated['end_song_id'] ?? null;
+        $copies = $this->copies($validated['copies'] ?? []);
         $songs = $this->songs(array_values(array_filter([...$candidateIds, ...$mustPlayIds, $startId, $endId])));
 
         $brief = new SetBrief(
@@ -121,7 +131,7 @@ class BuildSetlist extends McpTool
 
         if ($saveAs !== null) {
             $gig = isset($saveAs['gig_id']) ? Gig::query()->find((int) $saveAs['gig_id']) : null;
-            $setlist = app(SongLists::class)->saveSet($set, $saveAs['name'], $rules, $gig, $saveAs['description'] ?? null, $user);
+            $setlist = app(SongLists::class)->saveSet($set, $saveAs['name'], $rules, $gig, $saveAs['description'] ?? null, $user, $copies);
             $call->target('setlist', $setlist);
             $call->changed(null, ['name' => $setlist->name, 'gig_id' => $setlist->gig_id, 'songs' => count($set->songs)]);
         }
@@ -139,7 +149,7 @@ class BuildSetlist extends McpTool
             'counts' => collect(TransitionRating::cases())->mapWithKeys(fn (TransitionRating $rating) => [
                 $rating->value => count(array_filter($set->mixes, fn ($mix) => $mix->rating === $rating)),
             ])->all(),
-            'songs' => $this->runningOrder($set),
+            'songs' => $this->runningOrder($set, $copies),
         ]);
     }
 
@@ -193,9 +203,29 @@ class BuildSetlist extends McpTool
     }
 
     /**
+     * The library track to use for each song, refusing any that isn't a copy of its song
+     *
+     * @param  list<array{song_id: int|string, library_track_id: int|string}>  $chosen
+     * @return array<int, int> By song ID
+     */
+    protected function copies(array $chosen): array
+    {
+        $chosen = array_column($chosen, 'library_track_id', 'song_id');
+        $valid = array_map(fn (LibraryTrack $track) => $track->id, app(SongCopies::class)->valid($chosen));
+        $wrong = array_diff_key($chosen, $valid);
+
+        if ($wrong !== []) {
+            throw new ToolRefused(__('mcp.build_setlist.unknown_copies', ['ids' => implode(', ', array_keys($wrong))]));
+        }
+
+        return $valid;
+    }
+
+    /**
+     * @param  array<int, int>  $copies  The library track chosen for a song, by song ID
      * @return list<array<string, mixed>>
      */
-    protected function runningOrder(BuiltSet $set): array
+    protected function runningOrder(BuiltSet $set, array $copies): array
     {
         $startsAt = 0;
         $order = [];
@@ -203,6 +233,7 @@ class BuildSetlist extends McpTool
         foreach ($set->songs as $index => $song) {
             $order[] = [
                 'song_id' => $song->id,
+                'library_track_id' => $copies[$song->id] ?? null,
                 'title' => $song->title,
                 'artist' => $song->artist?->name,
                 'bpm' => $song->bpm === null ? null : (float) $song->bpm,

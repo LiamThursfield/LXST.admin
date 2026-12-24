@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $song_list_id
  * @property int|null $canonical_track_id
+ * @property int|null $library_track_id The copy of the song to use, or null for the most played
  * @property string|null $custom_artist
  * @property string|null $custom_title
  * @property SetlistSongType|null $type Null on requests
@@ -56,6 +57,7 @@ class SongListItem extends Model
     protected $fillable = [
         'song_list_id',
         'canonical_track_id',
+        'library_track_id',
         'custom_artist',
         'custom_title',
         'type',

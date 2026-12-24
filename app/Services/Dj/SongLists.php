@@ -65,10 +65,12 @@ class SongLists
     /**
      * Saves a built set as a new private setlist, with its songs in running order: must plays as
      * they are, and the songs picked to go with them as maybes
+     *
+     * @param  array<int, int>  $copies  The library track to use for a song, by song ID
      */
-    public function saveSet(BuiltSet $set, string $name, MixingRules $rules, ?Gig $gig = null, ?string $description = null, ?User $user = null): SongList
+    public function saveSet(BuiltSet $set, string $name, MixingRules $rules, ?Gig $gig = null, ?string $description = null, ?User $user = null, array $copies = []): SongList
     {
-        return DB::transaction(function () use ($set, $name, $rules, $gig, $description, $user): SongList {
+        return DB::transaction(function () use ($set, $name, $rules, $gig, $description, $user, $copies): SongList {
             $list = SongList::query()->create([
                 'gig_id' => $gig?->id,
                 'kind' => SongListKind::Setlist,
@@ -80,6 +82,7 @@ class SongLists
 
             $this->addMany($list, array_map(fn (CanonicalTrack $song) => [
                 'canonical_track_id' => $song->id,
+                'library_track_id' => $copies[$song->id] ?? null,
                 'type' => $set->isMustPlay($song) ? SetlistSongType::MustPlay : SetlistSongType::Maybe,
             ], $set->songs), $user);
 
@@ -95,10 +98,11 @@ class SongLists
      * @param  list<int>  $songIds  In running order
      * @param  list<int>  $mustPlayIds
      * @param  list<int>  $removeItemIds
+     * @param  array<int, int>  $copies  The library track to use for a song, by song ID. Others keep theirs.
      */
-    public function applySet(SongList $list, array $songIds, array $mustPlayIds, MixingRules $rules, array $removeItemIds = [], ?User $user = null): void
+    public function applySet(SongList $list, array $songIds, array $mustPlayIds, MixingRules $rules, array $removeItemIds = [], ?User $user = null, array $copies = []): void
     {
-        DB::transaction(function () use ($list, $songIds, $mustPlayIds, $rules, $removeItemIds, $user): void {
+        DB::transaction(function () use ($list, $songIds, $mustPlayIds, $rules, $removeItemIds, $user, $copies): void {
             $planned = fn () => SongListItem::query()
                 ->where('song_list_id', $list->id)
                 ->whereNot('type', SetlistSongType::DoNotPlay);
@@ -115,10 +119,14 @@ class SongLists
                 if ($item === null) {
                     $item = $this->add($list, [
                         'canonical_track_id' => $songId,
+                        'library_track_id' => $copies[$songId] ?? null,
                         'type' => $isMustPlay ? SetlistSongType::MustPlay : SetlistSongType::Maybe,
                     ], $user);
-                } elseif ($isMustPlay) {
-                    $item->update(['type' => SetlistSongType::MustPlay]);
+                } else {
+                    $item->update([
+                        ...($isMustPlay ? ['type' => SetlistSongType::MustPlay] : []),
+                        ...(isset($copies[$songId]) ? ['library_track_id' => $copies[$songId]] : []),
+                    ]);
                 }
 
                 $order[] = $item->id;
@@ -165,6 +173,7 @@ class SongLists
             foreach ($list->items as $item) {
                 $copy->items()->create([
                     'canonical_track_id' => $item->canonical_track_id,
+                    'library_track_id' => $item->library_track_id,
                     'custom_artist' => $item->custom_artist,
                     'custom_title' => $item->custom_title,
                     'type' => $item->type,

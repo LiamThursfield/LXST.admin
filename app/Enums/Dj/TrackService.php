@@ -18,6 +18,14 @@ enum TrackService: string
     case SoundCloud = 'soundcloud';
 
     /**
+     * Whether Rekordbox puts the service's tracks in its XML. It leaves Spotify's out.
+     */
+    public function isInRekordboxXml(): bool
+    {
+        return $this !== self::Spotify;
+    }
+
+    /**
      * The service and its track ID, from a Rekordbox location, or null for a local file
      *
      * @return array{0: self, 1: string}|null

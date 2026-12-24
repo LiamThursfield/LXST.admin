@@ -103,6 +103,19 @@ function toggle(id: number, isKept: boolean) {
                                         .join(' · ')
                                 }}
                             </p>
+                            <p v-if="song.copy" class="text-muted text-xs">
+                                {{
+                                    trans('dj.setlists.builder.result.copy', {
+                                        title: [
+                                            song.copy.title,
+                                            song.copy.service ??
+                                                trans(
+                                                    'dj.setlists.copies.file',
+                                                ),
+                                        ].join(' · '),
+                                    })
+                                }}
+                            </p>
                         </div>
                         <UBadge
                             v-if="song.is_must_play"

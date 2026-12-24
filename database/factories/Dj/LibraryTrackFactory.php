@@ -3,6 +3,7 @@
 namespace Database\Factories\Dj;
 
 use App\Enums\Dj\MusicalKey;
+use App\Enums\Dj\TrackService;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryTrack;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -30,7 +31,20 @@ class LibraryTrackFactory extends Factory
             'bpm' => fake()->randomFloat(2, 70, 180),
             'duration' => fake()->numberBetween(120, 480),
             'key' => fake()->randomElement(MusicalKey::cases()),
+            'location' => fn (array $attributes) => "/Music/{$attributes['title']}.mp3",
         ];
+    }
+
+    /**
+     * Streamed from a service, rather than a file
+     */
+    public function streamed(TrackService $service = TrackService::Tidal): static
+    {
+        return $this->state(function () use ($service): array {
+            $id = (string) fake()->unique()->numberBetween(1_000_000, 9_999_999);
+
+            return ['service' => $service, 'service_track_id' => $id, 'location' => $service === TrackService::Spotify ? "spotify:track:{$id}" : "{$service->value}:tracks:{$id}"];
+        });
     }
 
     /**

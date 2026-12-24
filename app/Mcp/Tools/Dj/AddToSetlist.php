@@ -47,6 +47,7 @@ class AddToSetlist extends McpTool
     {
         return [
             'song_id' => $schema->integer()->description('A song from the library'),
+            'library_track_id' => $schema->integer()->description('Which copy of it to use, when it has several: a library_track_id from its copies in search_songs. Left out, the most played is used.'),
             'custom_artist' => $schema->string()->max(255)->description('For a song not in the library, instead of song_id'),
             'custom_title' => $schema->string()->max(255),
             'type' => $schema->string()->enum(array_column(SetlistSongType::cases(), 'value'))->description('Always needed for each song'),
@@ -99,7 +100,7 @@ class AddToSetlist extends McpTool
         try {
             return AdminRequest::validate(SetlistItemStoreRequest::class, [
                 'canonical_track_id' => $song['song_id'] ?? null,
-                ...Arr::only($song, ['custom_artist', 'custom_title', 'type', 'note']),
+                ...Arr::only($song, ['library_track_id', 'custom_artist', 'custom_title', 'type', 'note']),
             ], $user, ['setlist' => $setlist])->itemAttributes();
         } catch (ValidationException $exception) {
             throw $index === null ? $exception : ValidationException::withMessages([
