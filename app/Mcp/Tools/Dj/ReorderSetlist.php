@@ -22,7 +22,7 @@ class ReorderSetlist extends McpTool
 
     protected string $name = 'reorder_setlist';
 
-    protected string $description = 'Puts a setlist\'s songs in the order given, by their ids from get_setlist. Songs left out keep their order, after the ones given.';
+    protected string $description = 'Puts a setlist\'s songs in the order given, by their ids from get_setlist. Songs left out keep their order, after the ones given. The order is the running order, which check_setlist rates.';
 
     public function schema(JsonSchema $schema): array
     {

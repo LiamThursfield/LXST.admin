@@ -2,6 +2,7 @@
 
 namespace App\Models\Dj;
 
+use App\Data\Dj\MixingRules;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use Carbon\CarbonImmutable;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string|null $description
  * @property SongListVisibility $visibility
+ * @property MixingRules|null $mixing_rules How the songs should mix, or null for the defaults
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Gig|null $gig
@@ -46,6 +48,7 @@ class SongList extends Model
         'name',
         'description',
         'visibility',
+        'mixing_rules',
     ];
 
     /**
@@ -66,6 +69,7 @@ class SongList extends Model
         return [
             'kind' => SongListKind::class,
             'visibility' => SongListVisibility::class,
+            'mixing_rules' => MixingRules::class,
         ];
     }
 
@@ -93,6 +97,11 @@ class SongList extends Model
     public function guestPasses(): HasMany
     {
         return $this->hasMany(GuestPass::class);
+    }
+
+    public function mixingRules(): MixingRules
+    {
+        return $this->mixing_rules ?? new MixingRules;
     }
 
     public function isSetlist(): bool

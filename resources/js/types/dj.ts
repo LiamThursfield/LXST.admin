@@ -401,6 +401,35 @@ export type SetlistItemData = {
     created_at: string;
 };
 
+/** How a setlist's songs should mix into each other (see backend `MixingRules`). */
+export type MixingRulesData = {
+    key_rule: 'off' | 'harmonic' | 'fuzzy';
+    /** Whether keys that don't match are a clash, rather than OK. */
+    key_required: boolean;
+    /** How many semitones a song can be moved to match, 0 to 2. */
+    key_shift: number;
+    /** A percentage. */
+    max_bpm_change: number;
+    allow_half_time: boolean;
+};
+
+/** How well one song mixes into the next (see backend `TransitionRating`). */
+export type TransitionRating = 'good' | 'ok' | 'clash' | 'unknown';
+
+/** One song on a setlist mixing into the next (see backend `Transition`). */
+export type TransitionData = {
+    from_item_id: number;
+    to_item_id: number;
+    rating: TransitionRating;
+    /** A percentage, after counting half or double time; null when a BPM isn't known. */
+    bpm_change: number | null;
+    tempo: 'same' | 'half' | 'double' | null;
+    /** Null when a key isn't known, or keys aren't looked at. */
+    key_match: 'same' | 'compatible' | 'shifted' | 'clash' | null;
+    /** How many semitones to move the next song by. */
+    key_shift: number;
+};
+
 /** A play history session, as returned by `HistorySessionResource`. */
 export type HistorySessionData = {
     id: number;

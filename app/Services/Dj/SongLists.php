@@ -60,7 +60,7 @@ class SongLists
     }
 
     /**
-     * Copies a setlist's songs, types and notes into a new setlist. Who added each song isn't
+     * Copies a setlist's songs, types, notes and mixing rules into a new setlist. Who added each song isn't
      * copied, as the copy is made by the given user.
      */
     public function duplicate(SongList $list, string $name, ?Gig $gig, ?User $user = null): SongList
@@ -72,6 +72,7 @@ class SongLists
                 'name' => $name,
                 'description' => $list->description,
                 'visibility' => $list->visibility,
+                'mixing_rules' => $list->mixing_rules,
             ]);
 
             foreach ($list->items as $item) {

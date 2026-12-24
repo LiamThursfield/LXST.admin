@@ -63,7 +63,7 @@ A token needs at least one `mcp:*` ability to connect at all. Each tool needs on
 | `mcp:dj:matching` (DJ server) | `list_match_suggestions`, `search_songs`, `get_song`, `search_artists`, `get_artist`, `search_library_tracks`, `search_library_artists`, `dismiss_match`, `split_library_track`, `assign_library_tracks`, `assign_library_artists`, `update_song`, `update_artist`, `set_verified`, `set_hidden_from_requests` | View the library (the list, search and get tools) / manage the library (the rest) |
 | `mcp:dj:merge` (DJ server) | `merge_songs`, `merge_artists`, `rematch_library`, `clean_up_songs` (can't be undone) | Manage the library |
 | `mcp:dj:tags` (DJ server) | `list_song_tags`, `list_songs_to_tag`, `tag_songs`, `remove_song_tags` | View the library (the list tools) / manage the library (the rest) |
-| `mcp:dj:setlists` (DJ server) | `list_setlists`, `get_setlist`, `create_setlist`, `update_setlist`, `duplicate_setlist`, `add_to_setlist`, `update_setlist_item`, `remove_from_setlist`, `reorder_setlist` | View gigs (the list and get tools) / manage setlists (the rest) |
+| `mcp:dj:setlists` (DJ server) | `list_setlists`, `get_setlist`, `check_setlist`, `create_setlist`, `update_setlist`, `duplicate_setlist`, `add_to_setlist`, `update_setlist_item`, `remove_from_setlist`, `reorder_setlist` | View gigs (the list, get and check tools) / manage setlists (the rest) |
 | `mcp:dj:requests` (DJ server) | `list_gig_requests`, `get_request_stats` (read-only) | Manage requests |
 
 - MCP abilities must be ticked on the token one by one. A token made in code with every ability (`*`) doesn't get them.
@@ -135,6 +135,7 @@ A setlist is a planned list of songs for a gig, as on the admin's **DJ › Setli
 
 - `create_setlist` and `duplicate_setlist` always make private setlists. Making one public, for the gig's guests to see, is for a person in the admin, and `update_setlist` can't change it.
 - On a public setlist, songs added, changed or reordered show to guests straight away.
+- `check_setlist` rates how well each song mixes into the next in the running order, as on the setlist's page, by BPM and key: good, ok, clash, or unknown when a BPM or key isn't known. Songs marked do not play are left out. It goes by the setlist's mixing rules, which `update_setlist` changes: the key rule (off, harmonic or fuzzy) and whether it's required, how far a song can be key shifted, the biggest BPM change, and whether half and double time count.
 - `remove_from_setlist` can't remove songs guests added with a guest pass: a person removes those in the admin, or the assistant changes their type with `update_setlist_item`. Setlists themselves can't be deleted.
 
 ### Song requests

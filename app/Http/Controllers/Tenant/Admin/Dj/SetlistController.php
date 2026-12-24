@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Tenant\Admin\Dj;
 
+use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tenant\Admin\Dj\SetlistMixingRulesRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistStoreRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistUpdateRequest;
 use App\Http\Resources\Tenant\Admin\Dj\GuestPassResource;
@@ -15,6 +17,7 @@ use App\Models\Dj\Gig;
 use App\Models\Dj\GuestPass;
 use App\Models\Dj\SongList;
 use App\Models\User;
+use App\Services\Dj\Mixing\TransitionRater;
 use App\Services\Dj\SongLists;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +71,7 @@ class SetlistController extends Controller
         return redirect()->route('admin.dj.setlists.show', $setlist)->with('success', __('dj.setlists.flash.created'));
     }
 
-    public function show(Request $request, SongList $setlist): Response
+    public function show(Request $request, SongList $setlist, TransitionRater $rater): Response
     {
         $this->ensureSetlist($setlist);
         Gate::authorize('view', $setlist);
@@ -81,6 +84,9 @@ class SetlistController extends Controller
             'gigs' => Gig::selectItems(),
             'visibilities' => SongListVisibility::asSelectItems(),
             'types' => SetlistSongType::asSelectItems(),
+            'transitions' => $rater->forSetlist($setlist),
+            'mixingRules' => $setlist->mixingRules(),
+            'keyRules' => KeyRule::asSelectItems(),
             'canManage' => $request->user()?->can('update', $setlist) ?? false,
             'guestPasses' => fn () => $request->user()?->can('create', [GuestPass::class, $setlist])
                 ? GuestPassResource::collection($setlist->guestPasses()->withCount('items')->oldest()->get())
@@ -97,6 +103,18 @@ class SetlistController extends Controller
         return redirect()->back()->with('success', __('dj.setlists.flash.updated'));
     }
 
+    /**
+     * How the setlist's songs should mix, which its transitions are rated by
+     */
+    public function updateMixingRules(SetlistMixingRulesRequest $request, SongList $setlist): RedirectResponse
+    {
+        $this->ensureSetlist($setlist);
+
+        $setlist->update(['mixing_rules' => $request->mixingRules()]);
+
+        return redirect()->back()->with('success', __('dj.setlists.flash.mixing_rules_updated'));
+    }
+
     public function destroy(SongList $setlist): RedirectResponse
     {
         $this->ensureSetlist($setlist);
@@ -108,7 +126,7 @@ class SetlistController extends Controller
     }
 
     /**
-     * Copies the setlist's songs, types and notes into a new setlist, e.g. for a repeat booking
+     * Copies the setlist's songs, types, notes and mixing rules into a new setlist, e.g. for a repeat booking
      */
     public function duplicate(Request $request, SongList $setlist, SongLists $songLists): RedirectResponse
     {
