@@ -4,6 +4,7 @@ namespace App\Http\Queries\Tenant\Admin\Dj;
 
 use App\Http\Requests\Tenant\Admin\Dj\CanonicalArtistIndexRequest;
 use App\Models\Dj\CanonicalArtist;
+use App\Services\Dj\Matching\CanonicalCleaner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -29,7 +30,8 @@ class CanonicalArtistIndexQuery
                     : $query->whereNull('verified_at')),
                 AllowedFilter::callback('orphaned', function (Builder $query, mixed $value): void {
                     if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
-                        $query->whereDoesntHave('libraryArtists');
+                        /** @var Builder<CanonicalArtist> $query */
+                        CanonicalCleaner::orphanedArtists($query);
                     }
                 }),
                 AllowedFilter::callback('hidden', function (Builder $query, mixed $value): void {

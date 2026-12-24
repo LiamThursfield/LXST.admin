@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { useForm, useHttp } from '@inertiajs/vue3';
 import {
-    deletePreview,
-    destroy,
+    deletePreview as previewArtists,
+    destroy as destroyArtists,
+} from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/CanonicalArtistBulkController';
+import {
+    deletePreview as previewSongs,
+    destroy as destroySongs,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongBulkController';
 
 /**
- * Deletes the ticked songs, saying first which are kept and what else would be deleted
+ * Deletes the ticked songs or artists, saying first which are kept and what else would be deleted
  */
 const props = defineProps<{
-    songIds: number[];
+    record: 'song' | 'artist';
+    ids: number[];
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -19,18 +24,37 @@ const { trans, transChoice } = useTrans();
 
 type Preview = {
     deletable: number;
-    /** Songs still in a library, which can't be deleted. */
+    /** Those still in a library, which can't be deleted. */
     kept: number;
-    counts: { plays: number; setlists: number; requests: number; tags: number };
+    counts: {
+        /** Only for artists, whose songs go with them. */
+        songs?: number;
+        plays: number;
+        setlists: number;
+        requests: number;
+        tags: number;
+    };
 };
 
 const preview = ref<Preview | null>(null);
 const previewFailed = ref(false);
-const previewRequest = useHttp({ song_ids: [] as number[] });
+const previewRequest = useHttp({ ids: [] as number[] });
 
-const form = useForm({ song_ids: [] as number[] });
+const form = useForm({ ids: [] as number[] });
 
-/** Which opening of the modal a preview is for, so a slow one never shows for other songs. */
+const isArtist = computed(() => props.record === 'artist');
+
+/** The wording's group for the record. */
+const lines = computed(() =>
+    isArtist.value ? 'dj.canonical_artists.bulk' : 'dj.songs.bulk',
+);
+
+/** The IDs, under the name the record's requests expect. */
+function payload({ ids }: { ids: number[] }) {
+    return isArtist.value ? { artist_ids: ids } : { song_ids: ids };
+}
+
+/** Which opening of the modal a preview is for, so a slow one never shows for other records. */
 let opening = 0;
 
 async function loadPreview() {
@@ -39,11 +63,13 @@ async function loadPreview() {
 
     preview.value = null;
     previewFailed.value = false;
-    previewRequest.song_ids = props.songIds;
+    previewRequest.ids = props.ids;
 
     try {
-        // Nothing comes back from a failed validation, e.g. a song was already deleted
-        result = (await previewRequest.post(deletePreview.url())) as
+        // Nothing comes back from a failed validation, e.g. one was already deleted
+        result = (await previewRequest
+            .transform(payload)
+            .post((isArtist.value ? previewArtists : previewSongs).url())) as
             Preview | undefined;
     } catch {
         result = undefined;
@@ -70,6 +96,10 @@ const alsoDeleted = computed(() => {
     }
 
     return [
+        {
+            key: 'dj.canonical_artists.delete.songs',
+            count: counts.songs ?? 0,
+        },
         { key: 'dj.songs.delete.plays', count: counts.plays },
         { key: 'dj.songs.bulk.delete_setlists', count: counts.setlists },
         { key: 'dj.songs.delete.requests', count: counts.requests },
@@ -81,14 +111,14 @@ const alsoDeleted = computed(() => {
 
 const error = computed(() =>
     previewFailed.value
-        ? trans('dj.songs.bulk.preview_failed')
+        ? trans(`${lines.value}.preview_failed`)
         : Object.values(form.errors)[0],
 );
 
 function submit() {
-    form.song_ids = props.songIds;
+    form.ids = props.ids;
 
-    form.submit(destroy(), {
+    form.transform(payload).submit((isArtist.value ? destroyArtists : destroySongs)(), {
         preserveScroll: true,
         onSuccess: () => {
             open.value = false;
@@ -101,7 +131,7 @@ function submit() {
 <template>
     <UModal
         v-model:open="open"
-        :title="transChoice('dj.songs.bulk.delete_title', songIds.length)"
+        :title="transChoice(`${lines}.delete_title`, ids.length)"
     >
         <template #body>
             <div class="flex flex-col gap-3 text-sm">
@@ -117,7 +147,7 @@ function submit() {
                     <p v-if="preview.deletable">
                         {{
                             transChoice(
-                                'dj.songs.bulk.confirm_delete',
+                                `${lines}.confirm_delete`,
                                 preview.deletable,
                             )
                         }}
@@ -136,7 +166,7 @@ function submit() {
                         variant="subtle"
                         icon="i-lucide-library"
                         :description="
-                            transChoice('dj.songs.bulk.will_keep', preview.kept)
+                            transChoice(`${lines}.will_keep`, preview.kept)
                         "
                     />
                 </template>
