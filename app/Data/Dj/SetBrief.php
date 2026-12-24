@@ -9,6 +9,9 @@ use App\Models\Dj\CanonicalTrack;
  */
 readonly class SetBrief
 {
+    /** How many songs in a row an artist can have, unless the DJ says otherwise */
+    public const int ARTIST_RUN = 2;
+
     /**
      * @param  list<CanonicalTrack>  $mustPlay  Always in the set, wherever they fit best
      * @param  list<CanonicalTrack>  $candidates  To fill the rest of the set from, best first
@@ -24,6 +27,6 @@ readonly class SetBrief
         public ?CanonicalTrack $end = null,
         public ?int $minutes = null,
         public ?int $songs = null,
-        public ?int $maxArtistRun = 1,
+        public ?int $maxArtistRun = self::ARTIST_RUN,
     ) {}
 }

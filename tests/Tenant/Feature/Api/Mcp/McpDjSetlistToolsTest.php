@@ -298,12 +298,15 @@ test('how many times in a row an artist can play is up to the DJ', function () {
     $brief = ['must_play' => [...$cole->modelKeys(), ...$drake->modelKeys()], 'song_count' => 6];
     $order = fn (array $change) => array_column(setlistCall($this, 'build_setlist', [...$brief, ...$change])['structuredContent']['songs'], 'artist');
 
-    $usual = $order([]);
+    $never = $order(['max_same_artist_in_a_row' => 1]);
     $runs = $order(['max_same_artist_in_a_row' => 3]);
 
-    expect($usual)->toBeIn([['J. Cole', 'Drake', 'J. Cole', 'Drake', 'J. Cole', 'Drake'], ['Drake', 'J. Cole', 'Drake', 'J. Cole', 'Drake', 'J. Cole']])
+    expect($never)->toBeIn([['J. Cole', 'Drake', 'J. Cole', 'Drake', 'J. Cole', 'Drake'], ['Drake', 'J. Cole', 'Drake', 'J. Cole', 'Drake', 'J. Cole']])
         ->and($runs)->toBeIn([['J. Cole', 'J. Cole', 'J. Cole', 'Drake', 'Drake', 'Drake'], ['Drake', 'Drake', 'Drake', 'J. Cole', 'J. Cole', 'J. Cole']])
-        ->and($order(['max_same_artist_in_a_row' => null]))->toBe($runs);
+        ->and($order(['max_same_artist_in_a_row' => null]))->toBe($runs)
+        // Two in a row unless asked, so neither artist's three stay together
+        ->and($order([]))->not->toBe($runs)->toContain('J. Cole', 'Drake')
+        ->and(implode(' ', $order([])))->toContain('J. Cole J. Cole')->not->toContain('J. Cole J. Cole J. Cole')->not->toContain('Drake Drake Drake');
 });
 
 test('a set needs known songs and one length', function (array $change) {

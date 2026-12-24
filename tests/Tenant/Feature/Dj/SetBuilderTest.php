@@ -120,13 +120,17 @@ test('it starts and ends with the songs asked for, working up to a much faster o
         ->and(ratedAs($set, TransitionRating::Clash))->toBe(0);
 });
 
-test('must plays are spread through the set, rather than bunched at one end', function () {
-    $songs = libraryOf(100, 120, 126);
-    $set = buildSet(new SetBrief(new MixingRules, mustPlay: array_slice($songs, 0, 6), candidates: $songs, songs: 24));
-    $places = array_keys(array_filter($set->songs, fn (CanonicalTrack $song) => $set->isMustPlay($song)));
+test('must plays go wherever they mix best, even all together', function () {
+    // The must plays mix best with each other, in the middle of a climb from 110 to 130 BPM
+    $songs = songsOf([
+        [119, '8A'], [120, '8A'], [121, '8A'],
+        ...array_map(fn (int $bpm) => [$bpm, '8A'], [110, 112, 114, 116, 118, 122, 124, 126, 128, 130]),
+    ]);
+    $rules = new MixingRules(max_bpm_change: 2, allow_half_time: false);
+    $set = buildSet(new SetBrief($rules, mustPlay: array_slice($songs, 0, 3), candidates: $songs, start: $songs[3], end: $songs[12], songs: 13));
 
-    expect($places)->toHaveCount(6)
-        ->and(count(array_filter($places, fn (int $place) => $place < 12)))->toBeGreaterThanOrEqual(2)->toBeLessThanOrEqual(4);
+    expect(songIds($set))->toBe([4, 5, 6, 7, 8, 1, 2, 3, 9, 10, 11, 12, 13])
+        ->and(ratedAs($set, TransitionRating::Good))->toBe(12);
 });
 
 test('how much of each song is played decides how many fit', function (MixingRules $rules, int $count) {

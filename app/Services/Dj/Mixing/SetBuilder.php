@@ -70,7 +70,7 @@ class SetBuilder
 
     protected int $mustCount = 0;
 
-    protected ?int $maxArtistRun = 1;
+    protected ?int $maxArtistRun = null;
 
     public function __construct(protected TransitionRater $rater, protected ArtistCredits $credits) {}
 
@@ -156,17 +156,35 @@ class SetBuilder
         $this->typicalSize = $this->songs === [] ? 1.0 : max(1.0, array_sum($this->sizes) / count($this->sizes));
 
         $candidateCount = max(1, count($this->songs) - $this->mustCount);
+        // Must plays cost what a typical pick does, so going by cost doesn't pull them to either end
+        $picked = min($candidateCount, max(0.0, $this->target / $this->typicalSize - $this->mustCount));
+        $typicalPick = 0.6 * $picked / 2 / $candidateCount;
         $this->picks = [];
 
         foreach (array_keys($this->songs) as $index) {
-            $this->picks[$index] = $index < $this->mustCount ? 0.0 : 0.6 * ($index - $this->mustCount) / $candidateCount;
+            $this->picks[$index] = $index < $this->mustCount ? $typicalPick : 0.6 * ($index - $this->mustCount) / $candidateCount;
         }
     }
 
     /**
+     * Searches twice: freely, which can put off songs that are awkward to mix until they're all left
+     * at the end, and placing the must plays evenly, which can miss that some go best together. The
+     * set that mixes better is kept, wherever its must plays are.
+     *
      * @return list<int> The best set found, as places in the songs
      */
     protected function search(SetBrief $brief): array
+    {
+        $free = $this->searchFor($brief, false);
+        $even = $this->mustCount === 0 ? $free : $this->searchFor($brief, true);
+
+        return $even['score'] < $free['score'] ? $even['path'] : $free['path'];
+    }
+
+    /**
+     * @return array{path: list<int>, score: float}
+     */
+    protected function searchFor(SetBrief $brief, bool $evenly): array
     {
         $musts = array_values(array_filter(range(0, max(0, $this->mustCount - 1)), fn (int $index) => $index < $this->mustCount && $index !== $this->end));
         $empty = ['path' => [], 'used' => [], 'hash' => 0, 'shift' => 0, 'runs' => [], 'size' => 0.0, 'cost' => 0.0, 'musts' => $musts, 'mustSize' => (float) array_sum(array_map(fn (int $index) => $this->sizes[$index], $musts))];
@@ -195,7 +213,7 @@ class SetBuilder
 
                 foreach ($nextSongs as $next) {
                     [$cost, $shift] = $this->step($set, $next);
-                    $scores[] = $cost + $set['cost'] + $this->spread($set, $next);
+                    $scores[] = $cost + $set['cost'] + ($evenly ? $this->unevenness($set, $next) : 0);
                     $options[] = [$place, $next, $cost, $shift];
                 }
             }
@@ -203,7 +221,7 @@ class SetBuilder
             $beam = $this->keepBest($beam, $options, $scores);
         }
 
-        return $best['path'] ?? [];
+        return $best ?? ['path' => [], 'score' => 0.0];
     }
 
     /**
@@ -294,17 +312,12 @@ class SetBuilder
     }
 
     /**
-     * Must plays shouldn't bunch up at either end, so sets that are behind or ahead with them are
-     * less promising
+     * How far behind or ahead a set is with its must plays, if they were placed evenly
      *
      * @param  PartSet  $set
      */
-    protected function spread(array $set, int $next): float
+    protected function unevenness(array $set, int $next): float
     {
-        if ($this->mustCount === 0) {
-            return 0.0;
-        }
-
         $total = $this->mustCount - ($this->end === null ? 0 : 1);
         $placed = $total - count($set['musts']) + ($next < $this->mustCount ? 1 : 0);
         $due = $total * min(1.0, ($set['size'] + $this->sizes[$next]) / $this->target);
