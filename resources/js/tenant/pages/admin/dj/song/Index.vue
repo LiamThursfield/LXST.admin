@@ -6,6 +6,7 @@ import {
     index,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongController';
 import SongAiTagModal from '@/tenant/components/dj/SongAiTagModal.vue';
+import SongBulkDeleteModal from '@/tenant/components/dj/SongBulkDeleteModal.vue';
 import SongBulkTagModal from '@/tenant/components/dj/SongBulkTagModal.vue';
 import SongTagBadges from '@/tenant/components/dj/SongTagBadges.vue';
 import type {
@@ -164,7 +165,9 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         artist_id: {
             label: trans('dj.tracks.columns.artist'),
             format: () =>
-                trans('dj.songs.filters.artist', { name: props.artist ?? '' }),
+                trans('dj.songs.filters.artist', {
+                    name: props.artist ?? trans('dj.tracks.unknown_artist'),
+                }),
         },
         verified: {
             label: trans('dj.songs.filters.verified'),
@@ -204,6 +207,27 @@ function openTagging(mode: 'add' | 'remove') {
     );
     tagMode.value = mode;
     tagOpen.value = true;
+}
+
+const deleteOpen = ref(false);
+/** The songs being deleted. Kept apart from the ticks, as for tagging. */
+const deletingIds = ref<number[]>([]);
+
+function openDelete() {
+    deletingIds.value = selected.value.map(Number);
+    deleteOpen.value = true;
+}
+
+/** Goes back to the last page with songs on it, if every song on this one was deleted. */
+async function afterDelete() {
+    selected.value = [];
+    await nextTick();
+
+    const { current_page: page, last_page: lastPage } = props.songs.meta;
+
+    if (page > lastPage) {
+        goToPage(lastPage);
+    }
 }
 
 /** The ticked songs with AI tags to check. */
@@ -475,6 +499,14 @@ function runCleanup() {
                     :label="trans('dj.songs.ai.title')"
                 />
             </UDropdownMenu>
+            <UButton
+                size="sm"
+                color="error"
+                variant="outline"
+                icon="i-lucide-trash"
+                :label="trans('common.actions.delete')"
+                @click="openDelete"
+            />
         </template>
 
         <template #title-cell="{ row }">
@@ -553,6 +585,12 @@ function runCleanup() {
             :songs="tagging"
             :categories="tagCategories"
             @saved="selected = []"
+        />
+
+        <SongBulkDeleteModal
+            v-model:open="deleteOpen"
+            :song-ids="deletingIds"
+            @deleted="afterDelete"
         />
 
         <SongAiTagModal

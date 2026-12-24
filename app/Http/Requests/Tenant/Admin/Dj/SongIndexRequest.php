@@ -4,7 +4,6 @@ namespace App\Http\Requests\Tenant\Admin\Dj;
 
 use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\SongTagSource;
-use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongTag;
@@ -33,7 +32,8 @@ class SongIndexRequest extends FormRequest
             'filter' => ['nullable', 'array'],
             // Matches the title or the artist's name
             'filter.search' => ['nullable', Rule::string()->max(255)],
-            'filter.artist_id' => ['nullable', 'integer', Rule::exists(CanonicalArtist::class, 'id')],
+            // Not checked to exist: deleting an artist's last song deletes them too, then returns to this list
+            'filter.artist_id' => ['nullable', 'integer'],
             'filter.verified' => ['nullable', Rule::in(['yes', 'no'])],
             // In more than one library, e.g. a master.db and an XML library
             'filter.shared' => ['nullable', 'boolean'],

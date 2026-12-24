@@ -758,6 +758,12 @@ return [
             'nothing_to_remove' => 'None of these songs have any tags.',
             'choose' => 'Choose tags...',
             'keep_energy' => 'Leave blank to keep each song\'s own.',
+            'delete_title' => 'Delete :count song|Delete :count songs',
+            'confirm_delete' => 'Delete :count song? This can\'t be undone.|Delete :count songs? This can\'t be undone.',
+            'delete_setlists' => 'Places on :count setlist|Places on :count setlists',
+            'kept' => ':count song is still in a library, so it was kept.|:count songs are still in a library, so they were kept.',
+            'will_keep' => ':count song is still in a library, so it will be kept: the next import would bring it back.|:count songs are still in a library, so they will be kept: the next import would bring them back.',
+            'preview_failed' => 'Couldn\'t check these songs. Refresh the page and try again.',
             'fields' => [
                 'songs' => 'Songs',
                 'tags' => 'Tags',
@@ -769,6 +775,7 @@ return [
             'flash' => [
                 'tagged' => ':count song tagged.|:count songs tagged.',
                 'untagged' => 'Tags removed from :count song.|Tags removed from :count songs.',
+                'deleted' => ':count song deleted.|:count songs deleted.',
             ],
         ],
         'edit' => [
