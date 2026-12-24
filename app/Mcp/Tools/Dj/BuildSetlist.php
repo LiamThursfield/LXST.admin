@@ -1,0 +1,221 @@
+<?php
+
+namespace App\Mcp\Tools\Dj;
+
+use App\Data\Dj\BuiltSet;
+use App\Data\Dj\SetBrief;
+use App\Enums\Dj\SongListKind;
+use App\Enums\Dj\SongListVisibility;
+use App\Enums\Dj\TransitionRating;
+use App\Http\Requests\Tenant\Admin\Dj\SetlistStoreRequest;
+use App\Mcp\Support\AdminRequest;
+use App\Mcp\Support\ToolCall;
+use App\Mcp\Support\ToolRefused;
+use App\Mcp\Tools\Dj\Concerns\IsSetlistTool;
+use App\Mcp\Tools\McpTool;
+use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\Gig;
+use App\Models\Dj\HistoryPlay;
+use App\Models\Dj\SongList;
+use App\Models\User;
+use App\Services\Dj\Mixing\SetBuilder;
+use App\Services\Dj\SongLists;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+
+class BuildSetlist extends McpTool
+{
+    use IsSetlistTool;
+
+    /** The most songs to pick from */
+    protected const int MAX_CANDIDATES = 400;
+
+    protected const int MAX_SONGS = 150;
+
+    protected string $name = 'build_setlist';
+
+    protected string $description = 'Picks and orders songs into a set that mixes well by BPM and key. Give it the songs that must be in it, optionally the ones it starts and ends with, and plenty of candidates that suit the brief (3 or more for each one needed), best first. It fills the time or number of songs you ask for, counting only how much of each song is played. Without save_as nothing is saved, so you can try different candidates or mixing rules; with it, the set is saved as a new private setlist.';
+
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'candidates' => $schema->array()->items($schema->integer())->max(self::MAX_CANDIDATES)->description('Song ids from search_songs to pick from, best first'),
+            'must_play' => $schema->array()->items($schema->integer())->max(self::MAX_SONGS)->description('Song ids that are always in the set, wherever they fit best'),
+            'start_song_id' => $schema->integer()->description('The song it starts with'),
+            'end_song_id' => $schema->integer()->description('The song it ends with'),
+            'minutes' => $schema->integer()->min(5)->max(720)->description('How long the set is. Give this or song_count.'),
+            'song_count' => $schema->integer()->min(2)->max(self::MAX_SONGS),
+            'mixing_rules' => $this->mixingRulesSchema($schema)->description('Rules left out use the defaults: fuzzy keys, preferred but not required, no key shift, up to 6% BPM change, half and double time allowed, 65% of each song played'),
+            'exclude_song_ids' => $schema->array()->items($schema->integer())->max(1000)->description('Songs never to pick from the candidates'),
+            'exclude_gig_ids' => $schema->array()->items($schema->integer())->max(20)->description('Never pick what these gigs played, e.g. the last one at the same venue. Only when the DJ asks: repeats are fine otherwise. Must plays stay.'),
+            'save_as' => $schema->object([
+                'name' => $schema->string()->max(255)->required(),
+                'gig_id' => $schema->integer()->nullable()->description('The gig it\'s for, from list_gigs'),
+                'description' => $schema->string()->max(5000)->nullable(),
+            ])->description('Saves the set as a new private setlist'),
+        ];
+    }
+
+    protected function userCan(User $user): bool
+    {
+        return $user->can('viewAny', SongList::class) && $user->can('create', SongList::class);
+    }
+
+    protected function changesContent(): bool
+    {
+        return true;
+    }
+
+    protected function run(Request $request, User $user, ToolCall $call): Response|ResponseFactory
+    {
+        $validated = $request->validate([
+            'candidates' => ['sometimes', 'array', 'list', 'max:'.self::MAX_CANDIDATES],
+            'candidates.*' => ['integer'],
+            'must_play' => ['sometimes', 'array', 'list', 'max:'.self::MAX_SONGS],
+            'must_play.*' => ['integer'],
+            'start_song_id' => ['nullable', 'integer'],
+            'end_song_id' => ['nullable', 'integer', 'different:start_song_id'],
+            'minutes' => ['nullable', 'required_without:song_count', 'prohibits:song_count', 'integer', 'between:5,720'],
+            'song_count' => ['nullable', 'integer', 'between:2,'.self::MAX_SONGS],
+            'mixing_rules' => ['sometimes', 'array'],
+            'exclude_song_ids' => ['sometimes', 'array', 'list', 'max:1000'],
+            'exclude_song_ids.*' => ['integer'],
+            'exclude_gig_ids' => ['sometimes', 'array', 'list', 'max:20'],
+            'exclude_gig_ids.*' => ['integer', Rule::exists(Gig::class, 'id')],
+            'save_as' => ['sometimes', 'array'],
+        ]);
+        $saveAs = isset($validated['save_as']) ? AdminRequest::validate(SetlistStoreRequest::class, [
+            ...Arr::only($validated['save_as'], ['name', 'gig_id', 'description']),
+            'visibility' => SongListVisibility::Private->value,
+        ], $user)->validated() : null;
+
+        $rules = $this->mixingRulesFrom($validated['mixing_rules'] ?? [], new SongList(['kind' => SongListKind::Setlist]), $user);
+        $excluded = [...$validated['exclude_song_ids'] ?? [], ...$this->playedAt($validated['exclude_gig_ids'] ?? [])];
+        $candidateIds = array_values(array_diff($validated['candidates'] ?? [], $excluded));
+        $mustPlayIds = $validated['must_play'] ?? [];
+        $startId = $validated['start_song_id'] ?? null;
+        $endId = $validated['end_song_id'] ?? null;
+        $songs = $this->songs(array_values(array_filter([...$candidateIds, ...$mustPlayIds, $startId, $endId])));
+
+        $brief = new SetBrief(
+            rules: $rules,
+            mustPlay: array_map(fn ($id) => $songs[(int) $id], array_values($mustPlayIds)),
+            candidates: array_map(fn ($id) => $songs[(int) $id], $candidateIds),
+            start: $startId === null ? null : $songs[(int) $startId],
+            end: $endId === null ? null : $songs[(int) $endId],
+            minutes: isset($validated['minutes']) ? (int) $validated['minutes'] : null,
+            songs: isset($validated['song_count']) ? (int) $validated['song_count'] : null,
+        );
+        $set = app(SetBuilder::class)->build($brief);
+        $setlist = null;
+
+        if ($saveAs !== null) {
+            $gig = isset($saveAs['gig_id']) ? Gig::query()->find((int) $saveAs['gig_id']) : null;
+            $setlist = app(SongLists::class)->saveSet($set, $saveAs['name'], $rules, $gig, $saveAs['description'] ?? null, $user);
+            $call->target('setlist', $setlist);
+            $call->changed(null, ['name' => $setlist->name, 'gig_id' => $setlist->gig_id, 'songs' => count($set->songs)]);
+        }
+
+        return $this->result([
+            'saved_as' => $setlist === null ? null : $this->setlistSummary($this->findSetlist($setlist->id)),
+            'mixing_rules' => $rules->toArray(),
+            'length_minutes' => round($set->length() / 60, 1),
+            'song_count' => count($set->songs),
+            'warnings' => array_values(array_filter([
+                $set->isShort ? __('mcp.build_setlist.short') : null,
+                $set->isLong ? __('mcp.build_setlist.long') : null,
+            ])),
+            'counts' => collect(TransitionRating::cases())->mapWithKeys(fn (TransitionRating $rating) => [
+                $rating->value => count(array_filter($set->mixes, fn ($mix) => $mix->rating === $rating)),
+            ])->all(),
+            'songs' => $this->runningOrder($set),
+        ]);
+    }
+
+    /**
+     * @param  list<int|string>  $ids
+     * @return array<int, CanonicalTrack> By ID
+     */
+    protected function songs(array $ids): array
+    {
+        $ids = array_values(array_unique(array_map(intval(...), $ids)));
+
+        if ($ids === []) {
+            throw new ToolRefused(__('mcp.build_setlist.no_songs'));
+        }
+
+        $songs = CanonicalTrack::query()->with('artist')->findMany($ids)->keyBy('id')->all();
+        $missing = array_diff($ids, array_keys($songs));
+
+        if ($missing !== []) {
+            throw new ToolRefused(__('mcp.build_setlist.unknown_songs', ['ids' => implode(', ', $missing)]));
+        }
+
+        return $songs;
+    }
+
+    /**
+     * The songs these gigs played
+     *
+     * @param  list<int>  $gigIds
+     * @return list<int>
+     */
+    protected function playedAt(array $gigIds): array
+    {
+        if ($gigIds === []) {
+            return [];
+        }
+
+        return array_values(HistoryPlay::query()
+            ->counted()
+            ->whereHas('session', fn (Builder $sessions) => $sessions->whereIn('gig_id', $gigIds))
+            ->with('track')
+            ->get()
+            ->map(fn (HistoryPlay $play) => $play->canonical_track_id ?? $play->track?->canonical_track_id)
+            ->filter()
+            ->unique()
+            ->all());
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function runningOrder(BuiltSet $set): array
+    {
+        $startsAt = 0;
+        $order = [];
+
+        foreach ($set->songs as $index => $song) {
+            $order[] = [
+                'song_id' => $song->id,
+                'title' => $song->title,
+                'artist' => $song->artist?->name,
+                'bpm' => $song->bpm === null ? null : (float) $song->bpm,
+                'key' => $song->key?->value,
+                'must_play' => $set->isMustPlay($song),
+                'starts_at' => $this->clock($startsAt),
+                'plays_for' => $this->clock($set->playTimes[$index]),
+                // How the song before it mixes into it
+                'mix_in' => $index === 0 ? null : $set->mixes[$index - 1]->toArray(),
+            ];
+            $startsAt += $set->playTimes[$index];
+        }
+
+        return $order;
+    }
+
+    /**
+     * Seconds as e.g. 2:24 or 1:02:24
+     */
+    protected function clock(int $seconds): string
+    {
+        return $seconds >= 3600
+            ? sprintf('%d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60)
+            : sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
+    }
+}

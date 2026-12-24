@@ -38,7 +38,7 @@ function setlistCall(mixed $test, string $tool, array $arguments = [], ?string $
 
 test('the setlist tools need their own ability, and managing setlists to change them', function () {
     $setlistTools = [
-        'add_to_setlist', 'check_setlist', 'create_setlist', 'duplicate_setlist', 'get_setlist', 'list_setlists',
+        'add_to_setlist', 'build_setlist', 'check_setlist', 'create_setlist', 'duplicate_setlist', 'get_setlist', 'list_setlists',
         'remove_from_setlist', 'reorder_setlist', 'update_setlist', 'update_setlist_item',
     ];
     $viewer = $this->createUserWithPermissions([SettingsPermission::ManageApiTokens, DjPermission::ViewGigs]);
@@ -187,4 +187,104 @@ test('stats need the stats permission, and give a gig\'s stats and the most play
 
     $noStats = $this->createUserWithPermissions([SettingsPermission::ManageApiTokens, DjPermission::ViewGigs]);
     expect(mcpToolNames($this, mcpToken($noStats, [ApiTokenAbility::McpDjHistory]), 'api.mcp.dj'))->not->toContain('get_gig_stats', 'get_top_played');
+});
+
+test('several songs are added at once in order, or none if one is wrong', function () {
+    $setlist = SongList::factory()->create();
+    SongListItem::factory()->for($setlist)->create(['position' => 1]);
+    $song = CanonicalTrack::factory()->create(['title' => 'At Last']);
+    $songs = [
+        ['song_id' => $song->id, 'type' => 'must_play', 'note' => 'First dance'],
+        ['custom_artist' => 'ABBA', 'custom_title' => 'Dancing Queen', 'type' => 'maybe'],
+    ];
+
+    $refused = setlistCall($this, 'add_to_setlist', ['setlist_id' => $setlist->id, 'songs' => [...$songs, ['song_id' => 999999, 'type' => 'maybe']]]);
+
+    expect($refused['isError'])->toBeTrue()
+        ->and($refused['content'][0]['text'])->toContain('songs.2')
+        ->and($setlist->items()->count())->toBe(1);
+
+    $added = setlistCall($this, 'add_to_setlist', ['setlist_id' => $setlist->id, 'songs' => $songs]);
+
+    expect(array_slice(array_column($added['structuredContent']['setlist']['songs'], 'title'), 1))->toBe(['At Last', 'Dancing Queen'])
+        ->and($setlist->items()->pluck('position')->all())->toBe([1, 2, 3]);
+});
+
+test('a set is tried without saving, then saved in one go as a private setlist', function () {
+    $gig = Gig::factory()->create();
+    $songs = CanonicalTrack::factory()->count(12)->sequence(fn ($sequence) => ['bpm' => 120 + $sequence->index, 'key' => '8A', 'duration' => 200])->create();
+    $brief = [
+        'must_play' => [$songs[5]->id],
+        'start_song_id' => $songs[0]->id,
+        'end_song_id' => $songs[11]->id,
+        'candidates' => $songs->modelKeys(),
+        'minutes' => 13,
+        'mixing_rules' => ['max_bpm_change' => 5],
+    ];
+
+    $tried = setlistCall($this, 'build_setlist', $brief)['structuredContent'];
+
+    // 65% of 200 seconds is 2:10 a song, so 6 songs fill 13 minutes
+    expect($tried['saved_as'])->toBeNull()
+        ->and($tried['song_count'])->toBe(6)
+        ->and($tried['length_minutes'])->toEqual(13)
+        ->and($tried['warnings'])->toBe([])
+        ->and($tried['counts'])->toEqual(['good' => 5, 'ok' => 0, 'clash' => 0, 'unknown' => 0])
+        ->and($tried['songs'][0])->toMatchArray(['song_id' => $songs[0]->id, 'must_play' => true, 'starts_at' => '0:00', 'plays_for' => '2:10', 'mix_in' => null])
+        ->and($tried['songs'][1]['starts_at'])->toBe('2:10')
+        ->and($tried['songs'][5]['song_id'])->toBe($songs[11]->id)
+        ->and(SongList::query()->exists())->toBeFalse();
+
+    $saved = setlistCall($this, 'build_setlist', [...$brief, 'save_as' => ['name' => 'Sunset', 'gig_id' => $gig->id]])['structuredContent'];
+    $setlist = SongList::sole();
+
+    expect($saved['saved_as'])->toMatchArray(['id' => $setlist->id, 'name' => 'Sunset', 'visibility' => 'private'])
+        ->and($saved['songs'])->toBe($tried['songs'])
+        ->and($setlist->gig_id)->toBe($gig->id)
+        ->and($setlist->mixingRules()->max_bpm_change)->toBe(5.0)
+        ->and($setlist->items()->pluck('canonical_track_id')->all())->toBe(array_column($tried['songs'], 'song_id'))
+        ->and($setlist->items()->where('type', SetlistSongType::MustPlay)->pluck('canonical_track_id')->all())->toEqualCanonicalizing([$songs[0]->id, $songs[5]->id, $songs[11]->id])
+        ->and($setlist->items()->where('added_by_user_id', $this->user->id)->count())->toBe(6)
+        ->and(McpAuditLog::query()->where('tool', 'build_setlist')->whereNotNull('changes')->sole()->changes['name']['after'])->toBe('Sunset');
+});
+
+test('songs and past gigs can be left out of a set, but never its must plays', function () {
+    $songs = CanonicalTrack::factory()->count(6)->create(['bpm' => 120, 'key' => '8A']);
+    $gig = Gig::factory()->create(['starts_at' => '2026-08-01 19:00', 'ends_at' => '2026-08-01 23:00']);
+    setlistCall($this, 'add_manual_play', ['gig_id' => $gig->id, 'song_id' => $songs[0]->id, 'played_at' => '2026-08-01T21:00']);
+    setlistCall($this, 'add_manual_play', ['gig_id' => $gig->id, 'song_id' => $songs[1]->id, 'played_at' => '2026-08-01T21:05']);
+    $brief = ['must_play' => [$songs[0]->id], 'candidates' => $songs->modelKeys(), 'song_count' => 6];
+
+    $everything = setlistCall($this, 'build_setlist', $brief)['structuredContent'];
+    $without = setlistCall($this, 'build_setlist', [...$brief, 'exclude_gig_ids' => [$gig->id], 'exclude_song_ids' => [$songs[2]->id]])['structuredContent'];
+
+    expect($everything['song_count'])->toBe(6)
+        ->and(array_column($without['songs'], 'song_id'))->toEqualCanonicalizing([$songs[0]->id, $songs[3]->id, $songs[4]->id, $songs[5]->id])
+        ->and($without['warnings'])->toBe([__('mcp.build_setlist.short')]);
+});
+
+test('a set needs known songs and one length', function (array $change) {
+    $song = CanonicalTrack::factory()->create();
+
+    $result = setlistCall($this, 'build_setlist', ['candidates' => [$song->id], 'minutes' => 30, 'save_as' => ['name' => 'Set'], ...$change]);
+
+    expect($result['isError'])->toBeTrue()->and(SongList::query()->exists())->toBeFalse();
+})->with([
+    'an unknown song' => [['must_play' => [999999]]],
+    'no songs' => [['candidates' => []]],
+    'a time and a number of songs' => [['song_count' => 10]],
+    'no length' => [['minutes' => null]],
+    'an unknown gig to leave out' => [['exclude_gig_ids' => [999999]]],
+    'a mixing rule out of range' => [['mixing_rules' => ['play_percent' => 5]]],
+    'no name to save it as' => [['save_as' => ['description' => 'No name']]],
+]);
+
+test('asking for a share of each song replaces a set play time', function () {
+    $setlist = SongList::factory()->create();
+
+    setlistCall($this, 'update_setlist', ['id' => $setlist->id, 'mixing_rules' => ['play_seconds' => 60]]);
+    expect($setlist->fresh()->mixingRules())->play_seconds->toBe(60)->play_percent->toBe(65);
+
+    setlistCall($this, 'update_setlist', ['id' => $setlist->id, 'mixing_rules' => ['play_percent' => 50]]);
+    expect($setlist->fresh()->mixingRules())->play_seconds->toBeNull()->play_percent->toBe(50);
 });

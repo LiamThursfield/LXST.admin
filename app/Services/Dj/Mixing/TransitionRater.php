@@ -2,6 +2,7 @@
 
 namespace App\Services\Dj\Mixing;
 
+use App\Data\Dj\Mix;
 use App\Data\Dj\MixingRules;
 use App\Data\Dj\Transition;
 use App\Enums\Dj\KeyMatch;
@@ -10,6 +11,7 @@ use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\TempoMatch;
 use App\Enums\Dj\TransitionRating;
+use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 
@@ -42,23 +44,25 @@ class TransitionRater
 
         foreach (array_slice($items, 1) as $index => $to) {
             $from = $items[$index];
-            // A shifted song is still shifted when it's mixed out of
-            $transition = $this->transition($from, $to, $rules, $from->song?->key?->shifted($shift));
-            $shift = $transition->key_shift;
-            $transitions[] = $transition;
+            $mix = $this->mix($from->song, $to->song, $rules, $shift);
+            $shift = $mix->key_shift;
+            $transitions[] = new Transition($from->id, $to->id, $mix->rating, $mix->bpm_change, $mix->tempo, $mix->key_match, $mix->key_shift);
         }
 
         return $transitions;
     }
 
-    protected function transition(SongListItem $from, SongListItem $to, MixingRules $rules, ?MusicalKey $fromKey): Transition
+    /**
+     * How well one song mixes into the next. A song without a record (a custom one) can't be rated.
+     *
+     * @param  int  $fromShift  How many semitones the first song is already shifted by, as it still is when it's mixed out of
+     */
+    public function mix(?CanonicalTrack $from, ?CanonicalTrack $to, MixingRules $rules, int $fromShift = 0): Mix
     {
         [$tempo, $bpmChange] = $this->tempo($this->bpm($from), $this->bpm($to), $rules);
-        [$keyMatch, $shift] = $this->key($fromKey, $to->song?->key, $rules);
+        [$keyMatch, $shift] = $this->key($from?->key?->shifted($fromShift), $to?->key, $rules);
 
-        return new Transition(
-            from_item_id: $from->id,
-            to_item_id: $to->id,
+        return new Mix(
             rating: $this->rating($tempo, $bpmChange, $keyMatch, $rules),
             bpm_change: $bpmChange === null ? null : round($bpmChange, 1),
             tempo: $tempo,
@@ -70,9 +74,9 @@ class TransitionRater
     /**
      * Rekordbox gives tracks it hasn't analysed a BPM of 0
      */
-    protected function bpm(SongListItem $item): ?float
+    public function bpm(?CanonicalTrack $song): ?float
     {
-        $bpm = (float) $item->song?->bpm;
+        $bpm = (float) $song?->bpm;
 
         return $bpm > 0 ? $bpm : null;
     }
@@ -82,7 +86,7 @@ class TransitionRater
      *
      * @return array{TempoMatch, float}|array{null, null}
      */
-    protected function tempo(?float $from, ?float $to, MixingRules $rules): array
+    public function tempo(?float $from, ?float $to, MixingRules $rules): array
     {
         if ($from === null || $to === null) {
             return [null, null];
@@ -110,7 +114,7 @@ class TransitionRater
      *
      * @return array{KeyMatch|null, int}
      */
-    protected function key(?MusicalKey $from, ?MusicalKey $to, MixingRules $rules): array
+    public function key(?MusicalKey $from, ?MusicalKey $to, MixingRules $rules): array
     {
         if ($rules->key_rule === KeyRule::Off || $from === null || $to === null) {
             return [null, 0];

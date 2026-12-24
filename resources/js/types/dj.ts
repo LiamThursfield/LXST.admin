@@ -411,6 +411,10 @@ export type MixingRulesData = {
     /** A percentage. */
     max_bpm_change: number;
     allow_half_time: boolean;
+    /** How much of each song is played, as a percentage. */
+    play_percent: number;
+    /** The same time for every song instead, or null to go by the percentage. */
+    play_seconds: number | null;
 };
 
 /** How well one song mixes into the next (see backend `TransitionRating`). */

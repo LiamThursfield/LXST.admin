@@ -4,7 +4,7 @@ import { updateMixingRules } from '@/actions/App/Http/Controllers/Tenant/Admin/D
 import type { MixingRulesData, SelectItem } from '@/types';
 
 /**
- * What a setlist's transitions are rated by, edited in a modal
+ * What a setlist's transitions are rated by and how long its songs are played, edited in a modal
  */
 const props = defineProps<{
     setlistId: number;
@@ -73,7 +73,39 @@ const facts = computed(() => [
                 : 'dj.setlists.mixing.off',
         ),
     },
+    {
+        label: trans('dj.setlists.mixing.fields.play_time'),
+        value:
+            props.rules.play_seconds === null
+                ? trans('dj.setlists.mixing.play_percent_value', {
+                      percent: props.rules.play_percent,
+                  })
+                : trans('dj.setlists.mixing.play_seconds_value', {
+                      time: clock(props.rules.play_seconds),
+                  }),
+    },
 ]);
+
+/** Seconds as e.g. 1:30 */
+function clock(seconds: number): string {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+// A set time for every song replaces the percentage
+const playTimeMode = computed({
+    get: () => (form.play_seconds === null ? 'percent' : 'seconds'),
+    set: (mode) => {
+        form.play_seconds =
+            mode === 'percent' ? null : (props.rules.play_seconds ?? 120);
+    },
+});
+
+const playTimeModes = computed(() =>
+    ['percent', 'seconds'].map((value) => ({
+        value,
+        label: trans(`dj.setlists.mixing.play_time_modes.${value}`),
+    })),
+);
 
 const keyRuleItems = computed(() =>
     props.keyRules.map((rule) => ({
@@ -174,6 +206,49 @@ const shiftItems = computed(() =>
                                 trans('dj.setlists.mixing.allow_half_time_help')
                             "
                         />
+                    </UFormField>
+                    <UFormField
+                        :label="trans('dj.setlists.mixing.fields.play_time')"
+                        :help="trans('dj.setlists.mixing.play_time_help')"
+                    >
+                        <URadioGroup
+                            v-model="playTimeMode"
+                            :items="playTimeModes"
+                        />
+                        <div
+                            class="border-primary mb-2 mt-4 flex flex-col gap-4 border-l-2 pl-4"
+                        >
+                            <UFormField
+                                v-if="playTimeMode === 'percent'"
+                                :label="field('play_percent')"
+                                :error="form.errors.play_percent"
+                            >
+                                <UInputNumber
+                                    v-model="form.play_percent"
+                                    :min="10"
+                                    :max="100"
+                                    :step="5"
+                                    :format-options="{
+                                        style: 'unit',
+                                        unit: 'percent',
+                                    }"
+                                    class="w-40"
+                                />
+                            </UFormField>
+                            <UFormField
+                                v-else
+                                :label="field('play_seconds')"
+                                :error="form.errors.play_seconds"
+                            >
+                                <UInputNumber
+                                    v-model="form.play_seconds"
+                                    :min="15"
+                                    :max="1200"
+                                    :step="15"
+                                    class="w-40"
+                                />
+                            </UFormField>
+                        </div>
                     </UFormField>
                 </form>
             </template>

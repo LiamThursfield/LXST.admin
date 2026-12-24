@@ -2,8 +2,12 @@
 
 namespace App\Services\Dj;
 
+use App\Data\Dj\BuiltSet;
+use App\Data\Dj\MixingRules;
+use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
+use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
@@ -40,6 +44,47 @@ class SongLists
             'position' => $position,
             'added_by_user_id' => $user?->id,
         ]);
+    }
+
+    /**
+     * Adds several songs at the end of the list, in order
+     *
+     * @param  list<array<string, mixed>>  $songs  Each one's attributes, as for add()
+     */
+    public function addMany(SongList $list, array $songs, ?User $user = null): void
+    {
+        DB::transaction(function () use ($list, $songs, $user): void {
+            $position = (int) $list->items()->max('position');
+
+            foreach ($songs as $attributes) {
+                $list->items()->create([...$attributes, 'position' => ++$position, 'added_by_user_id' => $user?->id]);
+            }
+        });
+    }
+
+    /**
+     * Saves a built set as a new private setlist, with its songs in running order: must plays as
+     * they are, and the songs picked to go with them as maybes
+     */
+    public function saveSet(BuiltSet $set, string $name, MixingRules $rules, ?Gig $gig = null, ?string $description = null, ?User $user = null): SongList
+    {
+        return DB::transaction(function () use ($set, $name, $rules, $gig, $description, $user): SongList {
+            $list = SongList::query()->create([
+                'gig_id' => $gig?->id,
+                'kind' => SongListKind::Setlist,
+                'name' => $name,
+                'description' => $description,
+                'visibility' => SongListVisibility::Private,
+                'mixing_rules' => $rules,
+            ]);
+
+            $this->addMany($list, array_map(fn (CanonicalTrack $song) => [
+                'canonical_track_id' => $song->id,
+                'type' => $set->isMustPlay($song) ? SetlistSongType::MustPlay : SetlistSongType::Maybe,
+            ], $set->songs), $user);
+
+            return $list;
+        });
     }
 
     /**

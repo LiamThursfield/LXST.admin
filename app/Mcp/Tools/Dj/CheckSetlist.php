@@ -24,7 +24,7 @@ class CheckSetlist extends McpTool
 
     protected string $name = 'check_setlist';
 
-    protected string $description = 'Rates how well each song on a setlist mixes into the next in its running order, by BPM and key, under the setlist\'s mixing rules (update_setlist changes them): good, ok (works, with a key shift, half or double time, or keys that clash when matching is only preferred), clash (breaks a rule) or unknown (a BPM or key isn\'t known, e.g. a custom song). Songs marked do_not_play are left out. Fix clashes with reorder_setlist, or a song in between.';
+    protected string $description = 'Rates how well each song on a setlist mixes into the next in its running order, by BPM and key, under the setlist\'s mixing rules (update_setlist changes them): good, ok (works, with a key shift, half or double time, or keys that clash when matching is only preferred), clash (breaks a rule) or unknown (a BPM or key isn\'t known, e.g. a custom song). Songs marked do_not_play are left out. Also gives about how long the set is, by the rules\' play time. Fix clashes with reorder_setlist, or a song in between.';
 
     public function schema(JsonSchema $schema): array
     {
@@ -61,6 +61,7 @@ class CheckSetlist extends McpTool
 
         return $this->result([
             'setlist' => ['id' => $setlist->id, 'name' => $setlist->name, 'mixing_rules' => $setlist->mixingRules()->toArray()],
+            'length_minutes' => round($setlist->playingTime() / 60, 1),
             'counts' => collect(TransitionRating::cases())->mapWithKeys(fn (TransitionRating $rating) => [
                 $rating->value => $transitions->where('rating', $rating)->count(),
             ])->all(),
