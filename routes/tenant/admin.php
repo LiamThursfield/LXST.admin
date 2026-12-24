@@ -293,6 +293,8 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::post('songs/cleanup', [SongController::class, 'cleanup'])->name('songs.cleanup');
     Route::post('songs/bulk/tag', [SongBulkController::class, 'tag'])->name('songs.bulk.tag');
     Route::post('songs/bulk/untag', [SongBulkController::class, 'untag'])->name('songs.bulk.untag');
+    Route::post('songs/bulk/delete-preview', [SongBulkController::class, 'deletePreview'])->name('songs.bulk.delete-preview');
+    Route::post('songs/bulk/delete', [SongBulkController::class, 'destroy'])->name('songs.bulk.delete');
     // Checking the tags AI has added
     Route::post('songs/ai-tags/accept', [SongAiTagController::class, 'accept'])->name('songs.ai-tags.accept');
     Route::post('songs/ai-tags/reject', [SongAiTagController::class, 'reject'])->name('songs.ai-tags.reject');

@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Tenant\Admin\Dj;
 
 use App\Enums\Dj\SongTagSource;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tenant\Admin\Dj\SongBulkDeleteRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SongBulkTagRequest;
 use App\Models\Dj\SongTagAssignment;
+use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Tags\SongTagger;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -57,5 +60,41 @@ class SongBulkController extends Controller
         });
 
         return redirect()->back()->with('success', trans_choice('dj.songs.bulk.flash.untagged', $count, ['count' => $count]));
+    }
+
+    /**
+     * What deleting the selected songs would do, to confirm first: how many would go, how many are
+     * kept as they're in a library, and what else would be deleted
+     */
+    public function deletePreview(SongBulkDeleteRequest $request, SongDeleter $deleter): JsonResponse
+    {
+        $songs = $request->songs();
+        $deletable = $deleter->deletable($songs);
+
+        return response()->json([
+            'deletable' => $deletable->count(),
+            'kept' => $songs->count() - $deletable->count(),
+            'counts' => $deleter->counts(...$deletable->all()),
+        ]);
+    }
+
+    /**
+     * Deletes the selected songs in no library's latest import, with their plays, setlist places,
+     * requests and tags. The rest are kept.
+     */
+    public function destroy(SongBulkDeleteRequest $request, SongDeleter $deleter): RedirectResponse
+    {
+        $songs = $request->songs();
+        $deleted = $deleter->deleteMany($songs);
+        $kept = $songs->count() - $deleted;
+
+        if ($deleted === 0) {
+            return redirect()->back()->with('error', trans_choice('dj.songs.bulk.kept', $kept, ['count' => $kept]));
+        }
+
+        return redirect()->back()->with('success', implode(' ', array_filter([
+            trans_choice('dj.songs.bulk.flash.deleted', $deleted, ['count' => $deleted]),
+            $kept > 0 ? trans_choice('dj.songs.bulk.kept', $kept, ['count' => $kept]) : null,
+        ])));
     }
 }

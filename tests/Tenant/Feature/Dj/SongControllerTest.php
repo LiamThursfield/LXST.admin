@@ -256,6 +256,71 @@ test('a song still in a library cannot be deleted', function () {
         ->and($present->fresh())->not->toBeNull();
 });
 
+test('several songs can be deleted at once, keeping those still in a library', function () {
+    $artist = CanonicalArtist::factory()->create();
+    [$first, $second, $inLibrary, $notSelected] = CanonicalTrack::factory()->count(4)->create();
+    $first->update(['canonical_artist_id' => $artist->id]);
+    $second->update(['canonical_artist_id' => $artist->id]);
+    LibraryTrack::factory()->create(['canonical_track_id' => $inLibrary->id]);
+    $missingTrack = LibraryTrack::factory()->missing()->create(['canonical_track_id' => $second->id]);
+    $plays = [
+        HistoryPlay::factory()->create(['canonical_track_id' => $first->id]),
+        HistoryPlay::factory()->create(['library_track_id' => $missingTrack->id]),
+    ];
+    $keptPlay = HistoryPlay::factory()->create(['canonical_track_id' => $inLibrary->id]);
+    // Both on the same setlist, so it's counted once
+    $firstItem = SongListItem::factory()->create(['canonical_track_id' => $first->id]);
+    $secondItem = SongListItem::factory()->create(['song_list_id' => $firstItem->song_list_id, 'canonical_track_id' => $second->id]);
+    $data = ['song_ids' => [$first->id, $second->id, $inLibrary->id]];
+
+    $this->postJson(route('admin.dj.songs.bulk.delete-preview'), $data)->assertOk()->assertExactJson([
+        'deletable' => 2,
+        'kept' => 1,
+        'counts' => ['plays' => 2, 'setlists' => 1, 'requests' => 0, 'tags' => 0],
+    ]);
+    expect($first->fresh())->not->toBeNull();
+
+    $this->post(route('admin.dj.songs.bulk.delete'), $data)
+        ->assertRedirect()
+        ->assertSessionHas('success', '2 songs deleted. 1 song is still in a library, so it was kept.');
+
+    foreach ([$first, $second, $missingTrack, ...$plays, $firstItem, $secondItem, $artist] as $deleted) {
+        expect($deleted->fresh())->toBeNull();
+    }
+
+    foreach ([$inLibrary, $keptPlay, $notSelected] as $kept) {
+        expect($kept->fresh())->not->toBeNull();
+    }
+});
+
+test('deleting only songs still in a library deletes nothing and says why', function () {
+    $song = LibraryTrack::factory()->for(CanonicalTrack::factory(), 'canonicalTrack')->create()->canonicalTrack;
+
+    $this->post(route('admin.dj.songs.bulk.delete'), ['song_ids' => [$song->id]])
+        ->assertRedirect()
+        ->assertSessionMissing('success')
+        ->assertSessionHas('error', '1 song is still in a library, so it was kept.');
+
+    expect($song->fresh())->not->toBeNull();
+});
+
+test('bulk deleting is validated', function (array $songIds, string $error) {
+    $this->post(route('admin.dj.songs.bulk.delete'), ['song_ids' => $songIds])->assertSessionHasErrors($error);
+})->with([
+    'no songs' => [[], 'song_ids'],
+    'more than a page shows' => [range(1, 101), 'song_ids'],
+    'a song that does not exist' => [[999999], 'song_ids.0'],
+]);
+
+test('the list still opens when filtered by an artist deleted with their last song', function () {
+    $song = CanonicalTrack::factory()->for(CanonicalArtist::factory(), 'artist')->create();
+    $list = route('admin.dj.songs.index', ['filter' => ['artist_id' => $song->canonical_artist_id]]);
+
+    $this->from($list)->post(route('admin.dj.songs.bulk.delete'), ['song_ids' => [$song->id]])->assertRedirect($list);
+
+    $this->get($list)->assertOk()->assertInertia(fn (Assert $page) => $page->has('songs.data', 0)->where('artist', null));
+});
+
 test('users who can only view the library can browse songs but not change them', function () {
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewLibrary]));
     $song = CanonicalTrack::factory()->create(['title' => 'Glue']);
@@ -266,6 +331,8 @@ test('users who can only view the library can browse songs but not change them',
     $this->patch(route('admin.dj.songs.update', $song), ['title' => 'Changed'])->assertForbidden();
     $this->post(route('admin.dj.songs.cleanup'))->assertForbidden();
     $this->delete(route('admin.dj.songs.destroy', $song))->assertForbidden();
+    $this->post(route('admin.dj.songs.bulk.delete-preview'), ['song_ids' => [$song->id]])->assertForbidden();
+    $this->post(route('admin.dj.songs.bulk.delete'), ['song_ids' => [$song->id]])->assertForbidden();
 
     expect($song->fresh()->title)->toBe('Glue');
 });
