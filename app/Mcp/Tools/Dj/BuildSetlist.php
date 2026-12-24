@@ -15,14 +15,13 @@ use App\Mcp\Tools\Dj\Concerns\IsSetlistTool;
 use App\Mcp\Tools\McpTool;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
-use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\SongList;
 use App\Models\User;
 use App\Services\Dj\Matching\ArtistCredits;
 use App\Services\Dj\Mixing\SetBuilder;
+use App\Services\Dj\Mixing\SongPicker;
 use App\Services\Dj\SongLists;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
@@ -33,11 +32,6 @@ class BuildSetlist extends McpTool
 {
     use IsSetlistTool;
 
-    /** The most songs to pick from */
-    protected const int MAX_CANDIDATES = 400;
-
-    protected const int MAX_SONGS = 150;
-
     protected string $name = 'build_setlist';
 
     protected string $description = 'Picks and orders songs into a set that mixes well by BPM and key. Give it the songs that must be in it, optionally the ones it starts and ends with, and plenty of candidates that suit the brief (3 or more for each one needed), best first. Or give it artists, for a set of only their songs, e.g. all J. Cole. It fills the time or number of songs you ask for, counting only how much of each song is played. Without save_as nothing is saved, so you can try different candidates or mixing rules; with it, the set is saved as a new private setlist.';
@@ -45,14 +39,14 @@ class BuildSetlist extends McpTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'candidates' => $schema->array()->items($schema->integer())->max(self::MAX_CANDIDATES)->description('Song ids from search_songs to pick from, best first'),
+            'candidates' => $schema->array()->items($schema->integer())->max(SongPicker::MAX_CANDIDATES)->description('Song ids from search_songs to pick from, best first'),
             'artists' => $schema->array()->items($schema->string()->max(255))->max(10)->description('Artist names, e.g. ["J. Cole"]: all their songs become candidates, with collaborations, most played first. Leave out candidates for a set of only them.'),
-            'max_same_artist_in_a_row' => $schema->integer()->min(1)->max(self::MAX_SONGS)->nullable()->description('How many songs in a row can be by the same artist, collaborations included. '.SetBrief::ARTIST_RUN.' unless sent, or no limit when artists is sent. Send more when the DJ wants a longer run of an artist, 1 for never back to back, or null for no limit.'),
-            'must_play' => $schema->array()->items($schema->integer())->max(self::MAX_SONGS)->description('Song ids that are always in the set, wherever they fit best'),
+            'max_same_artist_in_a_row' => $schema->integer()->min(1)->max(SetBrief::MAX_SONGS)->nullable()->description('How many songs in a row can be by the same artist, collaborations included. '.SetBrief::ARTIST_RUN.' unless sent, or no limit when artists is sent. Send more when the DJ wants a longer run of an artist, 1 for never back to back, or null for no limit.'),
+            'must_play' => $schema->array()->items($schema->integer())->max(SetBrief::MAX_SONGS)->description('Song ids that are always in the set, wherever they fit best'),
             'start_song_id' => $schema->integer()->description('The song it starts with'),
             'end_song_id' => $schema->integer()->description('The song it ends with'),
-            'minutes' => $schema->integer()->min(5)->max(720)->description('How long the set is. Give this or song_count.'),
-            'song_count' => $schema->integer()->min(2)->max(self::MAX_SONGS),
+            'minutes' => $schema->integer()->min(SetBrief::MIN_MINUTES)->max(SetBrief::MAX_MINUTES)->description('How long the set is. Give this or song_count.'),
+            'song_count' => $schema->integer()->min(2)->max(SetBrief::MAX_SONGS),
             'mixing_rules' => $this->mixingRulesSchema($schema)->description('Rules left out use the defaults: fuzzy keys, preferred but not required, no key shift, up to 6% BPM change, half and double time allowed, 65% of each song played'),
             'exclude_song_ids' => $schema->array()->items($schema->integer())->max(1000)->description('Songs never to pick from the candidates'),
             'exclude_gig_ids' => $schema->array()->items($schema->integer())->max(20)->description('Never pick what these gigs played, e.g. the last one at the same venue. Only when the DJ asks: repeats are fine otherwise. Must plays stay.'),
@@ -77,17 +71,17 @@ class BuildSetlist extends McpTool
     protected function run(Request $request, User $user, ToolCall $call): Response|ResponseFactory
     {
         $validated = $request->validate([
-            'candidates' => ['sometimes', 'array', 'list', 'max:'.self::MAX_CANDIDATES],
+            'candidates' => ['sometimes', 'array', 'list', 'max:'.SongPicker::MAX_CANDIDATES],
             'candidates.*' => ['integer'],
             'artists' => ['sometimes', 'array', 'list', 'max:10'],
             'artists.*' => ['required', 'string', 'max:255'],
-            'max_same_artist_in_a_row' => ['sometimes', 'nullable', 'integer', 'between:1,'.self::MAX_SONGS],
-            'must_play' => ['sometimes', 'array', 'list', 'max:'.self::MAX_SONGS],
+            'max_same_artist_in_a_row' => ['sometimes', 'nullable', 'integer', 'between:1,'.SetBrief::MAX_SONGS],
+            'must_play' => ['sometimes', 'array', 'list', 'max:'.SetBrief::MAX_SONGS],
             'must_play.*' => ['integer'],
             'start_song_id' => ['nullable', 'integer'],
             'end_song_id' => ['nullable', 'integer', 'different:start_song_id'],
-            'minutes' => ['nullable', 'required_without:song_count', 'prohibits:song_count', 'integer', 'between:5,720'],
-            'song_count' => ['nullable', 'integer', 'between:2,'.self::MAX_SONGS],
+            'minutes' => ['nullable', 'required_without:song_count', 'prohibits:song_count', 'integer', 'between:'.SetBrief::MIN_MINUTES.','.SetBrief::MAX_MINUTES],
+            'song_count' => ['nullable', 'integer', 'between:2,'.SetBrief::MAX_SONGS],
             'mixing_rules' => ['sometimes', 'array'],
             'exclude_song_ids' => ['sometimes', 'array', 'list', 'max:1000'],
             'exclude_song_ids.*' => ['integer'],
@@ -101,9 +95,9 @@ class BuildSetlist extends McpTool
         ], $user)->validated() : null;
 
         $rules = $this->mixingRulesFrom($validated['mixing_rules'] ?? [], new SongList(['kind' => SongListKind::Setlist]), $user);
-        $excluded = [...$validated['exclude_song_ids'] ?? [], ...$this->playedAt($validated['exclude_gig_ids'] ?? [])];
+        $excluded = [...$validated['exclude_song_ids'] ?? [], ...app(SongPicker::class)->playedAt(array_values($validated['exclude_gig_ids'] ?? []))];
         $artists = array_values($validated['artists'] ?? []);
-        $candidateIds = array_slice(array_values(array_diff([...$validated['candidates'] ?? [], ...$this->songsBy($artists)], $excluded)), 0, self::MAX_CANDIDATES);
+        $candidateIds = array_slice(array_values(array_diff([...$validated['candidates'] ?? [], ...$this->songsBy($artists)], $excluded)), 0, SongPicker::MAX_CANDIDATES);
         $maxArtistRun = array_key_exists('max_same_artist_in_a_row', $validated)
             ? $validated['max_same_artist_in_a_row']
             : ($artists === [] ? SetBrief::ARTIST_RUN : null);
@@ -196,29 +190,6 @@ class BuildSetlist extends McpTool
         ksort($ranked);
 
         return array_values(array_unique(array_merge(...$ranked)));
-    }
-
-    /**
-     * The songs these gigs played
-     *
-     * @param  list<int>  $gigIds
-     * @return list<int>
-     */
-    protected function playedAt(array $gigIds): array
-    {
-        if ($gigIds === []) {
-            return [];
-        }
-
-        return array_values(HistoryPlay::query()
-            ->counted()
-            ->whereHas('session', fn (Builder $sessions) => $sessions->whereIn('gig_id', $gigIds))
-            ->with('track')
-            ->get()
-            ->map(fn (HistoryPlay $play) => $play->canonical_track_id ?? $play->track?->canonical_track_id)
-            ->filter()
-            ->unique()
-            ->all());
     }
 
     /**
