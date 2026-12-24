@@ -1,1 +1,0 @@
-import{d as e,O as t,a1 as n}from"./vendor-DtMFEuPx.js";const o={type:"submit",class:"sr-only","aria-hidden":"true",tabindex:"-1"},c=e({__name:"SubmitOnEnter",setup(s){return(a,r)=>(t(),n("button",o))}});export{c as _};

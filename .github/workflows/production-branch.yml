@@ -102,7 +102,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # main's files exactly, plus the build (-f, as the folders may be ignored)
+          # main's files exactly, plus the build (-f, as main ignores the build folders)
           git add -A -f public/build-central public/build-tenant
           tree="$(git write-tree)"
           main="$(git rev-parse HEAD)"
