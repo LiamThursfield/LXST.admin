@@ -88,6 +88,48 @@ class SongLists
     }
 
     /**
+     * Makes a built set the setlist's running order, with the rules it was built by. Songs already on
+     * the setlist keep their note and who added them. Its other songs go after the set, unless they're
+     * removed, and its do not plays are never touched.
+     *
+     * @param  list<int>  $songIds  In running order
+     * @param  list<int>  $mustPlayIds
+     * @param  list<int>  $removeItemIds
+     */
+    public function applySet(SongList $list, array $songIds, array $mustPlayIds, MixingRules $rules, array $removeItemIds = [], ?User $user = null): void
+    {
+        DB::transaction(function () use ($list, $songIds, $mustPlayIds, $rules, $removeItemIds, $user): void {
+            $planned = fn () => SongListItem::query()
+                ->where('song_list_id', $list->id)
+                ->whereNot('type', SetlistSongType::DoNotPlay);
+
+            $planned()->whereKey($removeItemIds)->delete();
+
+            $items = $planned()->whereIn('canonical_track_id', $songIds)->orderBy('position')->orderBy('id')->get()->groupBy('canonical_track_id');
+            $order = [];
+
+            foreach ($songIds as $songId) {
+                $isMustPlay = in_array($songId, $mustPlayIds, true);
+                $item = $items->get($songId)?->first();
+
+                if ($item === null) {
+                    $item = $this->add($list, [
+                        'canonical_track_id' => $songId,
+                        'type' => $isMustPlay ? SetlistSongType::MustPlay : SetlistSongType::Maybe,
+                    ], $user);
+                } elseif ($isMustPlay) {
+                    $item->update(['type' => SetlistSongType::MustPlay]);
+                }
+
+                $order[] = $item->id;
+            }
+
+            $this->reorder($list, $order);
+            $list->fill(['mixing_rules' => $rules])->touch();
+        });
+    }
+
+    /**
      * Puts the list's songs in the given order. Songs not given keep their place after them.
      *
      * @param  list<int>  $itemIds

@@ -420,10 +420,8 @@ export type MixingRulesData = {
 /** How well one song mixes into the next (see backend `TransitionRating`). */
 export type TransitionRating = 'good' | 'ok' | 'clash' | 'unknown';
 
-/** One song on a setlist mixing into the next (see backend `Transition`). */
-export type TransitionData = {
-    from_item_id: number;
-    to_item_id: number;
+/** How one song mixes into the next (see backend `Mix`). */
+export type MixData = {
     rating: TransitionRating;
     /** A percentage, after counting half or double time; null when a BPM isn't known. */
     bpm_change: number | null;
@@ -432,6 +430,49 @@ export type TransitionData = {
     key_match: 'same' | 'compatible' | 'shifted' | 'clash' | null;
     /** How many semitones to move the next song by. */
     key_shift: number;
+};
+
+/** One song on a setlist mixing into the next (see backend `Transition`). */
+export type TransitionData = MixData & {
+    from_item_id: number;
+    to_item_id: number;
+};
+
+/** The setlist a set is built from (see backend `SetlistBuilderController`). */
+export type BuilderSetlistData = {
+    id: number;
+    name: string;
+    gig_id: number | null;
+    url: string;
+    items: Array<{
+        id: number;
+        /** Null for a song typed in by hand. */
+        song_id: number | null;
+        title: string;
+        artist: string | null;
+        type: SetlistSongType | null;
+    }>;
+};
+
+/** A built set that isn't saved yet (see backend `SetlistBuilderController`). */
+export type BuiltSetData = {
+    songs: Array<{
+        id: number;
+        title: string;
+        artist: string | null;
+        bpm: number | null;
+        key: MusicalKeyData | null;
+        is_must_play: boolean;
+        /** Seconds into the set. */
+        starts_at: number;
+    }>;
+    /** Each song into the next, so one fewer than the songs. */
+    mixes: MixData[];
+    /** In seconds. */
+    length: number;
+    /** How many songs fitted what it was picked from. */
+    matching_count: number;
+    warnings: string[];
 };
 
 /** A play history session, as returned by `HistorySessionResource`. */

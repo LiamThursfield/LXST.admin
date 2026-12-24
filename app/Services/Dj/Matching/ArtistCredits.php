@@ -41,9 +41,9 @@ class ArtistCredits
      */
     public function songsBy(string $artist): Collection
     {
-        $names = $this->names($artist);
+        $artistIds = $this->artistIds($artist);
 
-        if ($names === []) {
+        if ($artistIds === []) {
             return new Collection;
         }
 
@@ -52,7 +52,7 @@ class ArtistCredits
             ->whereHas('libraryTracks', fn (Builder $tracks) => $tracks->present())
             ->with(['artist', 'libraryTracks' => fn ($tracks) => $tracks->withCount(['historyPlays' => fn ($plays) => $plays->counted()])])
             ->withCount(['plays' => fn ($plays) => $plays->counted()])
-            ->whereIn('canonical_artist_id', $this->artistIds($names))
+            ->whereIn('canonical_artist_id', $artistIds)
             ->orderBy('id')
             ->get()
             ->sortByDesc(fn (CanonicalTrack $song) => (int) $song->getAttribute('plays_count') + (int) $song->libraryTracks->sum('history_plays_count'))
@@ -60,17 +60,23 @@ class ArtistCredits
     }
 
     /**
-     * The artists credited with every one of the names
+     * The artists credited with every one of the names in the credit: "J. Cole" gives J. Cole and all
+     * his collaborations
      *
-     * @param  list<string>  $names
      * @return list<int>
      */
-    protected function artistIds(array $names): array
+    public function artistIds(string $credit): array
     {
+        $names = $this->names($credit);
+
+        if ($names === []) {
+            return [];
+        }
+
         return array_values(CanonicalArtist::query()
             ->toBase()
             ->pluck('name', 'id')
-            ->filter(fn (string $credit) => array_diff($names, $this->names($credit)) === [])
+            ->filter(fn (string $name) => array_diff($names, $this->names($name)) === [])
             ->keys()
             ->map(intval(...))
             ->all());

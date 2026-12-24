@@ -17,14 +17,13 @@ use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalMerge;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\HistoryPlay;
-use App\Models\Dj\Library;
-use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Matching\CanonicalCleaner;
 use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Matching\TrackNormaliser;
+use App\Services\Dj\SongFilterOptions;
 use App\Services\Dj\Tags\AiTagReview;
 use App\Services\Dj\Tags\PlaylistTags;
 use App\Services\Dj\Tags\SongTagger;
@@ -42,7 +41,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class SongController extends Controller
 {
-    public function index(SongIndexRequest $request, SongIndexQuery $query, AiTagReview $review): Response
+    public function index(SongIndexRequest $request, SongIndexQuery $query, AiTagReview $review, SongFilterOptions $options): Response
     {
         /** @var array<string, mixed> $filter */
         $filter = $request->validated('filter') ?? [];
@@ -61,9 +60,9 @@ class SongController extends Controller
             ],
             'songs' => SongResource::collection($query->handle($request)),
             'keys' => $this->keyItems(),
-            'tagCategories' => $this->tagItems(),
+            'tagCategories' => $options->tags(),
             'tagSources' => SongTagSource::asSelectItems(),
-            'playlistLibraries' => $this->playlistItems(),
+            'playlistLibraries' => $options->playlists(),
             'artist' => $artistId === null ? null : CanonicalArtist::query()->whereKey($artistId)->value('name'),
             'removableCount' => CanonicalCleaner::removableTracks(CanonicalTrack::query())->count(),
             // AI tags to check, and the days they can be undone from
@@ -200,49 +199,6 @@ class SongController extends Controller
         $counts = $cleaner->run();
 
         return redirect()->back()->with('success', __('dj.songs.flash.cleaned', $counts));
-    }
-
-    /**
-     * Playlists to filter by, for each library with any. Those with no tracks are left out.
-     *
-     * @return list<array{id: int, name: string, playlists: list<array{id: int, name: string, folders: list<string>}>}>
-     */
-    protected function playlistItems(): array
-    {
-        $libraries = Library::query()
-            ->with(['playlists' => fn ($playlists) => $playlists->whereHas('tracks')->ordered()])
-            ->orderBy('name')
-            ->get();
-
-        return array_values($libraries
-            ->filter(fn (Library $library) => $library->playlists->isNotEmpty())
-            ->map(fn (Library $library) => [
-                'id' => $library->id,
-                'name' => $library->name,
-                'playlists' => array_values($library->playlists
-                    ->map(fn (LibraryPlaylist $playlist) => ['id' => $playlist->id, 'name' => $playlist->name, 'folders' => $playlist->folders])
-                    ->all()),
-            ])
-            ->all());
-    }
-
-    /**
-     * Every tag by category, to filter by or add to songs
-     *
-     * @return list<array{value: string, label: string, is_single: bool, tags: list<array{id: int, name: string, is_hidden: bool}>}>
-     */
-    protected function tagItems(): array
-    {
-        $tags = SongTag::query()->ordered()->get();
-
-        return array_map(fn (SongTagCategory $category) => [
-            ...$category->toSelectItem(),
-            'is_single' => $category->isSingle(),
-            'tags' => array_values($tags
-                ->filter(fn (SongTag $tag) => $tag->category === $category)
-                ->map(fn (SongTag $tag) => ['id' => $tag->id, 'name' => $tag->name, 'is_hidden' => $tag->is_hidden])
-                ->all()),
-        ], SongTagCategory::cases());
     }
 
     /**

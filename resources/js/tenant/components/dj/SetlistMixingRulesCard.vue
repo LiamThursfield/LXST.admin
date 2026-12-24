@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { updateMixingRules } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistController';
+import { clock } from '@/tenant/components/dj/clock';
+import SetlistMixingRulesFields from '@/tenant/components/dj/SetlistMixingRulesFields.vue';
 import type { MixingRulesData, SelectItem } from '@/types';
 
 /**
@@ -85,38 +87,6 @@ const facts = computed(() => [
                   }),
     },
 ]);
-
-/** Seconds as e.g. 1:30 */
-function clock(seconds: number): string {
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
-// A set time for every song replaces the percentage
-const playTimeMode = computed({
-    get: () => (form.play_seconds === null ? 'percent' : 'seconds'),
-    set: (mode) => {
-        form.play_seconds =
-            mode === 'percent' ? null : (props.rules.play_seconds ?? 120);
-    },
-});
-
-const playTimeModes = computed(() =>
-    ['percent', 'seconds'].map((value) => ({
-        value,
-        label: trans(`dj.setlists.mixing.play_time_modes.${value}`),
-    })),
-);
-
-const keyRuleItems = computed(() =>
-    props.keyRules.map((rule) => ({
-        ...rule,
-        description: trans(`dj.setlists.mixing.rules.${rule.value}`),
-    })),
-);
-
-const shiftItems = computed(() =>
-    [0, 1, 2].map((value) => ({ value, label: semitones(value) })),
-);
 </script>
 
 <template>
@@ -143,113 +113,11 @@ const shiftItems = computed(() =>
                     class="flex flex-col gap-6"
                     @submit.prevent="save"
                 >
-                    <UFormField
-                        :label="field('key_rule')"
-                        :error="form.errors.key_rule"
-                    >
-                        <URadioGroup
-                            v-model="form.key_rule"
-                            :items="keyRuleItems"
-                        />
-                        <div
-                            v-if="form.key_rule !== 'off'"
-                            class="border-primary mt-4 flex flex-col gap-4 border-l-2 pl-4"
-                        >
-                            <UFormField :error="form.errors.key_required">
-                                <USwitch
-                                    v-model="form.key_required"
-                                    :label="field('key_required')"
-                                    :description="
-                                        trans(
-                                            'dj.setlists.mixing.key_required_help',
-                                        )
-                                    "
-                                />
-                            </UFormField>
-                            <UFormField
-                                :label="field('key_shift')"
-                                :help="
-                                    trans('dj.setlists.mixing.key_shift_help')
-                                "
-                                :error="form.errors.key_shift"
-                            >
-                                <USelect
-                                    v-model="form.key_shift"
-                                    :items="shiftItems"
-                                    class="w-full"
-                                />
-                            </UFormField>
-                        </div>
-                    </UFormField>
-                    <UFormField
-                        :label="field('max_bpm_change')"
-                        :help="trans('dj.setlists.mixing.max_bpm_change_help')"
-                        :error="form.errors.max_bpm_change"
-                    >
-                        <UInputNumber
-                            v-model="form.max_bpm_change"
-                            :min="0.5"
-                            :max="50"
-                            :step="0.5"
-                            :format-options="{
-                                style: 'unit',
-                                unit: 'percent',
-                            }"
-                            class="w-40"
-                        />
-                    </UFormField>
-                    <UFormField :error="form.errors.allow_half_time">
-                        <USwitch
-                            v-model="form.allow_half_time"
-                            :label="field('allow_half_time')"
-                            :description="
-                                trans('dj.setlists.mixing.allow_half_time_help')
-                            "
-                        />
-                    </UFormField>
-                    <UFormField
-                        :label="trans('dj.setlists.mixing.fields.play_time')"
-                        :help="trans('dj.setlists.mixing.play_time_help')"
-                    >
-                        <URadioGroup
-                            v-model="playTimeMode"
-                            :items="playTimeModes"
-                        />
-                        <div
-                            class="border-primary mb-2 mt-4 flex flex-col gap-4 border-l-2 pl-4"
-                        >
-                            <UFormField
-                                v-if="playTimeMode === 'percent'"
-                                :label="field('play_percent')"
-                                :error="form.errors.play_percent"
-                            >
-                                <UInputNumber
-                                    v-model="form.play_percent"
-                                    :min="10"
-                                    :max="100"
-                                    :step="5"
-                                    :format-options="{
-                                        style: 'unit',
-                                        unit: 'percent',
-                                    }"
-                                    class="w-40"
-                                />
-                            </UFormField>
-                            <UFormField
-                                v-else
-                                :label="field('play_seconds')"
-                                :error="form.errors.play_seconds"
-                            >
-                                <UInputNumber
-                                    v-model="form.play_seconds"
-                                    :min="15"
-                                    :max="1200"
-                                    :step="15"
-                                    class="w-40"
-                                />
-                            </UFormField>
-                        </div>
-                    </UFormField>
+                    <SetlistMixingRulesFields
+                        :rules="form"
+                        :key-rules="keyRules"
+                        :errors="form.errors"
+                    />
                 </form>
             </template>
             <template #footer>

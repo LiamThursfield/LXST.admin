@@ -336,6 +336,16 @@ return [
         'fuzzy' => 'Fuzzy',
     ],
 
+    'song_preference' => [
+        'fresh' => 'A fresh mix each time',
+        'most_played' => 'Your most played',
+        'rarely_played' => 'Ones you rarely play',
+    ],
+    'tag_match' => [
+        'any' => 'Any of them',
+        'each_kind' => 'One of each kind',
+        'all' => 'All of them',
+    ],
     'transition_rating' => [
         'good' => 'Good',
         'ok' => 'OK',
