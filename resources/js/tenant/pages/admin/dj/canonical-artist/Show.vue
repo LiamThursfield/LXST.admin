@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui';
 import {
+    destroy,
     edit,
     hide,
     index,
@@ -39,10 +40,17 @@ const props = defineProps<{
     songsCount: number;
     libraryArtists: LibraryArtist[];
     merges: { data: CanonicalMergeData[] };
+    deleteCounts: {
+        songs: number;
+        plays: number;
+        setlists: number;
+        requests: number;
+        tags: number;
+    } | null;
     canManage: boolean;
 }>();
 
-const { trans } = useTrans();
+const { trans, transChoice } = useTrans();
 
 const tab = ref('songs');
 
@@ -118,6 +126,34 @@ function setVerified(verified: boolean) {
 
 const mergeOpen = ref(false);
 
+const deleteOpen = ref(false);
+const deleting = ref(false);
+
+const alsoDeleted = computed(() => {
+    const counts = props.deleteCounts;
+
+    if (!counts) {
+        return [];
+    }
+
+    return [
+        { key: 'dj.canonical_artists.delete.songs', count: counts.songs },
+        { key: 'dj.songs.delete.plays', count: counts.plays },
+        { key: 'dj.songs.bulk.delete_setlists', count: counts.setlists },
+        { key: 'dj.songs.delete.requests', count: counts.requests },
+        { key: 'dj.songs.delete.tags', count: counts.tags },
+    ]
+        .filter(({ count }) => count)
+        .map(({ key, count }) => transChoice(key, count));
+});
+
+function deleteArtist() {
+    router.delete(destroy.url(props.artist.id), {
+        onStart: () => (deleting.value = true),
+        onFinish: () => (deleting.value = false),
+    });
+}
+
 const menu = computed<DropdownMenuItem[]>(() =>
     props.canManage
         ? [
@@ -136,6 +172,16 @@ const menu = computed<DropdownMenuItem[]>(() =>
                   icon: 'i-lucide-merge',
                   onSelect: () => (mergeOpen.value = true),
               },
+              ...(props.deleteCounts
+                  ? [
+                        {
+                            label: trans('dj.canonical_artists.delete.title'),
+                            icon: 'i-lucide-trash',
+                            color: 'error' as const,
+                            onSelect: () => (deleteOpen.value = true),
+                        },
+                    ]
+                  : []),
           ]
         : [],
 );
@@ -222,6 +268,47 @@ const menu = computed<DropdownMenuItem[]>(() =>
             :description="trans('dj.canonical_artists.show.merge_help')"
             :placeholder="trans('dj.canonical_artists.show.merge_search')"
         />
+
+        <UModal
+            v-model:open="deleteOpen"
+            :title="trans('dj.canonical_artists.delete.title')"
+        >
+            <template #body>
+                <div class="flex flex-col gap-3 text-sm">
+                    <p class="wrap-anywhere">
+                        {{
+                            trans('dj.canonical_artists.delete.confirm', {
+                                name: artist.name,
+                            })
+                        }}
+                    </p>
+                    <template v-if="alsoDeleted.length">
+                        <p>{{ trans('dj.songs.delete.also') }}</p>
+                        <ul class="list-disc ps-5">
+                            <li v-for="line in alsoDeleted" :key="line">
+                                {{ line }}
+                            </li>
+                        </ul>
+                    </template>
+                </div>
+            </template>
+            <template #footer>
+                <div class="flex w-full justify-end gap-2">
+                    <UButton
+                        color="neutral"
+                        variant="ghost"
+                        :label="trans('common.actions.cancel')"
+                        @click="deleteOpen = false"
+                    />
+                    <UButton
+                        color="error"
+                        :loading="deleting"
+                        :label="trans('common.actions.delete')"
+                        @click="deleteArtist"
+                    />
+                </div>
+            </template>
+        </UModal>
 
         <template #sidebar>
             <RecordFacts

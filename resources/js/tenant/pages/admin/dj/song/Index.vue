@@ -5,8 +5,8 @@ import {
     cleanup,
     index,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongController';
+import CanonicalBulkDeleteModal from '@/tenant/components/dj/CanonicalBulkDeleteModal.vue';
 import SongAiTagModal from '@/tenant/components/dj/SongAiTagModal.vue';
-import SongBulkDeleteModal from '@/tenant/components/dj/SongBulkDeleteModal.vue';
 import SongBulkTagModal from '@/tenant/components/dj/SongBulkTagModal.vue';
 import SongTagBadges from '@/tenant/components/dj/SongTagBadges.vue';
 import type {
@@ -587,9 +587,10 @@ function runCleanup() {
             @saved="selected = []"
         />
 
-        <SongBulkDeleteModal
+        <CanonicalBulkDeleteModal
             v-model:open="deleteOpen"
-            :song-ids="deletingIds"
+            record="song"
+            :ids="deletingIds"
             @deleted="afterDelete"
         />
 

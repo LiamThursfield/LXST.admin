@@ -831,6 +831,25 @@ return [
         ],
         'flash' => [
             'updated' => 'Artist saved and verified.',
+            'deleted' => 'Artist deleted.',
+        ],
+        'errors' => [
+            'in_library' => 'This artist is still in a library, so the next import would bring them back.',
+        ],
+        'delete' => [
+            'title' => 'Delete artist',
+            'confirm' => 'Delete ":name"? This can\'t be undone.',
+            'songs' => ':count song|:count songs',
+        ],
+        'bulk' => [
+            'delete_title' => 'Delete :count artist|Delete :count artists',
+            'confirm_delete' => 'Delete :count artist? This can\'t be undone.|Delete :count artists? This can\'t be undone.',
+            'kept' => ':count artist is still in a library, so they were kept.|:count artists are still in a library, so they were kept.',
+            'will_keep' => ':count artist is still in a library, so they will be kept: the next import would bring them back.|:count artists are still in a library, so they will be kept: the next import would bring them back.',
+            'preview_failed' => 'Couldn\'t check these artists. Refresh the page and try again.',
+            'flash' => [
+                'deleted' => ':count artist deleted.|:count artists deleted.',
+            ],
         ],
     ],
 

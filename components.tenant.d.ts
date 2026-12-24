@@ -15,6 +15,7 @@ declare module 'vue' {
     BuilderFieldList: typeof import('./resources/js/tenant/components/builder/BuilderFieldList.vue')['default']
     BuilderFieldPanel: typeof import('./resources/js/tenant/components/builder/BuilderFieldPanel.vue')['default']
     BulkAssignModal: typeof import('./resources/js/tenant/components/dj/BulkAssignModal.vue')['default']
+    CanonicalBulkDeleteModal: typeof import('./resources/js/tenant/components/dj/CanonicalBulkDeleteModal.vue')['default']
     CanonicalMergeModal: typeof import('./resources/js/tenant/components/dj/CanonicalMergeModal.vue')['default']
     CanonicalMergesTable: typeof import('./resources/js/tenant/components/dj/CanonicalMergesTable.vue')['default']
     CaptchaWidget: typeof import('./resources/js/components/CaptchaWidget.vue')['default']

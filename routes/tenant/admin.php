@@ -44,6 +44,7 @@ use App\Http\Controllers\Tenant\Admin\Crm\FormSubmissionSpamController;
 use App\Http\Controllers\Tenant\Admin\Crm\OrganisationUnitController;
 use App\Http\Controllers\Tenant\Admin\DashboardController;
 use App\Http\Controllers\Tenant\Admin\Dj\AnnualDropController;
+use App\Http\Controllers\Tenant\Admin\Dj\CanonicalArtistBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\CanonicalArtistController;
 use App\Http\Controllers\Tenant\Admin\Dj\CanonicalMergeController;
 use App\Http\Controllers\Tenant\Admin\Dj\CanonicalTrackController;
@@ -317,8 +318,10 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::get('canonical-artists/search', [CanonicalArtistController::class, 'search'])->name('canonical-artists.search');
     Route::patch('canonical-artists/{canonicalArtist}/verification', [CanonicalArtistController::class, 'verify'])->name('canonical-artists.verify');
     Route::patch('canonical-artists/{canonicalArtist}/hidden', [CanonicalArtistController::class, 'hide'])->name('canonical-artists.hide');
+    Route::post('canonical-artists/bulk/delete-preview', [CanonicalArtistBulkController::class, 'deletePreview'])->name('canonical-artists.bulk.delete-preview');
+    Route::post('canonical-artists/bulk/delete', [CanonicalArtistBulkController::class, 'destroy'])->name('canonical-artists.bulk.delete');
     Route::resource('canonical-artists', CanonicalArtistController::class)
-        ->only(['index', 'show', 'edit', 'update'])
+        ->only(['index', 'show', 'edit', 'update', 'destroy'])
         ->parameters(['canonical-artists' => 'canonicalArtist']);
     Route::post('tracks/{track}/split', [LibraryTrackSplitController::class, 'store'])->name('tracks.split');
 });

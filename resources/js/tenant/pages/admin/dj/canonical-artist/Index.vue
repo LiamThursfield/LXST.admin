@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { index } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/CanonicalArtistController';
+import CanonicalBulkDeleteModal from '@/tenant/components/dj/CanonicalBulkDeleteModal.vue';
 import type { CanonicalArtistData } from '@/types';
 
 const props = defineProps<{
@@ -21,6 +22,7 @@ const props = defineProps<{
             per_page: number;
         };
     };
+    canManage: boolean;
 }>();
 
 const { trans } = useTrans();
@@ -64,11 +66,35 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
     },
     extra: () => ({ sort: sort.value }),
 });
+
+// Artists ticked on this page, for deleting them together
+const selected = ref<Array<string | number>>([]);
+const deleteOpen = ref(false);
+/** The artists being deleted. Kept apart from the ticks, which clear before the modal has closed. */
+const deletingIds = ref<number[]>([]);
+
+function openDelete() {
+    deletingIds.value = selected.value.map(Number);
+    deleteOpen.value = true;
+}
+
+/** Goes back to the last page with artists on it, if every one on this page was deleted. */
+async function afterDelete() {
+    selected.value = [];
+    await nextTick();
+
+    const { current_page: page, last_page: lastPage } = props.artists.meta;
+
+    if (page > lastPage) {
+        goToPage(lastPage);
+    }
+}
 </script>
 
 <template>
     <ListLayout
         v-model:search="filters.search"
+        v-model:selected="selected"
         :title="trans('dj.canonical_artists.title')"
         :columns="columns"
         :rows="artists.data"
@@ -76,6 +102,7 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         :search-placeholder="trans('dj.canonical_artists.search')"
         :chips="chips"
         :has-filters="hasFilters"
+        :selectable="canManage"
         :empty-title="trans('dj.canonical_artists.empty')"
         v-model:sort="sort"
         :sort-options="sortOptions"
@@ -106,6 +133,17 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
             />
         </template>
 
+        <template #bulk-actions>
+            <UButton
+                size="sm"
+                color="error"
+                variant="outline"
+                icon="i-lucide-trash"
+                :label="trans('common.actions.delete')"
+                @click="openDelete"
+            />
+        </template>
+
         <template #name-cell="{ row }">
             <span class="flex items-center gap-1">
                 <Link
@@ -131,5 +169,12 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
                 </UBadge>
             </span>
         </template>
+
+        <CanonicalBulkDeleteModal
+            v-model:open="deleteOpen"
+            record="artist"
+            :ids="deletingIds"
+            @deleted="afterDelete"
+        />
     </ListLayout>
 </template>
