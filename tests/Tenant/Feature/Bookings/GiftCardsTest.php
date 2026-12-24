@@ -172,7 +172,7 @@ describe('issuing', function () {
 describe('the list and a card', function () {
     test('the list counts cards past their date as expired, and finds cards by code or name', function () {
         GiftCard::factory()->create(['code' => 'AAAA-BBBB-CCCC', 'recipient_name' => 'Sam Dale']);
-        GiftCard::factory()->expired()->create(['code' => 'DDDD-EEEE-FFFF']);
+        GiftCard::factory()->expired()->create(['code' => 'DDDD-EEEE-FFFF', 'purchaser_name' => 'Alex Reed', 'purchaser_email' => 'alex@example.test', 'recipient_name' => 'Jo Reed', 'recipient_email' => 'jo@example.test']);
 
         $this->get(route('admin.bookings.gift-cards.index', ['filter' => ['status' => 'expired']]))
             ->assertInertia(fn (Assert $page) => $page->component('admin/bookings/gift-card/Index')
