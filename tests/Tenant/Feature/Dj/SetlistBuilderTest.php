@@ -347,3 +347,195 @@ test('updating needs a setlist, and a new one needs a name', function () {
     saveSetWith(['name' => '', 'song_ids' => [$song->id]])->assertSessionHasErrors('name');
     saveSetWith(['song_ids' => []])->assertSessionHasErrors('song_ids');
 });
+
+/**
+ * @param  array<string, mixed>  $choices
+ */
+function shortlistFrom(array $choices): TestResponse
+{
+    return test()->postJson(route('admin.dj.setlists.builder.shortlist'), [
+        'tag_match' => 'any',
+        'preference' => 'most_played',
+        'max_artist_run' => 2,
+        'mixing_rules' => (new MixingRules)->toArray(),
+        ...(isset($choices['minutes']) ? [] : ['song_count' => 3]),
+        ...$choices,
+    ]);
+}
+
+/**
+ * An AI's reply, with a line for each song
+ *
+ * @param  iterable<CanonicalTrack>  $songs
+ */
+function replyWith(iterable $songs): string
+{
+    return collect($songs)->map(fn (CanonicalTrack $song) => "#{$song->id} {$song->title}")->implode("\n");
+}
+
+describe('an AI that isn\'t connected', function () {
+    test('its shortlist describes each song, without saying how often it\'s been played', function () {
+        $artist = CanonicalArtist::factory()->create(['name' => 'Sade']);
+        $song = playableSongs(1, ['title' => 'Smooth Operator', 'canonical_artist_id' => $artist->id, 'bpm' => 119.5, 'key' => '9A'])->sole();
+        $energy = SongTag::query()->where('category', SongTagCategory::Energy)->where('position', 3)->sole();
+        $genre = SongTag::factory()->create(['category' => SongTagCategory::Genre, 'name' => 'Soul']);
+        tagSongs([$song], $energy);
+        tagSongs([$song], $genre);
+        HistoryPlay::factory()->count(7)->create(['library_track_id' => $song->libraryTracks()->sole()->id]);
+
+        shortlistFrom([])
+            ->assertOk()
+            ->assertExactJson([
+                'list' => "#{$song->id} Smooth Operator | Sade | 119.5 BPM | 9A | energy 3 | Soul",
+                'count' => 1,
+                'songs_needed' => 3,
+            ]);
+    });
+
+    test('its shortlist has the must plays and maybes, but not the do not plays', function () {
+        [$must, $maybe, $banned] = playableSongs(3, ['bpm' => 90])->all();
+        $fits = playableSongs(1)->sole();
+        $setlist = SongList::factory()->create();
+        SongListItem::factory()->for($setlist)->create(['canonical_track_id' => $maybe->id, 'type' => SetlistSongType::Maybe]);
+        SongListItem::factory()->for($setlist)->create(['canonical_track_id' => $banned->id, 'type' => SetlistSongType::DoNotPlay]);
+
+        $list = shortlistFrom(['setlist_id' => $setlist->id, 'must_play' => [$must->id], 'bpm_min' => 110])
+            ->assertOk()
+            ->assertJsonPath('count', 3)
+            ->json('list');
+
+        expect($list)->toContain("#{$must->id} ", "#{$maybe->id} ", "#{$fits->id} ")->not->toContain("#{$banned->id} ");
+    });
+
+    test('its shortlist grows with the set, from 100 songs', function () {
+        playableSongs(130);
+
+        shortlistFrom(['song_count' => 3])->assertJsonPath('count', 100);
+        shortlistFrom(['song_count' => 20])->assertJsonPath('count', 120);
+        // Only part of each song is played
+        expect(shortlistFrom(['minutes' => 60])->assertOk()->json('songs_needed'))->toBeBetween(20, 30);
+    });
+
+    test('there\'s no shortlist without songs, or without permission', function () {
+        shortlistFrom([])->assertUnprocessable()->assertJsonValidationErrorFor('shortlist');
+
+        $this->actingAs($this->createUserWithPermissions([DjPermission::ViewGigs]));
+        shortlistFrom([])->assertForbidden();
+    });
+
+    test('its order is kept, however the songs mix', function () {
+        [$slow, $fast, $middle] = [playableSongs(1, ['bpm' => 90])->sole(), playableSongs(1, ['bpm' => 150])->sole(), playableSongs(1)->sole()];
+        playableSongs(3);
+
+        buildFrom(['reply' => replyWith([$fast, $slow, $middle]), 'reply_order' => 'reply'])
+            ->assertOk()
+            ->assertJsonPath('songs.*.id', [$fast->id, $slow->id, $middle->id])
+            ->assertJsonPath('mixes.0.rating', 'clash')
+            ->assertJsonPath('is_from_reply', true)
+            ->assertJsonPath('warnings', []);
+    });
+
+    test('the app can put its songs in the order that mixes best', function () {
+        $songs = collect([120, 130, 125, 135])->map(fn (int $bpm) => playableSongs(1, ['bpm' => $bpm])->sole());
+        playableSongs(3);
+
+        $built = buildFrom(['song_count' => 4, 'reply' => replyWith($songs), 'reply_order' => 'builder'])->assertOk();
+
+        expect($built->json('songs.*.id'))->toEqualCanonicalizing($songs->pluck('id')->all())
+            ->and($built->json('mixes.*.rating'))->not->toContain('clash');
+    });
+
+    test('must plays it missed are added, with the first and last songs in their places', function (string $order) {
+        [$start, $end, $must, $one, $two] = playableSongs(5)->all();
+
+        $ids = buildFrom([
+            'song_count' => 5,
+            'must_play' => [$must->id],
+            'start_song_id' => $start->id,
+            'end_song_id' => $end->id,
+            // The last song is in the middle of the reply
+            'reply' => replyWith([$one, $end, $two]),
+            'reply_order' => $order,
+        ])->assertOk()->json('songs.*.id');
+
+        expect($ids)->toHaveCount(5)->toContain($must->id, $one->id, $two->id)
+            ->and($ids[0])->toBe($start->id)
+            ->and($ids[4])->toBe($end->id);
+    })->with(['builder', 'reply']);
+
+    test('a set its songs don\'t fill is left short, and can be filled from the library', function (string $order) {
+        $picks = playableSongs(2);
+        playableSongs(4);
+
+        $built = buildFrom(['song_count' => 5, 'reply' => replyWith($picks), 'reply_order' => $order])
+            ->assertOk()
+            ->assertJsonCount(2, 'songs')
+            ->assertJsonPath('is_short', true)
+            ->assertJsonPath('warnings', ['The AI\'s songs don\'t fill the 5 songs you asked for.']);
+
+        $filled = buildFrom(['song_count' => 5, 'keep' => $built->json('songs.*.id')])
+            ->assertOk()
+            ->assertJsonCount(5, 'songs')
+            ->assertJsonPath('is_from_reply', false);
+
+        expect($filled->json('songs.*.id'))->toContain(...$picks->modelKeys());
+    })->with(['builder', 'reply']);
+
+    test('songs over the length are left out when the app orders them, and kept in its own order', function () {
+        $reply = replyWith(playableSongs(5));
+
+        $built = buildFrom(['song_count' => 3, 'reply' => $reply, 'reply_order' => 'builder'])->assertOk()->assertJsonCount(3, 'songs');
+        expect($built->json('warnings'))->toHaveCount(1)
+            ->and($built->json('warnings.0'))->toStartWith('Left out 2 of the AI\'s songs');
+
+        buildFrom(['song_count' => 3, 'reply' => $reply, 'reply_order' => 'reply'])
+            ->assertJsonCount(5, 'songs')
+            ->assertJsonPath('warnings', ['The AI\'s songs run over the 3 songs you asked for.']);
+    });
+
+    test('only the list in its reply is read, and songs it made up are pointed out', function () {
+        [$one, $crush, $remix, $wrong] = [
+            playableSongs(1, ['title' => 'Crazy in Love (Clean)'])->sole(),
+            playableSongs(1, ['title' => '#1 Crush'])->sole(),
+            playableSongs(1, ['title' => 'Toxic (#1 Remix)'])->sole(),
+            playableSongs(1, ['title' => 'Halo'])->sole(),
+        ];
+        $reply = <<<REPLY
+            I left out #{$wrong->id} Halo as it's too slow. Here's the set:
+
+            ```
+            1. #{$one->id} Crazy in Love | Beyoncé
+            2. #{$crush->id} #1 Crush | Garbage
+            3. #{$remix->id} Toxic (#1 Remix) | Britney Spears
+            3. #{$one->id} Crazy in Love | Beyoncé
+            4. #{$wrong->id} Umbrella | Rihanna
+            5. #99999999 Made Up | Nobody
+            ```
+            REPLY;
+
+        $built = buildFrom(['song_count' => 3, 'reply' => $reply, 'reply_order' => 'reply'])
+            ->assertOk()
+            ->assertJsonPath('songs.*.id', [$one->id, $crush->id, $remix->id]);
+
+        expect($built->json('warnings'))->toBe([
+            "Couldn't match these from the reply to your songs: #{$wrong->id} Umbrella | Rihanna; #99999999 Made Up | Nobody",
+        ]);
+    });
+
+    test('its reply never brings in a do not play', function () {
+        [$banned, $fine] = playableSongs(2)->all();
+        $setlist = SongList::factory()->create();
+        SongListItem::factory()->for($setlist)->create(['canonical_track_id' => $banned->id, 'type' => SetlistSongType::DoNotPlay]);
+
+        buildFrom(['setlist_id' => $setlist->id, 'reply' => replyWith([$banned, $fine]), 'reply_order' => 'reply'])
+            ->assertOk()
+            ->assertJsonPath('songs.*.id', [$fine->id]);
+    });
+
+    test('a reply without songs, or without saying who orders them, is refused', function () {
+        playableSongs(3);
+
+        buildFrom(['reply' => 'Sure, what vibe?', 'reply_order' => 'builder'])->assertUnprocessable()->assertJsonValidationErrorFor('reply');
+        buildFrom(['reply' => '#1 Song'])->assertUnprocessable()->assertJsonValidationErrorFor('reply_order');
+    });
+});

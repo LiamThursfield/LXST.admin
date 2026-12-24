@@ -6,6 +6,7 @@ use App\Data\Dj\BuiltSet;
 use App\Data\Dj\MixingRules;
 use App\Data\Dj\SetBrief;
 use App\Enums\Dj\KeyRule;
+use App\Enums\Dj\ReplyOrder;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use App\Enums\Dj\SongPreference;
@@ -14,19 +15,23 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistBuildRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistSaveSetRequest;
 use App\Http\Resources\Tenant\Admin\Dj\LibraryTrackResource;
+use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 use App\Models\User;
 use App\Services\Dj\Mixing\SetBuilder;
+use App\Services\Dj\Mixing\Shortlist;
 use App\Services\Dj\Mixing\SongPicker;
 use App\Services\Dj\SongFilterOptions;
 use App\Services\Dj\SongLists;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -80,27 +85,124 @@ class SetlistBuilderController extends Controller
     }
 
     /**
-     * Builds a set without saving it
+     * Songs written out for an AI that can't see the library to pick from. The must plays and the
+     * setlist's maybes are always there.
      */
-    public function build(SetlistBuildRequest $request, SongPicker $picker, SetBuilder $builder): JsonResponse
+    public function shortlist(SetlistBuildRequest $request, SongPicker $picker, Shortlist $shortlist): JsonResponse
     {
+        $poolIds = $picker->songIds($request->pool($picker));
+        $brief = $request->brief($picker, []);
+        $wanted = array_filter([$brief->start, ...$brief->mustPlay, ...$brief->favourites, $brief->end]);
+        $wantedIds = array_map(fn (CanonicalTrack $song) => $song->id, array_values($wanted));
+        $songs = $picker->songs(array_slice(array_values(array_unique([...$wantedIds, ...$poolIds])), 0, max($shortlist->size($brief), count($wantedIds))));
+
+        if ($songs === []) {
+            throw ValidationException::withMessages(['shortlist' => __('dj.setlists.builder.errors.no_songs')]);
+        }
+
+        (new Collection($songs))->load('tagAssignments.tag');
+
+        return response()->json([
+            'list' => $shortlist->write($songs),
+            'count' => count($songs),
+            'songs_needed' => $shortlist->songsNeeded($brief),
+        ]);
+    }
+
+    /**
+     * Builds a set without saving it, from the library or from the songs an AI picked
+     */
+    public function build(SetlistBuildRequest $request, SongPicker $picker, SetBuilder $builder, Shortlist $shortlist): JsonResponse
+    {
+        if ($request->reply() !== '') {
+            return $this->buildFromReply($request, $picker, $builder, $shortlist);
+        }
+
         $candidateIds = $picker->songIds($request->pool($picker));
         $brief = $request->brief($picker, $candidateIds);
         $set = $builder->build($brief);
 
+        /** @var list<string|null> $warnings */
+        $warnings = [
+            $set->isShort ? __('dj.setlists.builder.warnings.short') : null,
+            $set->isLong ? __('dj.setlists.builder.warnings.long') : null,
+        ];
+
+        return $this->builtSet($request, $brief, $set, count($candidateIds), $warnings);
+    }
+
+    /**
+     * Only the AI's songs and the must plays are used, even when that leaves the set short
+     */
+    protected function buildFromReply(SetlistBuildRequest $request, SongPicker $picker, SetBuilder $builder, Shortlist $shortlist): JsonResponse
+    {
+        $reply = $shortlist->read($request->reply());
+        $isKeptInOrder = $request->replyOrder() === ReplyOrder::Reply;
+        $picks = $picker->songs(array_values(array_diff($reply->songIds, $request->doNotPlays())));
+
+        if ($picks === []) {
+            throw ValidationException::withMessages(['reply' => __('dj.setlists.builder.errors.empty_reply')]);
+        }
+
+        if (count($picks) > SetBrief::MAX_SONGS) {
+            throw ValidationException::withMessages(['reply' => __('dj.setlists.builder.errors.long_reply', ['max' => SetBrief::MAX_SONGS])]);
+        }
+
+        $brief = $request->briefFromPicks($picker, $picks);
+        $set = $isKeptInOrder ? $builder->inOrder($brief, $picks) : $builder->build($brief);
+        $inSet = array_map(fn (CanonicalTrack $song) => $song->id, $set->songs);
+        $leftOut = array_filter($picks, fn (CanonicalTrack $song) => ! in_array($song->id, $inSet, true));
+
+        /** @var list<string|null> $warnings */
+        $warnings = [
+            $reply->unread === [] ? null : __('dj.setlists.builder.warnings.unread', ['lines' => implode('; ', array_slice($reply->unread, 0, 10))]),
+            $set->isShort ? __('dj.setlists.builder.warnings.reply_short', ['length' => $this->lengthAskedFor($brief)]) : null,
+            $isKeptInOrder && $this->isOver($brief, $set) ? __('dj.setlists.builder.warnings.reply_long', ['length' => $this->lengthAskedFor($brief)]) : null,
+            $leftOut === [] ? null : trans_choice('dj.setlists.builder.warnings.left_out', count($leftOut), [
+                'songs' => implode(', ', array_map(fn (CanonicalTrack $song) => $song->title, $leftOut)),
+            ]),
+        ];
+
+        return $this->builtSet($request, $brief, $set, count($picks), $warnings);
+    }
+
+    /**
+     * @param  int  $matchingCount  How many songs it was picked from
+     * @param  list<string|null>  $warnings
+     */
+    protected function builtSet(SetlistBuildRequest $request, SetBrief $brief, BuiltSet $set, int $matchingCount, array $warnings): JsonResponse
+    {
         return response()->json([
             'songs' => $this->songs($set, $request->mustPlayIds()),
             'mixes' => $set->mixes,
             'length' => $set->length(),
-            'matching_count' => count($candidateIds),
+            'matching_count' => $matchingCount,
+            'is_from_reply' => $request->reply() !== '',
+            'is_short' => $set->isShort,
             'warnings' => array_values(array_filter([
-                $set->isShort ? __('dj.setlists.builder.warnings.short') : null,
-                $set->isLong ? __('dj.setlists.builder.warnings.long') : null,
+                ...$warnings,
                 $brief->maxArtistRun !== null && $set->longestArtistRun > $brief->maxArtistRun
                     ? __('dj.setlists.builder.warnings.artist_run', ['count' => $set->longestArtistRun])
                     : null,
             ])),
         ]);
+    }
+
+    protected function lengthAskedFor(SetBrief $brief): string
+    {
+        return $brief->minutes === null
+            ? trans_choice('dj.setlists.builder.length.songs', (int) $brief->songs)
+            : trans_choice('dj.setlists.builder.length.minutes', $brief->minutes);
+    }
+
+    /**
+     * Whether the set runs over by more than half a song
+     */
+    protected function isOver(SetBrief $brief, BuiltSet $set): bool
+    {
+        return $brief->minutes === null
+            ? count($set->songs) > (int) $brief->songs
+            : $set->length() - $brief->minutes * 60 > $set->length() / count($set->songs) / 2;
     }
 
     /**
