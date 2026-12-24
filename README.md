@@ -96,6 +96,19 @@ The `release build` GitHub workflow makes the same check on every PR and push to
 gh variable set PRODUCTION_APP_URL --body https://admin.example.com
 ```
 
+### The `production` branch
+
+On every push to `main`, the `production branch` GitHub workflow runs `pnpm run build:release` and publishes `main`'s code with the new build to the `production` branch. On a pull request it only runs the build. Don't commit to `production` yourself, as each run replaces its files.
+
+It reads these Actions variables, and fails before publishing if one is missing:
+- `PRODUCTION_APP_URL`: the central admin's URL
+- `VITE_SENTRY_DSN`: the Sentry project that production's browser errors go to
+
+To publish again without a new commit, run the workflow by hand:
+```bash
+gh workflow run production-branch.yml
+```
+
 ## Deploying
 
 ### After every deploy

@@ -1,0 +1,129 @@
+name: production branch
+
+# Builds the frontend and publishes it with main's code to the `production` branch, which is what
+# gets deployed. Never commit to `production` by hand: its files are replaced on every run.
+# A pull request only runs the build, to catch one that would fail after merging.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-branch-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  production-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' }}
+      APP_ENV: local
+      APP_URL: http://localhost
+      PRODUCTION_APP_URL: ${{ vars.PRODUCTION_APP_URL }}
+      VITE_APP_NAME: LXST.admin
+      VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+    steps:
+      - name: Check the build's variables are set
+        run: |
+          if [ -z "$PRODUCTION_APP_URL" ]; then
+            echo "::error::Set the PRODUCTION_APP_URL Actions variable (e.g. https://admin.example.com)."
+            exit 1
+          fi
+
+          if [ "$PUBLISH" = "true" ] && [ -z "$VITE_SENTRY_DSN" ]; then
+            echo "::error::Set the VITE_SENTRY_DSN Actions variable, or production's browser errors won't reach Sentry."
+            exit 1
+          fi
+
+      # Publishing always uses the latest main, so re-running an old run can't roll production back
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Get Composer Cache Directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer Dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install Dependencies
+        run: |
+          composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
+          pnpm install --frozen-lockfile
+
+      # Fails if the central build doesn't link to PRODUCTION_APP_URL (vite.release.ts)
+      - name: Build
+        run: |
+          rm -rf public/build-central public/build-tenant
+          pnpm run build:release
+          test -s public/build-central/manifest.json
+          test -s public/build-tenant/manifest.json
+
+      - name: Publish to the production branch
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # main's files exactly, plus the build (-f, as the folders may be ignored)
+          git add -A -f public/build-central public/build-tenant
+          tree="$(git write-tree)"
+          main="$(git rev-parse HEAD)"
+
+          # Both production and main are parents, so a server on either can fast-forward to this commit
+          parents=(-p "$main")
+          if git ls-remote --exit-code --heads origin production > /dev/null; then
+            git fetch --depth=1 origin production
+            production="$(git rev-parse FETCH_HEAD)"
+
+            if [ "$tree" = "$(git rev-parse "$production^{tree}")" ]; then
+              echo "production already has this build."
+              exit 0
+            fi
+
+            parents=(-p "$production" -p "$main")
+          fi
+
+          commit="$(git commit-tree "$tree" "${parents[@]}" \
+            -m "build: $(git log -1 --format=%s "$main")" \
+            -m "Built from main at $main")"
+
+          git push origin "$commit:refs/heads/production"
+          echo "Published $commit, built from main at $main." >> "$GITHUB_STEP_SUMMARY"
