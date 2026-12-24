@@ -68,6 +68,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\MatchDismissalController;
 use App\Http\Controllers\Tenant\Admin\Dj\MatchingController;
 use App\Http\Controllers\Tenant\Admin\Dj\PlaylistTagController;
 use App\Http\Controllers\Tenant\Admin\Dj\RequestQueueController;
+use App\Http\Controllers\Tenant\Admin\Dj\SetlistBuilderController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistItemController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongAiTagController;
@@ -254,6 +255,10 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::post('history/bulk/unlink', [HistoryBulkController::class, 'unlink'])->name('history.bulk.unlink');
     Route::post('history/bulk/stats', [HistoryBulkController::class, 'stats'])->name('history.bulk.stats');
     Route::get('history/{session}', [HistoryController::class, 'show'])->name('history.show');
+    // Building a set, new or from a setlist. Before the setlists themselves, so "build" isn't taken for one.
+    Route::get('setlists/build', [SetlistBuilderController::class, 'show'])->name('setlists.builder.show');
+    Route::post('setlists/build', [SetlistBuilderController::class, 'build'])->name('setlists.builder.build');
+    Route::post('setlists/build/save', [SetlistBuilderController::class, 'store'])->name('setlists.builder.store');
     Route::resource('setlists', SetlistController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::post('setlists/{setlist}/duplicate', [SetlistController::class, 'duplicate'])->name('setlists.duplicate');
     Route::put('setlists/{setlist}/mixing-rules', [SetlistController::class, 'updateMixingRules'])->name('setlists.mixing-rules.update');

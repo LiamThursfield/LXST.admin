@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, useForm } from '@inertiajs/vue3';
+import { show as showBuilder } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
 import {
     index,
     store,
@@ -87,6 +88,15 @@ const columns = [
         @page="goToPage"
     >
         <template #actions>
+            <UButton
+                v-if="canCreate"
+                as="Link"
+                :href="showBuilder.url()"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-wand-sparkles"
+                :label="trans('dj.setlists.builder.title')"
+            />
             <UButton
                 v-if="canCreate"
                 icon="i-lucide-plus"

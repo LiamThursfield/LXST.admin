@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { BadgeProps } from '@nuxt/ui';
-import type { TransitionData, TransitionRating } from '@/types';
+import type { MixData, TransitionRating } from '@/types';
 
 /**
  * How one song on a setlist mixes into the next: its rating, and the BPM and key behind it
  */
 const props = defineProps<{
-    transition: TransitionData;
+    transition: MixData;
     /** Whether the setlist's mixing rules look at keys. */
     ratesKeys: boolean;
 }>();
