@@ -97,6 +97,7 @@ trait IsSetlistTool
 
         return [
             ...$this->setlistSummary($setlist),
+            'mixing_rules' => $setlist->mixingRules()->toArray(),
             'songs' => $items->map(fn (SongListItem $item) => (new SetlistItemResource($item))->resolve())->values()->all(),
         ];
     }

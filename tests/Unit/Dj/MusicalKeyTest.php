@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\MusicalKey;
 
 test('keys are read from Camelot, Open Key and standard notation', function (string $notation, MusicalKey $key) {
@@ -59,4 +60,24 @@ test('compatible keys are the key, its neighbours on the wheel and its relative 
     'A minor' => [MusicalKey::AMinor, ['8A', '7A', '9A', '8B']],
     'wraps from 1 to 12' => [MusicalKey::AFlatMinor, ['1A', '12A', '2A', '1B']],
     'wraps from 12 to 1' => [MusicalKey::EMajor, ['12B', '11B', '1B', '12A']],
+]);
+
+test('a key moves seven numbers round the wheel for each semitone, keeping its letter', function (MusicalKey $key, int $semitones, MusicalKey $shifted) {
+    expect($key->shifted($semitones))->toBe($shifted);
+})->with([
+    'not moved' => [MusicalKey::AMinor, 0, MusicalKey::AMinor],
+    'A minor up one is B flat minor' => [MusicalKey::AMinor, 1, MusicalKey::BFlatMinor],
+    'A minor down one is A flat minor' => [MusicalKey::AMinor, -1, MusicalKey::AFlatMinor],
+    'C major up two is D major' => [MusicalKey::CMajor, 2, MusicalKey::DMajor],
+    'C major down two is B flat major' => [MusicalKey::CMajor, -2, MusicalKey::BFlatMajor],
+]);
+
+test('each key rule matches the keys it should', function (KeyRule $rule, array $matching) {
+    $matches = array_filter(MusicalKey::cases(), fn (MusicalKey $key) => $rule->matches(MusicalKey::AFlatMinor, $key));
+
+    expect(array_column($matches, 'value'))->toEqualCanonicalizing($matching);
+})->with([
+    'harmonic' => [KeyRule::Harmonic, ['1A', '12A', '2A', '1B']],
+    'fuzzy ignores the letter' => [KeyRule::Fuzzy, ['1A', '12A', '2A', '1B', '12B', '2B']],
+    'off matches everything' => [KeyRule::Off, array_column(MusicalKey::cases(), 'value')],
 ]);

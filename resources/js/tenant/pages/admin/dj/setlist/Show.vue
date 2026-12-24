@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, useForm, useHttp } from '@inertiajs/vue3';
+import { useForm, useHttp } from '@inertiajs/vue3';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import { VueDraggable } from 'vue-draggable-plus';
 import { search as searchSongs } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/CanonicalTrackController';
@@ -11,18 +11,21 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistController';
 import {
-    destroy as removeItem,
     reorder,
     store as addItem,
-    update as updateItem,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistItemController';
 import GuestPassesCard from '@/tenant/components/dj/GuestPassesCard.vue';
+import SetlistMixingRulesCard from '@/tenant/components/dj/SetlistMixingRulesCard.vue';
+import SetlistSong from '@/tenant/components/dj/SetlistSong.vue';
+import SetlistTransition from '@/tenant/components/dj/SetlistTransition.vue';
 import type {
     GuestPassData,
+    MixingRulesData,
     SelectItem,
     SetlistData,
     SetlistItemData,
     SetlistSongType,
+    TransitionData,
 } from '@/types';
 
 const props = defineProps<{
@@ -31,6 +34,10 @@ const props = defineProps<{
     gigs: SelectItem[];
     visibilities: SelectItem[];
     types: SelectItem[];
+    /** Between the running order's songs. */
+    transitions: TransitionData[];
+    mixingRules: MixingRulesData;
+    keyRules: SelectItem[];
     canManage: boolean;
     guestPasses?: { data: GuestPassData[] } | null;
 }>();
@@ -39,67 +46,52 @@ const { trans } = useTrans();
 const setlist = computed(() => props.setlist.data);
 
 const typeOrder: SetlistSongType[] = ['must_play', 'maybe', 'do_not_play'];
-const typeColors: Record<SetlistSongType, 'success' | 'info' | 'error'> = {
-    must_play: 'success',
-    maybe: 'info',
-    do_not_play: 'error',
-};
-
-// Songs grouped by type, each group in order; dragging reorders within a group
-const groups = ref<Record<SetlistSongType, SetlistItemData[]>>({
-    must_play: [],
-    maybe: [],
-    do_not_play: [],
-});
+// Songs in the order they're played; dragging changes it. Do not plays are kept apart.
+const runningOrder = ref<SetlistItemData[]>([]);
+const doNotPlay = computed(() =>
+    props.items.data.filter((item) => item.type === 'do_not_play'),
+);
 
 watch(
     () => props.items.data,
     (items) => {
-        groups.value = {
-            must_play: items.filter((item) => item.type === 'must_play'),
-            maybe: items.filter((item) => item.type === 'maybe'),
-            do_not_play: items.filter((item) => item.type === 'do_not_play'),
-        };
+        runningOrder.value = items.filter(
+            (item) => item.type !== 'do_not_play',
+        );
     },
     { immediate: true },
 );
+
+const transitionsByItem = computed(
+    () =>
+        new Map(
+            props.transitions.map((transition) => [
+                transition.to_item_id,
+                transition,
+            ]),
+        ),
+);
+
+/** The transition into a song, unless it has just been dragged and isn't rated in its new place yet. */
+function transitionInto(index: number): TransitionData | null {
+    const transition = transitionsByItem.value.get(
+        runningOrder.value[index].id,
+    );
+
+    return transition?.from_item_id === runningOrder.value[index - 1]?.id
+        ? (transition ?? null)
+        : null;
+}
 
 function saveOrder() {
     router.put(
         reorder.url(setlist.value.id),
         {
-            item_ids: typeOrder.flatMap((type) =>
-                groups.value[type].map((item) => item.id),
+            item_ids: [...runningOrder.value, ...doNotPlay.value].map(
+                (item) => item.id,
             ),
         },
         { preserveScroll: true, preserveState: true },
-    );
-}
-
-function changeType(item: SetlistItemData, type: string) {
-    router.patch(
-        updateItem.url({ setlist: setlist.value.id, item: item.id }),
-        { type },
-        { preserveScroll: true },
-    );
-}
-
-function saveNote(item: SetlistItemData, note: string) {
-    if ((item.note ?? '') === note) {
-        return;
-    }
-
-    router.patch(
-        updateItem.url({ setlist: setlist.value.id, item: item.id }),
-        { note },
-        { preserveScroll: true },
-    );
-}
-
-function remove(item: SetlistItemData) {
-    router.delete(
-        removeItem.url({ setlist: setlist.value.id, item: item.id }),
-        { preserveScroll: true },
     );
 }
 
@@ -246,7 +238,7 @@ const facts = computed(() => [
     },
     ...typeOrder.map((type) => ({
         label: props.types.find((item) => item.value === type)?.label ?? type,
-        value: groups.value[type].length,
+        value: setlist.value.counts[type],
     })),
 ]);
 
@@ -410,127 +402,69 @@ const gigItems = computed(() => [
             </form>
         </UPageCard>
 
-        <UPageCard v-for="type in typeOrder" :key="type" variant="subtle">
-            <template #title>
-                <span class="flex items-center gap-2">
-                    <UBadge :color="typeColors[type]" variant="subtle">
-                        {{ types.find((item) => item.value === type)?.label }}
-                    </UBadge>
-                    <span class="text-muted text-sm">{{
-                        groups[type].length
-                    }}</span>
-                </span>
-            </template>
-
-            <p v-if="!groups[type].length" class="text-muted text-sm">
+        <UPageCard
+            :title="trans('dj.setlists.running_order')"
+            :description="
+                canManage ? trans('dj.setlists.running_order_help') : undefined
+            "
+            variant="subtle"
+        >
+            <p v-if="!runningOrder.length" class="text-muted text-sm">
                 {{ trans('dj.setlists.no_songs') }}
             </p>
 
             <VueDraggable
-                v-model="groups[type]"
+                v-model="runningOrder"
                 handle=".drag-handle"
                 :disabled="!canManage"
-                class="divide-default flex flex-col divide-y"
+                class="flex flex-col"
                 @end="saveOrder"
             >
-                <div
-                    v-for="item in groups[type]"
-                    :key="item.id"
-                    class="flex items-start gap-3 py-2"
-                >
-                    <UIcon
-                        v-if="canManage"
-                        name="i-lucide-grip-vertical"
-                        class="drag-handle text-muted mt-1 size-4 shrink-0 cursor-grab"
-                        :aria-label="trans('dj.setlists.drag')"
+                <div v-for="(item, index) in runningOrder" :key="item.id">
+                    <SetlistTransition
+                        v-if="transitionInto(index)"
+                        :transition="transitionInto(index)!"
+                        :rates-keys="mixingRules.key_rule !== 'off'"
                     />
-                    <div class="flex min-w-0 flex-1 flex-col gap-1">
-                        <span class="flex flex-wrap items-center gap-x-2">
-                            <Link
-                                v-if="item.song_url"
-                                :href="item.song_url"
-                                class="text-highlighted font-medium hover:underline"
-                            >
-                                {{ item.title }}
-                            </Link>
-                            <span v-else class="text-highlighted font-medium">{{
-                                item.title || '—'
-                            }}</span>
-                            <span class="text-muted text-sm">{{
-                                item.artist
-                            }}</span>
-                            <UBadge
-                                v-if="item.is_custom"
-                                color="neutral"
-                                variant="outline"
-                                size="sm"
-                            >
-                                {{ trans('dj.setlists.custom') }}
-                            </UBadge>
-                        </span>
-                        <span class="text-muted text-xs">
-                            {{
-                                [item.bpm, item.key?.camelot, item.duration]
-                                    .filter(Boolean)
-                                    .join(' · ')
-                            }}
-                            <template v-if="item.added_by">
-                                ·
-                                {{
-                                    trans('dj.setlists.added_by', {
-                                        name: item.added_by,
-                                    })
-                                }}
-                            </template>
-                        </span>
-                        <UInput
-                            v-if="canManage"
-                            :model-value="item.note ?? ''"
-                            size="sm"
-                            variant="ghost"
-                            class="w-full"
-                            :placeholder="
-                                trans('dj.setlists.fields.note_placeholder')
-                            "
-                            :aria-label="trans('dj.setlists.fields.note')"
-                            @change="
-                                (event: Event) =>
-                                    saveNote(
-                                        item,
-                                        (event.target as HTMLInputElement)
-                                            .value,
-                                    )
-                            "
-                        />
-                        <span v-else-if="item.note" class="text-sm">{{
-                            item.note
-                        }}</span>
-                    </div>
-                    <div
-                        v-if="canManage"
-                        class="flex shrink-0 items-center gap-1"
+                    <SetlistSong
+                        :setlist-id="setlist.id"
+                        :item="item"
+                        :types="types"
+                        :can-manage="canManage"
                     >
-                        <USelect
-                            :model-value="item.type ?? undefined"
-                            :items="types"
-                            size="sm"
-                            class="w-32"
-                            :aria-label="trans('dj.setlists.fields.type')"
-                            @update:model-value="
-                                (value) => changeType(item, String(value))
-                            "
-                        />
-                        <UButton
-                            icon="i-lucide-x"
-                            size="sm"
-                            color="neutral"
-                            variant="ghost"
-                            :aria-label="trans('dj.setlists.remove')"
-                            @click="remove(item)"
-                        />
-                    </div>
+                        <template #leading>
+                            <UIcon
+                                v-if="canManage"
+                                name="i-lucide-grip-vertical"
+                                class="drag-handle text-muted mt-1 size-4 shrink-0 cursor-grab"
+                                :aria-label="trans('dj.setlists.drag')"
+                            />
+                            <span
+                                class="text-muted w-5 shrink-0 text-end text-sm tabular-nums leading-6"
+                                >{{ index + 1 }}</span
+                            >
+                        </template>
+                    </SetlistSong>
                 </div>
             </VueDraggable>
+        </UPageCard>
+
+        <UPageCard
+            v-if="doNotPlay.length"
+            :title="trans('dj.setlists.do_not_play')"
+            :description="trans('dj.setlists.do_not_play_help')"
+            variant="subtle"
+        >
+            <div class="divide-default flex flex-col divide-y">
+                <SetlistSong
+                    v-for="item in doNotPlay"
+                    :key="item.id"
+                    :setlist-id="setlist.id"
+                    :item="item"
+                    :types="types"
+                    :can-manage="canManage"
+                />
+            </div>
         </UPageCard>
 
         <template #sidebar>
@@ -542,6 +476,13 @@ const gigItems = computed(() => [
                     {{ setlist.description }}
                 </p>
             </RecordFacts>
+
+            <SetlistMixingRulesCard
+                :setlist-id="setlist.id"
+                :rules="mixingRules"
+                :key-rules="keyRules"
+                :can-manage="canManage"
+            />
 
             <GuestPassesCard
                 v-if="guestPasses"

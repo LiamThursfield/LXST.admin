@@ -38,13 +38,13 @@ function setlistCall(mixed $test, string $tool, array $arguments = [], ?string $
 
 test('the setlist tools need their own ability, and managing setlists to change them', function () {
     $setlistTools = [
-        'add_to_setlist', 'create_setlist', 'duplicate_setlist', 'get_setlist', 'list_setlists',
+        'add_to_setlist', 'check_setlist', 'create_setlist', 'duplicate_setlist', 'get_setlist', 'list_setlists',
         'remove_from_setlist', 'reorder_setlist', 'update_setlist', 'update_setlist_item',
     ];
     $viewer = $this->createUserWithPermissions([SettingsPermission::ManageApiTokens, DjPermission::ViewGigs]);
 
     expect(mcpToolNames($this, mcpToken($this->user, [ApiTokenAbility::McpDjSetlists]), 'api.mcp.dj'))->toBe($setlistTools)
-        ->and(mcpToolNames($this, mcpToken($viewer, [ApiTokenAbility::McpDjSetlists]), 'api.mcp.dj'))->toBe(['get_setlist', 'list_setlists']);
+        ->and(mcpToolNames($this, mcpToken($viewer, [ApiTokenAbility::McpDjSetlists]), 'api.mcp.dj'))->toBe(['check_setlist', 'get_setlist', 'list_setlists']);
 });
 
 test('a wedding setlist is planned for a gig: created private, with library and custom songs, in order', function () {
@@ -95,6 +95,31 @@ test('a setlist is renamed without changing who can see it, and its songs\' type
     expect($setlist->fresh())->name->toBe('Final')->visibility->toBe(SongListVisibility::Public)
         ->and($item->fresh()->type)->toBe(SetlistSongType::MustPlay)
         ->and(McpAuditLog::query()->where('tool', 'update_setlist')->sole()->changes['name'])->toEqual(['before' => 'Draft', 'after' => 'Final']);
+});
+
+test('a setlist\'s transitions are checked, and again once its mixing rules change', function () {
+    $setlist = SongList::factory()->create(['name' => 'Warm up']);
+    $songs = CanonicalTrack::factory()->count(3)->sequence(
+        ['title' => 'First', 'bpm' => 120, 'key' => '8A'],
+        ['title' => 'Second', 'bpm' => 122, 'key' => '9B'],
+        ['title' => 'Third', 'bpm' => 140, 'key' => '9B'],
+    )->create();
+    $songs->each(fn (CanonicalTrack $song, int $index) => SongListItem::factory()->for($setlist)->create(['canonical_track_id' => $song->id, 'position' => $index + 1]));
+
+    $checked = setlistCall($this, 'check_setlist', ['id' => $setlist->id])['structuredContent'];
+
+    expect($checked['counts'])->toEqual(['good' => 1, 'ok' => 0, 'clash' => 1, 'unknown' => 0])
+        ->and($checked['transitions'][0]['from']['title'])->toBe('First')
+        ->and($checked['transitions'][0]['to']['title'])->toBe('Second')
+        ->and($checked['transitions'][1])->toMatchArray(['rating' => 'clash', 'bpm_change' => 14.8, 'key_match' => 'same']);
+
+    $updated = setlistCall($this, 'update_setlist', ['id' => $setlist->id, 'mixing_rules' => ['key_rule' => 'harmonic', 'max_bpm_change' => 15]]);
+
+    expect($updated['structuredContent']['setlist']['mixing_rules'])->toMatchArray(['key_rule' => 'harmonic', 'max_bpm_change' => 15, 'allow_half_time' => true])
+        ->and($setlist->fresh()->name)->toBe('Warm up')
+        ->and(setlistCall($this, 'check_setlist', ['id' => $setlist->id])['structuredContent']['counts'])->toEqual(['good' => 1, 'ok' => 1, 'clash' => 0, 'unknown' => 0])
+        ->and(setlistCall($this, 'update_setlist', ['id' => $setlist->id, 'mixing_rules' => ['key_shift' => 5]])['isError'])->toBeTrue()
+        ->and($setlist->fresh()->mixingRules()->key_shift)->toBe(0);
 });
 
 test('songs are removed, but not ones a guest added, or another setlist\'s', function () {

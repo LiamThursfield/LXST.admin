@@ -2,6 +2,7 @@
 
 namespace Database\Factories\Dj;
 
+use App\Data\Dj\MixingRules;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use App\Models\Dj\Gig;
@@ -28,12 +29,18 @@ class SongListFactory extends Factory
             'name' => ucwords(fake()->words(2, true)),
             'description' => null,
             'visibility' => SongListVisibility::Private,
+            'mixing_rules' => null,
         ];
     }
 
     public function forGig(?Gig $gig = null): static
     {
         return $this->state(fn () => ['gig_id' => $gig?->id ?? Gig::factory()]);
+    }
+
+    public function mixingRules(MixingRules $rules): static
+    {
+        return $this->state(fn () => ['mixing_rules' => $rules]);
     }
 
     public function requests(): static

@@ -330,6 +330,19 @@ return [
         'public' => 'Public',
     ],
 
+    'key_rule' => [
+        'off' => 'Off',
+        'harmonic' => 'Harmonic (Camelot)',
+        'fuzzy' => 'Fuzzy',
+    ],
+
+    'transition_rating' => [
+        'good' => 'Good',
+        'ok' => 'OK',
+        'clash' => 'Clash',
+        'unknown' => 'Can\'t rate',
+    ],
+
     'setlist_song_type' => [
         'must_play' => 'Must play',
         'maybe' => 'Maybe',

@@ -256,6 +256,7 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::get('history/{session}', [HistoryController::class, 'show'])->name('history.show');
     Route::resource('setlists', SetlistController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::post('setlists/{setlist}/duplicate', [SetlistController::class, 'duplicate'])->name('setlists.duplicate');
+    Route::put('setlists/{setlist}/mixing-rules', [SetlistController::class, 'updateMixingRules'])->name('setlists.mixing-rules.update');
     Route::post('setlists/{setlist}/items', [SetlistItemController::class, 'store'])->name('setlists.items.store');
     Route::put('setlists/{setlist}/items/order', [SetlistItemController::class, 'reorder'])->name('setlists.items.reorder');
     Route::patch('setlists/{setlist}/items/{item}', [SetlistItemController::class, 'update'])->name('setlists.items.update');

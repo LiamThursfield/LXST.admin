@@ -22,7 +22,7 @@ class DuplicateSetlist extends McpTool
 
     protected string $name = 'duplicate_setlist';
 
-    protected string $description = 'Copies a setlist\'s songs, types and notes into a new private setlist, e.g. for a repeat booking or as a starting point for a similar gig.';
+    protected string $description = 'Copies a setlist\'s songs, types, notes and mixing rules into a new private setlist, e.g. for a repeat booking or as a starting point for a similar gig.';
 
     public function schema(JsonSchema $schema): array
     {

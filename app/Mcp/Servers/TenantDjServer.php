@@ -13,6 +13,7 @@ use App\Mcp\Tools\Dj\AddManualPlay;
 use App\Mcp\Tools\Dj\AddToSetlist;
 use App\Mcp\Tools\Dj\AssignLibraryArtists;
 use App\Mcp\Tools\Dj\AssignLibraryTracks;
+use App\Mcp\Tools\Dj\CheckSetlist;
 use App\Mcp\Tools\Dj\CleanUpSongs;
 use App\Mcp\Tools\Dj\CreateGig;
 use App\Mcp\Tools\Dj\CreateGigFromSessions;
@@ -108,6 +109,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Setlists made here are private. A person makes one public in the admin, for the gig's guests to see; songs added to a public setlist show to them straight away.
     - Guests with a guest pass can add songs too. Only a person can remove those, so change their type instead if they shouldn't be played.
     - duplicate_setlist copies a setlist as a starting point, e.g. for a repeat booking.
+    - A setlist's songs are in running order. check_setlist rates how well each mixes into the next by BPM and key, under the setlist's mixing rules, which update_setlist changes. reorder_setlist changes the order.
 
     Song requests:
 
@@ -148,6 +150,7 @@ class TenantDjServer extends Server
         RemoveManualPlay::class,
         ListSetlists::class,
         GetSetlist::class,
+        CheckSetlist::class,
         CreateSetlist::class,
         UpdateSetlist::class,
         DuplicateSetlist::class,

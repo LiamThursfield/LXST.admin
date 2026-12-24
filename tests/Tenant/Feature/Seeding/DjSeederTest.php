@@ -149,6 +149,8 @@ test('the DJ seeder makes setlists and guest passes of every kind', function () 
     $passes = GuestPass::query()->get();
 
     expect($setlists->pluck('visibility')->unique()->values()->all())->toEqualCanonicalizing(SongListVisibility::cases())
+        ->and($setlists->whereNull('mixing_rules'))->not->toBeEmpty()
+        ->and($setlists->whereNotNull('mixing_rules'))->not->toBeEmpty()
         ->and($setlists->whereNull('gig_id'))->not->toBeEmpty()
         ->and($setlists->whereNotNull('gig_id'))->not->toBeEmpty()
         ->and(SongListItem::query()->whereNotNull('type')->pluck('type')->unique()->values()->all())->toEqualCanonicalizing(SetlistSongType::cases())
