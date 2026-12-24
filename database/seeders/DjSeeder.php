@@ -3,10 +3,12 @@
 namespace Database\Seeders;
 
 use App\Data\Dj\GigRequestSettings;
+use App\Data\Dj\MixingRules;
 use App\Data\Dj\NowPlayingData;
 use App\Data\Dj\SongRequestData;
 use App\Enums\Dj\CanonicalRecord;
 use App\Enums\Dj\ImportStatus;
+use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\LibrarySource;
 use App\Enums\Dj\RequestsMode;
 use App\Enums\Dj\RequestStatus;
@@ -648,7 +650,7 @@ class DjSeeder extends Seeder
      */
     protected function seedSetlists(Library $main): void
     {
-        $warmUp = SongList::query()->create(['kind' => SongListKind::Setlist, 'name' => 'Afro House Warm Up', 'description' => 'Easing into the night.', 'visibility' => SongListVisibility::Public]);
+        $warmUp = SongList::query()->create(['kind' => SongListKind::Setlist, 'name' => 'Afro House Warm Up', 'description' => 'Easing into the night.', 'visibility' => SongListVisibility::Public, 'mixing_rules' => new MixingRules(key_rule: KeyRule::Harmonic, key_shift: 1, max_bpm_change: 3)]);
         $this->setlistSongs($warmUp, [
             [$this->songOf($main, 'People (SEVENTH Remix)'), SetlistSongType::MustPlay, null],
             [$this->songOf($main, 'Me & U (SEVENTH Remix)'), SetlistSongType::MustPlay, null],

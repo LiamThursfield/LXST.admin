@@ -158,6 +158,27 @@ enum MusicalKey: string
     }
 
     /**
+     * How many numbers apart two keys are on the Camelot wheel, whatever their letters: 0 to 6
+     */
+    public function stepsTo(self $key): int
+    {
+        $steps = abs($this->number() - $key->number());
+
+        return min($steps, 12 - $steps);
+    }
+
+    /**
+     * The key a song is in once it's moved up or down by some semitones, e.g. with key shift
+     */
+    public function shifted(int $semitones): self
+    {
+        // A semitone is seven numbers round the wheel
+        $number = (($this->number() - 1 + 7 * $semitones) % 12 + 12) % 12 + 1;
+
+        return self::fromWheel($number, $this->isMinor());
+    }
+
+    /**
      * Shows both notations, e.g. "8A (Am)"
      */
     public function getCustomLabel(): string
