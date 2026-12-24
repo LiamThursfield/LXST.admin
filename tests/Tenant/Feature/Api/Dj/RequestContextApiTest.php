@@ -135,6 +135,43 @@ test('library search gives requestable songs by title or artist, without file pa
     $this->getJson(route('api.v1.dj.tracks.index', ['search' => 'bicep']))->assertJsonCount(2, 'data');
 });
 
+test('library search takes the artist and title together, best matches first', function () {
+    gigOnNow();
+    requestableSong('Bonnie & Clyde', 'Someone Else');
+    requestableSong("03' Bonnie & Clyde", 'JAY Z');
+    requestableSong('A Bonnie Song', 'Someone Else');
+
+    $titles = fn (string $search): array => $this->getJson(route('api.v1.dj.tracks.index', ['search' => $search]))->json('data.*.title');
+
+    expect($titles('jay-z bonnie'))->toBe(["03' Bonnie & Clyde"])
+        ->and($titles('bonnie and clyde'))->toBe(['Bonnie & Clyde', "03' Bonnie & Clyde"])
+        ->and($titles('bonnie'))->toBe(['Bonnie & Clyde', "03' Bonnie & Clyde", 'A Bonnie Song']);
+});
+
+test('library search allows typos only when nothing matches well, and never finds hidden songs', function () {
+    gigOnNow();
+    requestableSong('Halo', 'Beyoncé');
+    requestableSong('Hallo', 'Someone Else');
+    requestableSong('Hidden', 'Beyoncé')->update(['hidden_from_requests_at' => now()]);
+
+    $titles = fn (string $search): array => $this->getJson(route('api.v1.dj.tracks.index', ['search' => $search]))->json('data.*.title');
+
+    expect($titles('beyonse'))->toBe(['Halo'])
+        ->and($titles('halo'))->toBe(['Halo'])
+        ->and($titles('nothing like it'))->toBe([]);
+});
+
+test('library search gives the best matches when there are more than the limit', function () {
+    config(['dj.api.search_limit' => 1]);
+    gigOnNow();
+    requestableSong('All Glue', 'Someone Else');
+    requestableSong('Glue', 'Bicep');
+
+    $this->getJson(route('api.v1.dj.tracks.index', ['search' => 'glue']))
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.title', 'Glue');
+});
+
 test('search needs a search term, and a gig whose requests are open', function () {
     $this->getJson(route('api.v1.dj.tracks.index', ['search' => 'glue']))
         ->assertForbidden()

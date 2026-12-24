@@ -10,6 +10,7 @@ use App\Mcp\Tools\McpTool;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\SongTag;
 use App\Models\User;
+use App\Services\Dj\Search\SongSearch;
 use App\Services\Dj\Tags\SongTagLookup;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,12 +27,12 @@ class SearchSongs extends McpTool
 
     protected string $name = 'search_songs';
 
-    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, BPM, key, energy or tags, in title order, e.g. to find duplicates the suggestions missed or songs that suit a gig. Filters combine. Use get_song for a song\'s library tracks.';
+    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, BPM, key, energy or tags, best matches first (in title order without a search), e.g. to find duplicates the suggestions missed or songs that suit a gig. Filters combine. Use get_song for a song\'s library tracks.';
 
     public function schema(JsonSchema $schema): array
     {
         return [
-            'search' => $schema->string()->description('Part of the title or the artist\'s name'),
+            'search' => $schema->string()->description('Words from the title, the artist\'s name or both, in any order. Punctuation doesn\'t matter, and close spellings are tried when nothing matches well.'),
             'artist_id' => $schema->integer()->description('Only this artist\'s songs'),
             'tags' => $schema->array()->items($schema->string())->max(10)->description('Tag names, e.g. ["Afro House", "Beach Club"]: only songs with all of them'),
             'energy' => $schema->array()->items($schema->integer()->min(1)->max(5))->description('Energy levels, from 1 (background) to 5 (peak): songs at any of them'),
@@ -67,12 +68,9 @@ class SearchSongs extends McpTool
         $search = trim((string) ($validated['search'] ?? ''));
         $tagIds = $this->tagIds($validated['tags'] ?? []);
 
-        $songs = CanonicalTrack::query()
+        $query = CanonicalTrack::query()
             ->with(['artist', 'tagAssignments.tag'])
             ->withCount('libraryTracks')
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->whereLike('title', "%{$search}%")
-                ->orWhereHas('artist', fn (Builder $artist) => $artist->whereLike('name', "%{$search}%"))))
             ->when(isset($validated['artist_id']), fn (Builder $query) => $query->where('canonical_artist_id', (int) $validated['artist_id']))
             ->when(isset($validated['verified']), fn (Builder $query) => $validated['verified'] ? $query->whereNotNull('verified_at') : $query->whereNull('verified_at'))
             ->when(isset($validated['bpm_min']), fn (Builder $query) => $query->where('bpm', '>=', (float) $validated['bpm_min']))
@@ -83,10 +81,11 @@ class SearchSongs extends McpTool
                 foreach ($tagIds as $ids) {
                     $query->taggedWith($ids);
                 }
-            })
-            ->orderBy('title')
-            ->limit((int) ($validated['limit'] ?? 50))
-            ->get();
+            });
+        $limit = (int) ($validated['limit'] ?? 50);
+        $songs = $search === ''
+            ? $query->orderBy('title')->limit($limit)->get()
+            : app(SongSearch::class)->search($query, $search, $limit);
 
         return $this->result([
             'songs' => $songs->map(fn (CanonicalTrack $song) => [...$this->songSummary($song), ...$this->songSound($song)])->values()->all(),
