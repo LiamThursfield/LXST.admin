@@ -3,6 +3,7 @@
 namespace App\Models\Dj;
 
 use App\Data\Dj\MixingRules;
+use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use Carbon\CarbonImmutable;
@@ -102,6 +103,19 @@ class SongList extends Model
     public function mixingRules(): MixingRules
     {
         return $this->mixing_rules ?? new MixingRules;
+    }
+
+    /**
+     * About how long the songs take to play in seconds, by the mixing rules, leaving out do not
+     * plays. Expects `items.song` loaded.
+     */
+    public function playingTime(): int
+    {
+        $rules = $this->mixingRules();
+
+        return (int) $this->items
+            ->reject(fn (SongListItem $item) => $item->type === SetlistSongType::DoNotPlay)
+            ->sum(fn (SongListItem $item) => $rules->playTime($item->song?->duration));
     }
 
     public function isSetlist(): bool

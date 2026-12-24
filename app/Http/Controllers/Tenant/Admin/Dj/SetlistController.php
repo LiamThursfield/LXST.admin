@@ -86,6 +86,7 @@ class SetlistController extends Controller
             'types' => SetlistSongType::asSelectItems(),
             'transitions' => $rater->forSetlist($setlist),
             'mixingRules' => $setlist->mixingRules(),
+            'playingTime' => $setlist->playingTime(),
             'keyRules' => KeyRule::asSelectItems(),
             'canManage' => $request->user()?->can('update', $setlist) ?? false,
             'guestPasses' => fn () => $request->user()?->can('create', [GuestPass::class, $setlist])
