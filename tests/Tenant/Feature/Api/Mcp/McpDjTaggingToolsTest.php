@@ -263,6 +263,8 @@ test('song search gives each song\'s sound and tags, and filters by them', funct
         ->and($titles(['bpm_min' => 100]))->toBe(['Fast'])
         ->and($titles(['bpm_max' => 100]))->toBe(['Slow'])
         ->and($titles(['keys' => ['9A', '10A']]))->toBe(['Fast'])
+        ->and($titles(['search' => 'fast', 'bpm_min' => 100]))->toBe(['Fast'])
+        ->and($titles(['search' => 'fast', 'bpm_max' => 100]))->toBe([])
         ->and(($this->tool)('get_song', ['id' => $slow->id])['structuredContent']['song']['energy'])->toBe(2);
 
     $unknown = ($this->tool)('search_songs', ['tags' => ['Hause']]);

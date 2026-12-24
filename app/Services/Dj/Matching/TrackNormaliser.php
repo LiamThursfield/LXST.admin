@@ -138,7 +138,7 @@ class TrackNormaliser
     /**
      * Lower case ASCII letters and numbers, single spaced
      */
-    protected static function key(string $value): string
+    public static function key(string $value): string
     {
         $value = Str::lower(Str::ascii($value));
 

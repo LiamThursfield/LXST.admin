@@ -3,7 +3,7 @@
 namespace App\Http\Queries\Tenant\Api\V1\Dj;
 
 use App\Models\Dj\CanonicalTrack;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\Dj\Search\SongSearch;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -12,21 +12,17 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class TrackSearchQuery
 {
+    public function __construct(protected SongSearch $songSearch) {}
+
     /**
      * @return Collection<int, CanonicalTrack>
      */
     public function handle(string $search): Collection
     {
-        return CanonicalTrack::query()
-            ->requestable()
-            ->with('artist')
-            ->where(fn (Builder $query) => $query
-                ->whereLike('title', "%{$search}%")
-                ->orWhereHas('artist', fn (Builder $artist) => $artist->whereLike('name', "%{$search}%")))
-            // Titles starting with the search first, then the rest
-            ->orderByRaw('case when title like ? then 0 else 1 end', ["{$search}%"])
-            ->orderBy('title')
-            ->limit((int) config('dj.api.search_limit'))
-            ->get();
+        return $this->songSearch->search(
+            CanonicalTrack::query()->requestable()->with('artist'),
+            $search,
+            (int) config('dj.api.search_limit'),
+        );
     }
 }
