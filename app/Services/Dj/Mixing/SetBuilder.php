@@ -18,7 +18,7 @@ use App\Services\Dj\Matching\ArtistCredits;
  * It's a beam search: it builds many part-made sets side by side, a song at a time, and keeps only
  * the most promising ones at each step. The same brief always gives the same set.
  *
- * @phpstan-type PartSet array{path: list<int>, used: array<int, true>, hash: int, shift: int, runs: array<int, int>, size: float, cost: float, musts: list<int>, mustSize: float}
+ * @phpstan-type PartSet array{path: list<int>, used: array<int, true>, hash: int, shift: int, runs: array<int, int>, size: float, cost: float, musts: list<int>, mustSize: float, favourites: int}
  */
 class SetBuilder
 {
@@ -33,6 +33,9 @@ class SetBuilder
 
     /** What it costs that a BPM or key isn't known */
     protected const float UNKNOWN = 3.0;
+
+    /** What it costs to pick another song over a favourite: more than a good mix ever does, but less than a clash */
+    protected const float NOT_FAVOURITE = 1.0;
 
     /** @var list<CanonicalTrack> */
     protected array $songs = [];
@@ -69,6 +72,9 @@ class SetBuilder
     protected float $typicalSize = 1;
 
     protected int $mustCount = 0;
+
+    /** How many favourites there are: they come straight after the must plays */
+    protected int $favouriteCount = 0;
 
     protected ?int $maxArtistRun = null;
 
@@ -141,7 +147,7 @@ class SetBuilder
         $this->keyCosts = [];
 
         $wanted = $this->mustPlay($brief);
-        $this->songs = $this->unique([...$wanted, ...$brief->candidates]);
+        $this->songs = $this->unique([...$wanted, ...$brief->favourites, ...$brief->candidates]);
         $this->mustCount = count($wanted);
         $this->end = $brief->end === null ? null : (int) array_search($brief->end, $this->songs, true);
 
@@ -155,14 +161,22 @@ class SetBuilder
         $this->sizes = array_map(fn (CanonicalTrack $song) => $byTime ? (float) $this->rules->playTime($song->duration) : 1.0, $this->songs);
         $this->typicalSize = $this->songs === [] ? 1.0 : max(1.0, array_sum($this->sizes) / count($this->sizes));
 
-        $candidateCount = max(1, count($this->songs) - $this->mustCount);
+        $this->favouriteCount = count($this->unique([...$wanted, ...$brief->favourites])) - $this->mustCount;
+        $candidateCount = max(1, count($this->songs) - $this->mustCount - $this->favouriteCount);
+        $extra = $this->favouriteCount > 0 ? self::NOT_FAVOURITE : 0.0;
         // Must plays cost what a typical pick does, so going by cost doesn't pull them to either end
-        $picked = min($candidateCount, max(0.0, $this->target / $this->typicalSize - $this->mustCount));
-        $typicalPick = 0.6 * $picked / 2 / $candidateCount;
+        $needed = max(0.0, $this->target / $this->typicalSize - $this->mustCount);
+        $others = min($candidateCount, max(0.0, $needed - $this->favouriteCount));
+        $typicalPick = $others * ($extra + 0.6 * $others / 2 / $candidateCount) / max(1.0, $needed);
         $this->picks = [];
 
         foreach (array_keys($this->songs) as $index) {
-            $this->picks[$index] = $index < $this->mustCount ? $typicalPick : 0.6 * ($index - $this->mustCount) / $candidateCount;
+            $rank = $index - $this->mustCount - $this->favouriteCount;
+            $this->picks[$index] = match (true) {
+                $index < $this->mustCount => $typicalPick,
+                $rank < 0 => 0.0,
+                default => $extra + 0.6 * $rank / $candidateCount,
+            };
         }
     }
 
@@ -187,7 +201,7 @@ class SetBuilder
     protected function searchFor(SetBrief $brief, bool $evenly): array
     {
         $musts = array_values(array_filter(range(0, max(0, $this->mustCount - 1)), fn (int $index) => $index < $this->mustCount && $index !== $this->end));
-        $empty = ['path' => [], 'used' => [], 'hash' => 0, 'shift' => 0, 'runs' => [], 'size' => 0.0, 'cost' => 0.0, 'musts' => $musts, 'mustSize' => (float) array_sum(array_map(fn (int $index) => $this->sizes[$index], $musts))];
+        $empty = ['path' => [], 'used' => [], 'hash' => 0, 'shift' => 0, 'runs' => [], 'size' => 0.0, 'cost' => 0.0, 'musts' => $musts, 'mustSize' => (float) array_sum(array_map(fn (int $index) => $this->sizes[$index], $musts)), 'favourites' => 0];
 
         $beam = $brief->start === null
             ? [$empty]
@@ -213,7 +227,7 @@ class SetBuilder
 
                 foreach ($nextSongs as $next) {
                     [$cost, $shift] = $this->step($set, $next);
-                    $scores[] = $cost + $set['cost'] + ($evenly ? $this->unevenness($set, $next) : 0);
+                    $scores[] = $cost + $set['cost'] + $this->earlyFavourites($set, $next) + ($evenly ? $this->unevenness($set, $next) : 0);
                     $options[] = [$place, $next, $cost, $shift];
                 }
             }
@@ -309,6 +323,29 @@ class SetBuilder
         }
 
         return $artists;
+    }
+
+    protected function isFavourite(int $index): bool
+    {
+        return $index >= $this->mustCount && $index < $this->mustCount + $this->favouriteCount;
+    }
+
+    /**
+     * Takes back what a set has saved by using favourites sooner than if they were spread through it.
+     * Otherwise sets that use them all at the start look the most promising, wherever they mix best.
+     *
+     * @param  PartSet  $set
+     */
+    protected function earlyFavourites(array $set, int $next): float
+    {
+        if ($this->favouriteCount === 0) {
+            return 0.0;
+        }
+
+        $used = $set['favourites'] + ($this->isFavourite($next) ? 1 : 0);
+        $due = $this->favouriteCount * min(1.0, ($set['size'] + $this->sizes[$next]) / $this->target);
+
+        return self::NOT_FAVOURITE * max(0.0, $used - $due);
     }
 
     /**
@@ -424,6 +461,7 @@ class SetBuilder
         $set['runs'] = $this->runs($set['runs'], $next);
         $set['size'] += $this->sizes[$next];
         $set['cost'] += $cost;
+        $set['favourites'] += $this->isFavourite($next) ? 1 : 0;
 
         if ($next < $this->mustCount && $next !== $this->end) {
             $set['musts'] = array_values(array_diff($set['musts'], [$next]));

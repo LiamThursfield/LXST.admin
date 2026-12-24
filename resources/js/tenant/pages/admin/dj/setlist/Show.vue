@@ -4,6 +4,7 @@ import type { DropdownMenuItem } from '@nuxt/ui';
 import { VueDraggable } from 'vue-draggable-plus';
 import { search as searchSongs } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/CanonicalTrackController';
 import { store as storeGuestPass } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/GuestPassController';
+import { show as showBuilder } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
 import {
     destroy,
     duplicate,
@@ -304,6 +305,21 @@ const gigItems = computed(() => [
             <UBadge color="neutral" variant="subtle">
                 {{ setlist.visibility_label }}
             </UBadge>
+        </template>
+
+        <template v-if="canManage" #actions>
+            <UButton
+                as="Link"
+                :href="showBuilder.url({ query: { setlist: setlist.id } })"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-wand-sparkles"
+                :aria-label="trans('dj.setlists.builder.build_from')"
+            >
+                <span class="hidden sm:inline">
+                    {{ trans('dj.setlists.builder.build_from') }}
+                </span>
+            </UButton>
         </template>
 
         <UPageCard
