@@ -1,7 +1,8 @@
 import { loadEnv, type Plugin } from 'vite';
 
 /**
- * `pnpm build:release` builds the assets that are committed and deployed (`--mode release`).
+ * `pnpm build:release` builds the assets that are deployed (`--mode release`). The `production branch`
+ * GitHub workflow runs it and publishes the result to the `production` branch.
  *
  * Central routes are tied to the central domain, so Wayfinder writes that domain into their URLs
  * (e.g. '//admin.example.com/admin/users'). A normal build takes it from the local APP_URL; a
