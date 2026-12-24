@@ -16,7 +16,7 @@ defineProps<{
     building: boolean;
 }>();
 
-defineEmits<{ build: []; save: [] }>();
+defineEmits<{ build: []; fill: []; save: [] }>();
 
 const kept = defineModel<number[]>('kept', { required: true });
 
@@ -39,7 +39,9 @@ function toggle(id: number, isKept: boolean) {
                     length: clock(set.length),
                 }),
                 transChoice(
-                    'dj.setlists.builder.result.matching',
+                    set.is_from_reply
+                        ? 'dj.setlists.builder.result.from_reply'
+                        : 'dj.setlists.builder.result.matching',
                     set.matching_count,
                     { count: set.matching_count },
                 ),
@@ -129,8 +131,25 @@ function toggle(id: number, isKept: boolean) {
             </ol>
         </template>
 
+        <p
+            v-if="set.is_from_reply && set.is_short"
+            class="text-muted text-end text-sm"
+        >
+            {{ trans('dj.setlists.builder.result.fill_help') }}
+        </p>
         <div class="flex flex-wrap justify-end gap-2">
             <UButton
+                v-if="set.is_from_reply && set.is_short"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-list-plus"
+                :disabled="building"
+                :label="trans('dj.setlists.builder.result.fill')"
+                @click="$emit('fill')"
+            />
+            <!-- Building an AI's songs again would only give the same set -->
+            <UButton
+                v-if="!set.is_from_reply || kept.length"
                 color="neutral"
                 variant="outline"
                 icon="i-lucide-refresh-cw"
