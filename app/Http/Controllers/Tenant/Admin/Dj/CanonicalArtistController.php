@@ -13,6 +13,7 @@ use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalMerge;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\LibraryArtist;
+use App\Services\Dj\Matching\ArtistDeleter;
 use App\Services\Dj\Matching\TrackNormaliser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Artists: the canonical artists that count once across libraries
@@ -42,14 +44,16 @@ class CanonicalArtistController extends Controller
                 ['accessorKey' => 'library_artists_count', 'header' => __('dj.canonical_artists.columns.sources')],
             ],
             'artists' => CanonicalArtistResource::collection($query->handle($request)),
+            'canManage' => $request->user()?->can('update', CanonicalArtist::class) ?? false,
         ]);
     }
 
-    public function show(Request $request, CanonicalArtist $canonicalArtist): Response
+    public function show(Request $request, CanonicalArtist $canonicalArtist, ArtistDeleter $deleter): Response
     {
         Gate::authorize('viewAny', CanonicalArtist::class);
 
         $canonicalArtist->load('libraryArtists.library');
+        $canManage = $request->user()?->can('update', $canonicalArtist) ?? false;
 
         return Inertia::render('admin/dj/canonical-artist/Show', [
             'artist' => [
@@ -84,7 +88,9 @@ class CanonicalArtistController extends Controller
                     ->limit(20)
                     ->get()
             ),
-            'canManage' => $request->user()?->can('update', $canonicalArtist) ?? false,
+            // What deleting them would also delete; null when they can't be deleted
+            'deleteCounts' => $canManage && $deleter->canDelete($canonicalArtist) ? $deleter->counts($canonicalArtist) : null,
+            'canManage' => $canManage,
         ]);
     }
 
@@ -117,6 +123,18 @@ class CanonicalArtistController extends Controller
 
         return redirect()->route('admin.dj.canonical-artists.show', $canonicalArtist)
             ->with('success', __('dj.canonical_artists.flash.updated'));
+    }
+
+    /**
+     * Deletes an artist in no library's latest import, with their songs
+     */
+    public function destroy(CanonicalArtist $canonicalArtist, ArtistDeleter $deleter): RedirectResponse
+    {
+        Gate::authorize('update', $canonicalArtist);
+
+        abort_unless($deleter->delete($canonicalArtist), HttpResponse::HTTP_UNPROCESSABLE_ENTITY, __('dj.canonical_artists.errors.in_library'));
+
+        return redirect()->route('admin.dj.canonical-artists.index')->with('success', __('dj.canonical_artists.flash.deleted'));
     }
 
     /**

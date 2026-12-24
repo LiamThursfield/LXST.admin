@@ -28,7 +28,7 @@ class CanonicalArtistIndexRequest extends FormRequest
             'filter' => ['nullable', 'array'],
             'filter.search' => ['nullable', Rule::string()->max(255)],
             'filter.verified' => ['nullable', Rule::in(['yes', 'no'])],
-            // Linked to no library artist
+            // In no library's latest import
             'filter.orphaned' => ['nullable', 'boolean'],
             // Hidden from song requests
             'filter.hidden' => ['nullable', 'boolean'],

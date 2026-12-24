@@ -68,6 +68,20 @@ class CanonicalCleaner
     }
 
     /**
+     * Canonical artists with no track still present, by them or by one of their library artists,
+     * i.e. in no library's latest import
+     *
+     * @param  Builder<CanonicalArtist>  $query
+     * @return Builder<CanonicalArtist>
+     */
+    public static function orphanedArtists(Builder $query): Builder
+    {
+        return $query
+            ->whereDoesntHave('tracks.libraryTracks', fn (Builder $tracks) => $tracks->whereNull('missing_since'))
+            ->whereDoesntHave('libraryArtists.tracks', fn (Builder $tracks) => $tracks->whereNull('missing_since'));
+    }
+
+    /**
      * The orphaned tracks run() deletes: not verified, tagged by hand, on a setlist, requested or
      * played. Tags from Rekordbox or AI don't keep a song.
      *
