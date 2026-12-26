@@ -9,12 +9,13 @@ use App\Http\Requests\Tenant\Admin\User\UserStoreRequest;
 use App\Http\Requests\Tenant\Admin\User\UserUpdateRequest;
 use App\Http\Resources\Tenant\Admin\UserResource;
 use App\Models\User;
-use App\Services\Authorisation\Enums\CorePermission;
 use App\Services\Authorisation\Enums\Role;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -44,12 +45,12 @@ class UserController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        Gate::authorize(CorePermission::ManageUsers);
+        Gate::authorize('create', User::class);
 
         return Inertia::render('admin/user/Create', [
-            'roles' => Role::asSelectItems(),
+            'roles' => Role::toSelectItems($request->user()?->assignableRoles() ?? []),
         ]);
     }
 
@@ -72,7 +73,7 @@ class UserController extends Controller
 
     public function show(User $user): Response
     {
-        Gate::authorize(CorePermission::ViewUsers);
+        Gate::authorize('view', $user);
 
         return Inertia::render('admin/user/Show', [
             'user' => new UserResource($user->load('roles')),
@@ -80,13 +81,13 @@ class UserController extends Controller
         ]);
     }
 
-    public function edit(User $user): Response
+    public function edit(Request $request, User $user): Response
     {
-        Gate::authorize(CorePermission::ManageUsers);
+        Gate::authorize('update', $user);
 
         return Inertia::render('admin/user/Edit', [
             'user' => new UserResource($user->load('roles')),
-            'roles' => Role::asSelectItems(),
+            'roles' => Role::toSelectItems($request->user()?->assignableRoles() ?? []),
         ]);
     }
 
@@ -103,7 +104,11 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
-        Gate::authorize(CorePermission::ManageUsers);
+        Gate::authorize('delete', $user);
+
+        if ($user->isOnlySuperAdmin()) {
+            throw ValidationException::withMessages(['user' => __('users.validation.only_super_admin')]);
+        }
 
         $user->delete();
 

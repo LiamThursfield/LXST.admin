@@ -50,6 +50,8 @@ return [
         'first_name_required' => 'First name is required',
         'last_name_required' => 'Last name is required',
         'email_invalid' => 'Invalid email address',
+        'role_not_allowed' => 'You can\'t give someone this role.',
+        'only_super_admin' => 'There has to be at least one Super Admin. Make someone else one first.',
     ],
 
     'confirm_delete' => 'Are you sure you want to delete user :email?',
