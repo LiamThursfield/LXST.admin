@@ -79,6 +79,7 @@ declare module 'vue' {
     SettingsRow: typeof import('./resources/js/components/settings/SettingsRow.vue')['default']
     SongAiTagModal: typeof import('./resources/js/tenant/components/dj/SongAiTagModal.vue')['default']
     SongBulkTagModal: typeof import('./resources/js/tenant/components/dj/SongBulkTagModal.vue')['default']
+    SongExportModal: typeof import('./resources/js/tenant/components/dj/SongExportModal.vue')['default']
     SongTagBadges: typeof import('./resources/js/tenant/components/dj/SongTagBadges.vue')['default']
     SongTagsCard: typeof import('./resources/js/tenant/components/dj/SongTagsCard.vue')['default']
     SubmitOnEnter: typeof import('./resources/js/components/SubmitOnEnter.vue')['default']
