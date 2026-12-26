@@ -6,6 +6,7 @@ use App\Enums\Dj\SetlistSongType;
 use App\Mcp\Support\ToolCall;
 use App\Mcp\Tools\Dj\Concerns\IsSetlistTool;
 use App\Mcp\Tools\McpTool;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -23,7 +24,7 @@ class UpdateSetlistItem extends McpTool
 
     protected string $name = 'update_setlist_item';
 
-    protected string $description = 'Changes a setlist song\'s type or note. Only what you send changes.';
+    protected string $description = 'Changes a setlist song\'s type or note, or which copy of it to use. Only what you send changes.';
 
     public function schema(JsonSchema $schema): array
     {
@@ -32,6 +33,7 @@ class UpdateSetlistItem extends McpTool
             'item_id' => $schema->integer()->required()->description('The song\'s id on the setlist, from get_setlist'),
             'type' => $schema->string()->enum(array_column(SetlistSongType::cases(), 'value')),
             'note' => $schema->string()->max(1000)->nullable(),
+            'library_track_id' => $schema->integer()->nullable()->description('Which copy of the song to use, from its copies in get_setlist. Null goes back to the most played.'),
         ];
     }
 
@@ -55,11 +57,12 @@ class UpdateSetlistItem extends McpTool
         $validated = $request->validate([
             'type' => ['sometimes', 'required', Rule::enum(SetlistSongType::class)],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'library_track_id' => ['sometimes', 'nullable', 'integer', LibraryTrack::copyRule($item->canonical_track_id)],
         ]);
 
-        $before = ['type' => $item->type?->value, 'note' => $item->note];
+        $before = ['type' => $item->type?->value, 'note' => $item->note, 'library_track_id' => $item->library_track_id];
         $item->update($validated);
-        $call->changed($before, ['type' => $item->type?->value, 'note' => $item->note]);
+        $call->changed($before, ['type' => $item->type?->value, 'note' => $item->note, 'library_track_id' => $item->library_track_id]);
 
         return $this->result(['setlist' => $this->setlistDetail($setlist)]);
     }

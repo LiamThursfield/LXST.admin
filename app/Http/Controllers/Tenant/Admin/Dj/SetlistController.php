@@ -18,6 +18,7 @@ use App\Models\Dj\GuestPass;
 use App\Models\Dj\SongList;
 use App\Models\User;
 use App\Services\Dj\Mixing\TransitionRater;
+use App\Services\Dj\RekordboxPlaylist;
 use App\Services\Dj\SongLists;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -71,12 +72,12 @@ class SetlistController extends Controller
         return redirect()->route('admin.dj.setlists.show', $setlist)->with('success', __('dj.setlists.flash.created'));
     }
 
-    public function show(Request $request, SongList $setlist, TransitionRater $rater): Response
+    public function show(Request $request, SongList $setlist, TransitionRater $rater, RekordboxPlaylist $rekordbox): Response
     {
         $this->ensureSetlist($setlist);
         Gate::authorize('view', $setlist);
 
-        $setlist->load(['gig', 'items.song.artist', 'items.addedBy', 'items.guestPass']);
+        $setlist->load(['gig', 'items.song.artist', 'items.song.libraryTracks.library', 'items.addedBy', 'items.guestPass']);
 
         return Inertia::render('admin/dj/setlist/Show', [
             'setlist' => new SetlistResource($this->withTypeCounts(SongList::query())->with('gig')->findOrFail($setlist->id)),
@@ -88,6 +89,7 @@ class SetlistController extends Controller
             'mixingRules' => $setlist->mixingRules(),
             'playingTime' => $setlist->playingTime(),
             'keyRules' => KeyRule::asSelectItems(),
+            'rekordboxExports' => $rekordbox->summaries($setlist),
             'canManage' => $request->user()?->can('update', $setlist) ?? false,
             'guestPasses' => fn () => $request->user()?->can('create', [GuestPass::class, $setlist])
                 ? GuestPassResource::collection($setlist->guestPasses()->withCount('items')->oldest()->get())

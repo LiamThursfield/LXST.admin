@@ -101,6 +101,9 @@ trait IsMatchingTool
                 'library' => $track->library->name,
                 'bpm' => $track->bpm === null ? null : (float) $track->bpm,
                 'duration' => $track->formattedDuration(),
+                // Null for a file
+                'service' => $track->service?->label(),
+                'play_count' => $track->play_count,
             ])->values()->all(),
         ];
     }

@@ -386,6 +386,27 @@ export type SetlistData = {
 };
 
 /** A song on a setlist, as returned by `SetlistItemResource`. */
+/** One of a song's copies in the libraries, e.g. an intro edit (see backend `SongCopies`). */
+export type SongCopyData = {
+    id: number;
+    title: string;
+    /** The streaming service it plays from, or null for a file. */
+    service: string | null;
+    duration: string | null;
+    /** Rekordbox's own count. */
+    play_count: number;
+    library: string;
+};
+
+/** A setlist as a playlist for one library (see backend `RekordboxPlaylist`). */
+export type RekordboxExportData = {
+    library_id: number;
+    library: string;
+    count: number;
+    /** Songs that can't go in it. */
+    left_out: string[];
+};
+
 export type SetlistItemData = {
     id: number;
     title: string;
@@ -395,6 +416,10 @@ export type SetlistItemData = {
     bpm: number | null;
     key: MusicalKeyData | null;
     duration: string | null;
+    /** Only when there are several, the most played first. */
+    copies: SongCopyData[];
+    /** The copy chosen, or null to use the most played. */
+    library_track_id: number | null;
     type: SetlistSongType | null;
     note: string | null;
     added_by: string | null;
@@ -463,6 +488,8 @@ export type BuiltSetData = {
         bpm: number | null;
         key: MusicalKeyData | null;
         is_must_play: boolean;
+        /** The copy an AI chose, if any. */
+        copy: SongCopyData | null;
         /** Seconds into the set. */
         starts_at: number;
     }>;

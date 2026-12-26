@@ -4,6 +4,7 @@ namespace App\Http\Requests\Tenant\Admin\Dj;
 
 use App\Enums\Dj\SetlistSongType;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,6 +34,7 @@ class SetlistItemStoreRequest extends FormRequest
     {
         return [
             'canonical_track_id' => ['nullable', 'integer', Rule::exists(CanonicalTrack::class, 'id')],
+            'library_track_id' => ['nullable', 'integer', LibraryTrack::copyRule($this->integer('canonical_track_id'))],
             'custom_artist' => ['required_without:canonical_track_id', 'nullable', 'prohibits:canonical_track_id', Rule::string()->max(255)],
             'custom_title' => ['nullable', Rule::string()->max(255)],
             'type' => ['required', Rule::enum(SetlistSongType::class)],
@@ -47,6 +49,7 @@ class SetlistItemStoreRequest extends FormRequest
     {
         return [
             'canonical_track_id' => __('dj.setlists.fields.song'),
+            'library_track_id' => __('dj.setlists.fields.copy'),
             'custom_artist' => __('dj.setlists.fields.custom_artist'),
             'custom_title' => __('dj.setlists.fields.custom_title'),
             'type' => __('dj.setlists.fields.type'),
@@ -61,6 +64,7 @@ class SetlistItemStoreRequest extends FormRequest
     {
         return [
             'canonical_track_id' => $this->validated('canonical_track_id'),
+            'library_track_id' => $this->validated('library_track_id'),
             'custom_artist' => $this->validated('custom_artist'),
             'custom_title' => $this->validated('custom_title'),
             'type' => $this->validated('type'),

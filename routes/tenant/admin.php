@@ -71,6 +71,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\RequestQueueController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistBuilderController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistController;
 use App\Http\Controllers\Tenant\Admin\Dj\SetlistItemController;
+use App\Http\Controllers\Tenant\Admin\Dj\SetlistRekordboxController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongAiTagController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongController;
@@ -262,6 +263,7 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::post('setlists/build/save', [SetlistBuilderController::class, 'store'])->name('setlists.builder.store');
     Route::resource('setlists', SetlistController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::post('setlists/{setlist}/duplicate', [SetlistController::class, 'duplicate'])->name('setlists.duplicate');
+    Route::get('setlists/{setlist}/rekordbox/{library}', SetlistRekordboxController::class)->name('setlists.rekordbox');
     Route::put('setlists/{setlist}/mixing-rules', [SetlistController::class, 'updateMixingRules'])->name('setlists.mixing-rules.update');
     Route::post('setlists/{setlist}/items', [SetlistItemController::class, 'store'])->name('setlists.items.store');
     Route::put('setlists/{setlist}/items/order', [SetlistItemController::class, 'reorder'])->name('setlists.items.reorder');

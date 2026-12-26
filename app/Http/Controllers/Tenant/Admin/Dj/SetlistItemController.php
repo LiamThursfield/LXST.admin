@@ -6,6 +6,7 @@ use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistItemStoreRequest;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 use App\Models\User;
@@ -33,7 +34,7 @@ class SetlistItemController extends Controller
     }
 
     /**
-     * Changes a song's type or note
+     * Changes a song's type or note, or which copy of it to use
      */
     public function update(Request $request, SongList $setlist, SongListItem $item): RedirectResponse
     {
@@ -42,6 +43,7 @@ class SetlistItemController extends Controller
         $item->update($request->validate([
             'type' => ['sometimes', 'required', Rule::enum(SetlistSongType::class)],
             'note' => ['sometimes', 'nullable', Rule::string()->max(1000)],
+            'library_track_id' => ['sometimes', 'nullable', 'integer', LibraryTrack::copyRule($item->canonical_track_id)],
         ]));
 
         return redirect()->back();

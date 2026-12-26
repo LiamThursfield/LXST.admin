@@ -48,6 +48,9 @@ class SetlistSaveSetRequest extends FormRequest
             'song_ids.*' => ['integer', 'distinct', Rule::exists(CanonicalTrack::class, 'id')],
             'must_play' => ['array', 'list'],
             'must_play.*' => ['integer'],
+            // Which copy of a song to use, by song ID
+            'copies' => ['array'],
+            'copies.*' => ['integer'],
             // Songs on the setlist that aren't in the set, to take off it
             'remove_item_ids' => ['array', 'list'],
             'remove_item_ids.*' => ['integer'],
