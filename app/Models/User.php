@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Authorisation\Enums\Role;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
@@ -86,6 +87,42 @@ class User extends Authenticatable implements MustVerifyEmail
     public function getNameAttribute(): string
     {
         return $this->first_name.' '.$this->last_name;
+    }
+
+    /**
+     * The user's most senior role, or null without one
+     */
+    public function highestRole(): ?Role
+    {
+        return collect(Role::cases())
+            ->filter(fn (Role $role) => $this->hasRole($role->value))
+            ->sortByDesc(fn (Role $role) => $role->level())
+            ->first();
+    }
+
+    /**
+     * The roles the user can give to others: those they can manage
+     *
+     * @return list<Role>
+     */
+    public function assignableRoles(): array
+    {
+        $highestRole = $this->highestRole();
+
+        return array_values(array_filter(
+            Role::cases(),
+            fn (Role $role) => $highestRole?->canManage($role) ?? false,
+        ));
+    }
+
+    /**
+     * Whether this is the tenant's only Super Admin, who has to stay one: no one else could manage
+     * the Admins or make another
+     */
+    public function isOnlySuperAdmin(): bool
+    {
+        return $this->hasRole(Role::SuperAdmin->value)
+            && self::role(Role::SuperAdmin->value)->whereKeyNot($this->getKey())->doesntExist();
     }
 
     /**

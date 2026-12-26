@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests\Tenant\Admin\User;
 
-use App\Services\Authorisation\Enums\CorePermission;
+use App\Models\User;
+use App\Services\Authorisation\Enums\Role;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UserUpdateRequest extends FormRequest
 {
@@ -14,7 +16,7 @@ class UserUpdateRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->can(CorePermission::ManageUsers) ?? false;
+        return $this->user()?->can('update', $this->route('user')) ?? false;
     }
 
     /**
@@ -35,7 +37,42 @@ class UserUpdateRequest extends FormRequest
                 Rule::unique('users')->ignore($this->route('user')),
             ],
             'roles' => ['nullable', 'array'],
-            'roles.*' => ['string'],
+            'roles.*' => ['string', Rule::in(array_column($this->user()?->assignableRoles() ?? [], 'value'))],
+        ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'roles.*.in' => __('users.validation.role_not_allowed'),
+        ];
+    }
+
+    /**
+     * The only Super Admin has to stay one
+     *
+     * @return array<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $user = $this->route('user');
+
+                if (
+                    $this->has('roles')
+                    && ! in_array(Role::SuperAdmin->value, $this->array('roles'), true)
+                    && $user instanceof User
+                    && $user->isOnlySuperAdmin()
+                ) {
+                    $validator->errors()->add('roles', __('users.validation.only_super_admin'));
+                }
+            },
         ];
     }
 }
