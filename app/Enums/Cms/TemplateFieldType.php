@@ -17,6 +17,7 @@ enum TemplateFieldType: string
     case Textarea = 'textarea';
     case Number = 'number';
     case Select = 'select';
+    case Toggle = 'toggle';
     case Wysiwyg = 'wysiwyg';
     case Image = 'image';
     case Link = 'link';
@@ -47,6 +48,15 @@ enum TemplateFieldType: string
             self::Catalogue => TenantModule::Catalogue,
             default => null,
         };
+    }
+
+    /**
+     * Whether a field of this type can be required. Off is a valid answer for a toggle, so there's
+     * nothing to require.
+     */
+    public function canBeRequired(): bool
+    {
+        return $this !== self::Toggle;
     }
 
     /**

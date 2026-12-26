@@ -27,6 +27,7 @@ class ListFieldTypes extends McpTool
         'textarea' => 'A string (line breaks kept).',
         'number' => 'A number.',
         'select' => 'One of the field\'s option values (settings.options[].value).',
+        'toggle' => 'true or false. Blank counts as false.',
         'wysiwyg' => 'Rich text: an HTML string, or {"html": "…"}. Only p, h1–h6, strong, em, u, s, ul, ol, li, blockquote, a, img, br and hr are kept. Existing values are {"json": TipTap document, "html": "…"}; send {"json": …} to keep one as is.',
         'image' => '{"file_id": File Manager file id, "alt": "…"}. Images must already be in the File Manager.',
         'link' => '{"link_type": "page", "page_id": 12} or {"link_type": "url", "url": "https://…"}, with an optional "target": "_blank".',
@@ -83,6 +84,7 @@ class ListFieldTypes extends McpTool
                 'Field slugs key the content, so they are unique across a template (sections included) and can\'t start with "_".',
                 'settings.width is "half" for a half-width field in the admin editor; leave it out for full width.',
                 'Select fields need settings.options: [{"label": "…", "value": "…"}], and may have settings.default.',
+                'Toggle fields can\'t be required, as off is a valid answer: is_required is ignored.',
                 'Component and repeater fields need settings.template_id: a component or repeater template.',
             ],
         ]);

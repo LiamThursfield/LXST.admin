@@ -149,6 +149,7 @@ class TemplateController extends Controller
                 'value' => $type->value,
                 'label' => $type->label(),
                 'settingKeys' => $type->settingKeys(),
+                'canBeRequired' => $type->canBeRequired(),
                 'templateTypes' => collect(TemplateType::cases())
                     ->filter(fn (TemplateType $templateType) => $templateType->allowsFieldType($type))
                     ->map->value

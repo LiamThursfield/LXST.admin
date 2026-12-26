@@ -97,6 +97,7 @@ class CmsSeeder extends Seeder
             ['title', TemplateFieldType::Text, 'Title', true],
             ['description', TemplateFieldType::Textarea, 'Description', false, ['rows' => 2]],
             ['image', TemplateFieldType::Image, 'Image', false],
+            ['featured', TemplateFieldType::Toggle, 'Featured', false],
         ]);
 
         $layout = $template('site-layout', TemplateType::Layout, 'Site layout', 'The header and footer around every page.', [
@@ -301,7 +302,7 @@ class CmsSeeder extends Seeder
             return $id === null ? null : ['file_id' => $id, 'alt' => $alt];
         };
         $features = fn () => [
-            ['title' => 'Weddings', 'description' => 'From the first dance to the last song, planned with you.', 'image' => $featureImage('images/gigs/wedding-barn.jpg', 'A barn wedding reception')],
+            ['title' => 'Weddings', 'description' => 'From the first dance to the last song, planned with you.', 'image' => $featureImage('images/gigs/wedding-barn.jpg', 'A barn wedding reception'), 'featured' => true],
             ['title' => 'Parties', 'description' => 'Birthdays, anniversaries and everything in between.', 'image' => $featureImage('images/gigs/rooftop-party.jpg', 'A rooftop party at sunset')],
             ['title' => 'Club nights', 'description' => 'House, disco and edits, mixed live all night.', 'image' => $featureImage('images/gigs/club-night.jpg', 'The DJ booth at a club night')],
         ];

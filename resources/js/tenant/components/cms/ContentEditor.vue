@@ -34,6 +34,7 @@ import RichTextContentField from './fields/RichTextContentField.vue';
 import SelectContentField from './fields/SelectContentField.vue';
 import TextareaContentField from './fields/TextareaContentField.vue';
 import TextContentField from './fields/TextContentField.vue';
+import ToggleContentField from './fields/ToggleContentField.vue';
 import { nestedTemplatesKey, useSavedComponentItems } from './nestedTemplates';
 
 /**
@@ -105,6 +106,7 @@ const editors: Record<string, Component> = {
     textarea: TextareaContentField,
     number: NumberContentField,
     select: SelectContentField,
+    toggle: ToggleContentField,
     wysiwyg: RichTextContentField,
     image: ImageContentField,
     link: LinkContentField,

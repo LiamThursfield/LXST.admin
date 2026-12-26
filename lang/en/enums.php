@@ -240,6 +240,7 @@ return [
         'textarea' => 'Text area',
         'number' => 'Number',
         'select' => 'Select',
+        'toggle' => 'Toggle',
         'wysiwyg' => 'Rich text',
         'image' => 'Image',
         'link' => 'Link',
