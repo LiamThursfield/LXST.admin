@@ -73,6 +73,14 @@ const linksToThisGig = computed(
     () => gig.value.request_url?.includes(gig.value.public_id) ?? false,
 );
 
+// Added up from the sessions' own counts, as the played list is capped. Superseded sessions aren't
+// in the list, so they aren't counted
+const playedCount = computed(() =>
+    props.linkedSessions.data
+        .filter((session) => !session.is_superseded)
+        .reduce((total, session) => total + session.plays_count, 0),
+);
+
 const extraTabs = computed<EditorTab[]>(() => [
     { value: 'sharing', label: trans('dj.gigs.sections.sharing') },
     {
@@ -80,7 +88,11 @@ const extraTabs = computed<EditorTab[]>(() => [
         label: trans('dj.gigs.sections.setlists'),
         count: props.setlists.length,
     },
-    { value: 'played', label: trans('dj.gigs.sections.played') },
+    {
+        value: 'played',
+        label: trans('dj.gigs.sections.played'),
+        count: playedCount.value,
+    },
 ]);
 
 function newSetlist() {
