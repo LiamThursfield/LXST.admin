@@ -156,6 +156,9 @@ test('a gig shows the plays of its linked sessions in time order', function () {
             ->where('played.data.0.session', $earlier->name)
             ->where('played.data.0.is_manual', false)
             ->has('linkedSessions.data', 2)
+            // The Played tab's count adds these up
+            ->where('linkedSessions.data.0.plays_count', 1)
+            ->where('linkedSessions.data.1.plays_count', 1)
         );
 });
 
