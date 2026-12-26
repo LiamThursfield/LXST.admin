@@ -60,6 +60,8 @@ export function useShortlistPrompt() {
         return [
             line('intro'),
             details.map((detail) => `- ${detail}`).join('\n'),
+            // Only when a song has copies, which are indented under it
+            ...(/^ +#/m.test(shortlist.list) ? [line('copies')] : []),
             `${line('reply')}\n\n\`\`\`\n${line('example')}\n\`\`\``,
             `${line('list')}\n\n${shortlist.list}`,
         ].join('\n\n');

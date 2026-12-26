@@ -71,6 +71,7 @@ declare module 'vue' {
     SetlistMixingRulesCard: typeof import('./resources/js/tenant/components/dj/SetlistMixingRulesCard.vue')['default']
     SetlistMixingRulesFields: typeof import('./resources/js/tenant/components/dj/SetlistMixingRulesFields.vue')['default']
     SetlistPromptCard: typeof import('./resources/js/tenant/components/dj/SetlistPromptCard.vue')['default']
+    SetlistRekordboxModal: typeof import('./resources/js/tenant/components/dj/SetlistRekordboxModal.vue')['default']
     SetlistSaveModal: typeof import('./resources/js/tenant/components/dj/SetlistSaveModal.vue')['default']
     SetlistSong: typeof import('./resources/js/tenant/components/dj/SetlistSong.vue')['default']
     SetlistTransition: typeof import('./resources/js/tenant/components/dj/SetlistTransition.vue')['default']

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Tenant\Admin\Dj;
 
 use App\Models\Dj\SongListItem;
+use App\Services\Dj\SongCopies;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,6 +22,7 @@ class SetlistItemResource extends JsonResource
         /** @var SongListItem $item */
         $item = $this->resource;
         $song = $item->song;
+        $copies = app(SongCopies::class);
 
         return [
             'id' => $item->id,
@@ -31,6 +33,9 @@ class SetlistItemResource extends JsonResource
             'bpm' => $song?->bpm === null ? null : (float) $song->bpm,
             'key' => LibraryTrackResource::key($song?->key),
             'duration' => $song?->formattedDuration(),
+            // The song's copies in the libraries when there are several, the one used unless one's chosen first
+            'copies' => $song === null ? [] : $copies->choices($song->libraryTracks),
+            'library_track_id' => $copies->chosen($item)?->id,
             'type' => $item->type?->value,
             'note' => $item->note,
             'added_by' => $item->addedByName(),

@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 /**
  * A track as one library holds it, linked to its canonical track once matched
@@ -147,6 +149,24 @@ class LibraryTrack extends Model
     public function playlists(): BelongsToMany
     {
         return $this->belongsToMany(LibraryPlaylist::class, 'dj_library_playlist_track');
+    }
+
+    /**
+     * Whether it can go in a playlist for Rekordbox to import, which needs a file or a streamed track it takes
+     */
+    public function fitsRekordboxPlaylist(): bool
+    {
+        return $this->service === null
+            ? preg_match('#^(/|[A-Za-z]:)#', (string) $this->location) === 1
+            : $this->service->isInRekordboxXml();
+    }
+
+    /**
+     * That an ID is one of a song's copies
+     */
+    public static function copyRule(?int $songId): Exists
+    {
+        return Rule::exists(self::class, 'id')->where('canonical_track_id', $songId ?? 0)->whereNull('missing_since');
     }
 
     /**

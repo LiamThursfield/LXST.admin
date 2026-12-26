@@ -17,12 +17,14 @@ use App\Http\Requests\Tenant\Admin\Dj\SetlistSaveSetRequest;
 use App\Http\Resources\Tenant\Admin\Dj\LibraryTrackResource;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 use App\Models\User;
 use App\Services\Dj\Mixing\SetBuilder;
 use App\Services\Dj\Mixing\Shortlist;
 use App\Services\Dj\Mixing\SongPicker;
+use App\Services\Dj\SongCopies;
 use App\Services\Dj\SongFilterOptions;
 use App\Services\Dj\SongLists;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,6 +42,8 @@ use Inertia\Response;
  */
 class SetlistBuilderController extends Controller
 {
+    public function __construct(protected SongCopies $copies) {}
+
     /** How long a set is when it isn't for a gig */
     protected const int DEFAULT_MINUTES = 60;
 
@@ -100,7 +104,7 @@ class SetlistBuilderController extends Controller
             throw ValidationException::withMessages(['shortlist' => __('dj.setlists.builder.errors.no_songs')]);
         }
 
-        (new Collection($songs))->load('tagAssignments.tag');
+        (new Collection($songs))->load(['tagAssignments.tag', 'libraryTracks']);
 
         return response()->json([
             'list' => $shortlist->write($songs),
@@ -128,7 +132,7 @@ class SetlistBuilderController extends Controller
             $set->isLong ? __('dj.setlists.builder.warnings.long') : null,
         ];
 
-        return $this->builtSet($request, $brief, $set, count($candidateIds), $warnings);
+        return $this->builtSet($request, $brief, $set, count($candidateIds), $warnings, $request->validated('copies') ?? []);
     }
 
     /**
@@ -163,17 +167,18 @@ class SetlistBuilderController extends Controller
             ]),
         ];
 
-        return $this->builtSet($request, $brief, $set, count($picks), $warnings);
+        return $this->builtSet($request, $brief, $set, count($picks), $warnings, $reply->copies);
     }
 
     /**
      * @param  int  $matchingCount  How many songs it was picked from
      * @param  list<string|null>  $warnings
+     * @param  array<int, int>  $copies  The library track chosen for a song, by song ID
      */
-    protected function builtSet(SetlistBuildRequest $request, SetBrief $brief, BuiltSet $set, int $matchingCount, array $warnings): JsonResponse
+    protected function builtSet(SetlistBuildRequest $request, SetBrief $brief, BuiltSet $set, int $matchingCount, array $warnings, array $copies): JsonResponse
     {
         return response()->json([
-            'songs' => $this->songs($set, $request->mustPlayIds()),
+            'songs' => $this->songs($set, $request->mustPlayIds(), $this->copies->valid($copies)),
             'mixes' => $set->mixes,
             'length' => $set->length(),
             'matching_count' => $matchingCount,
@@ -216,8 +221,9 @@ class SetlistBuilderController extends Controller
         $source = $request->setlist()?->load('items');
         $removeItemIds = $request->ids('remove_item_ids');
         $isNew = $request->validated('save_to') === 'new';
+        $trackIds = array_map(fn (LibraryTrack $track) => $track->id, $this->copies->valid($request->validated('copies') ?? []));
 
-        $setlist = DB::transaction(function () use ($request, $songLists, $user, $source, $removeItemIds, $isNew): SongList {
+        $setlist = DB::transaction(function () use ($request, $songLists, $user, $source, $removeItemIds, $isNew, $trackIds): SongList {
             $setlist = $source;
 
             if ($isNew || $setlist === null) {
@@ -230,7 +236,7 @@ class SetlistBuilderController extends Controller
                 }
             }
 
-            $songLists->applySet($setlist, $request->ids('song_ids'), $request->ids('must_play'), $request->mixingRules(), $removeItemIds, $user);
+            $songLists->applySet($setlist, $request->ids('song_ids'), $request->ids('must_play'), $request->mixingRules(), $removeItemIds, $user, $trackIds);
 
             return $setlist;
         });
@@ -261,9 +267,10 @@ class SetlistBuilderController extends Controller
 
     /**
      * @param  list<int>  $mustPlayIds
+     * @param  array<int, LibraryTrack>  $copies  The one chosen for a song, by song ID
      * @return list<array<string, mixed>>
      */
-    protected function songs(BuiltSet $set, array $mustPlayIds): array
+    protected function songs(BuiltSet $set, array $mustPlayIds, array $copies): array
     {
         $startsAt = 0;
         $songs = [];
@@ -276,6 +283,8 @@ class SetlistBuilderController extends Controller
                 'bpm' => $song->bpm === null ? null : (float) $song->bpm,
                 'key' => LibraryTrackResource::key($song->key),
                 'is_must_play' => in_array($song->id, $mustPlayIds, true),
+                // The one chosen, if any
+                'copy' => isset($copies[$song->id]) ? $this->copies->describe($copies[$song->id]) : null,
                 'starts_at' => $startsAt,
             ];
             $startsAt += $set->playTimes[$index];

@@ -11,6 +11,7 @@ use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\SongTag;
 use App\Models\User;
 use App\Services\Dj\Search\SongSearch;
+use App\Services\Dj\SongCopies;
 use App\Services\Dj\Tags\SongTagLookup;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,7 +28,7 @@ class SearchSongs extends McpTool
 
     protected string $name = 'search_songs';
 
-    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, BPM, key, energy or tags, best matches first (in title order without a search), e.g. to find duplicates the suggestions missed or songs that suit a gig. Filters combine. Use get_song for a song\'s library tracks.';
+    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, BPM, key, energy or tags, best matches first (in title order without a search), e.g. to find duplicates the suggestions missed or songs that suit a gig. Filters combine. Each has how many times it\'s been played, and its copies when it has several, e.g. an intro edit as a file and the original on TIDAL. Use get_song for all of a song\'s library tracks.';
 
     public function schema(JsonSchema $schema): array
     {
@@ -69,7 +70,7 @@ class SearchSongs extends McpTool
         $tagIds = $this->tagIds($validated['tags'] ?? []);
 
         $query = CanonicalTrack::query()
-            ->with(['artist', 'tagAssignments.tag'])
+            ->with(['artist', 'tagAssignments.tag', 'libraryTracks.library'])
             ->withCount('libraryTracks')
             ->when(isset($validated['artist_id']), fn (Builder $query) => $query->where('canonical_artist_id', (int) $validated['artist_id']))
             ->when(isset($validated['verified']), fn (Builder $query) => $validated['verified'] ? $query->whereNotNull('verified_at') : $query->whereNull('verified_at'))
@@ -82,13 +83,19 @@ class SearchSongs extends McpTool
                     $query->taggedWith($ids);
                 }
             });
+        $copies = app(SongCopies::class);
         $limit = (int) ($validated['limit'] ?? 50);
         $songs = $search === ''
             ? $query->orderBy('title')->limit($limit)->get()
             : app(SongSearch::class)->search($query, $search, $limit);
 
         return $this->result([
-            'songs' => $songs->map(fn (CanonicalTrack $song) => [...$this->songSummary($song), ...$this->songSound($song)])->values()->all(),
+            'songs' => $songs->map(fn (CanonicalTrack $song) => [
+                ...$this->songSummary($song),
+                ...$this->songSound($song),
+                'play_count' => $copies->plays($song->libraryTracks),
+                'copies' => $copies->choices($song->libraryTracks),
+            ])->values()->all(),
         ]);
     }
 

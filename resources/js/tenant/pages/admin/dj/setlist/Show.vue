@@ -17,11 +17,13 @@ import {
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistItemController';
 import GuestPassesCard from '@/tenant/components/dj/GuestPassesCard.vue';
 import SetlistMixingRulesCard from '@/tenant/components/dj/SetlistMixingRulesCard.vue';
+import SetlistRekordboxModal from '@/tenant/components/dj/SetlistRekordboxModal.vue';
 import SetlistSong from '@/tenant/components/dj/SetlistSong.vue';
 import SetlistTransition from '@/tenant/components/dj/SetlistTransition.vue';
 import type {
     GuestPassData,
     MixingRulesData,
+    RekordboxExportData,
     SelectItem,
     SetlistData,
     SetlistItemData,
@@ -39,6 +41,8 @@ const props = defineProps<{
     transitions: TransitionData[];
     mixingRules: MixingRulesData;
     keyRules: SelectItem[];
+    /** One for each library that has any of its songs. */
+    rekordboxExports: RekordboxExportData[];
     /** About how long the running order takes, in seconds. */
     playingTime: number;
     canManage: boolean;
@@ -223,6 +227,7 @@ function runDuplicate() {
 }
 
 const deleteOpen = ref(false);
+const rekordboxOpen = ref(false);
 
 const breadcrumbs = computed(() => [
     { label: trans('dj.setlists.title'), to: index.url() },
@@ -307,8 +312,21 @@ const gigItems = computed(() => [
             </UBadge>
         </template>
 
-        <template v-if="canManage" #actions>
+        <template v-if="canManage || rekordboxExports.length" #actions>
             <UButton
+                v-if="rekordboxExports.length"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-download"
+                :aria-label="trans('dj.setlists.rekordbox.action')"
+                @click="rekordboxOpen = true"
+            >
+                <span class="hidden sm:inline">
+                    {{ trans('dj.setlists.rekordbox.action') }}
+                </span>
+            </UButton>
+            <UButton
+                v-if="canManage"
                 as="Link"
                 :href="showBuilder.url({ query: { setlist: setlist.id } })"
                 color="neutral"
@@ -529,6 +547,12 @@ const gigItems = computed(() => [
                 :store-url="storeGuestPass.url(setlist.id)"
             />
         </template>
+
+        <SetlistRekordboxModal
+            v-model:open="rekordboxOpen"
+            :setlist-id="setlist.id"
+            :exports="rekordboxExports"
+        />
 
         <UModal
             v-model:open="detailsOpen"

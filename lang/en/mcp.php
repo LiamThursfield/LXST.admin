@@ -22,6 +22,7 @@ return [
 
     'build_setlist' => [
         'no_songs' => 'Give some songs to build the set from: candidates, artists, must_play, or a start or end song.',
+        'unknown_copies' => 'These songs have no such copy: :ids. Use a library_track_id from the song\'s copies in search_songs.',
         'unknown_songs' => 'No songs have these ids: :ids. Find songs with search_songs.',
         'short' => 'The candidates ran out before the set was full. Add more that suit the brief.',
         'long' => 'The songs that must be played take longer than the set, so nothing else was added.',

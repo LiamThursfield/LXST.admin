@@ -4,6 +4,7 @@ use App\Data\Dj\MixingRules;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListVisibility;
 use App\Enums\Dj\SongTagCategory;
+use App\Enums\Dj\TrackService;
 use App\Models\Dj\CanonicalArtist;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
@@ -374,19 +375,19 @@ function replyWith(iterable $songs): string
 }
 
 describe('an AI that isn\'t connected', function () {
-    test('its shortlist describes each song, without saying how often it\'s been played', function () {
+    test('its shortlist describes each song, with how often it\'s been played', function () {
         $artist = CanonicalArtist::factory()->create(['name' => 'Sade']);
         $song = playableSongs(1, ['title' => 'Smooth Operator', 'canonical_artist_id' => $artist->id, 'bpm' => 119.5, 'key' => '9A'])->sole();
         $energy = SongTag::query()->where('category', SongTagCategory::Energy)->where('position', 3)->sole();
         $genre = SongTag::factory()->create(['category' => SongTagCategory::Genre, 'name' => 'Soul']);
         tagSongs([$song], $energy);
         tagSongs([$song], $genre);
-        HistoryPlay::factory()->count(7)->create(['library_track_id' => $song->libraryTracks()->sole()->id]);
+        $song->libraryTracks()->update(['play_count' => 7]);
 
         shortlistFrom([])
             ->assertOk()
             ->assertExactJson([
-                'list' => "#{$song->id} Smooth Operator | Sade | 119.5 BPM | 9A | energy 3 | Soul",
+                'list' => "#{$song->id} Smooth Operator | Sade | 119.5 BPM | 9A | energy 3 | Soul | played 7 times",
                 'count' => 1,
                 'songs_needed' => 3,
             ]);
@@ -520,6 +521,46 @@ describe('an AI that isn\'t connected', function () {
         expect($built->json('warnings'))->toBe([
             "Couldn't match these from the reply to your songs: #{$wrong->id} Umbrella | Rihanna; #99999999 Made Up | Nobody",
         ]);
+    });
+
+    test('it sees each copy of a song with its plays, and the one it picks is saved with the set', function () {
+        $song = playableSongs(1, ['title' => 'Humble'])->sole();
+        $original = $song->libraryTracks()->sole();
+        $original->update(['title' => 'Humble', 'duration' => 180, 'play_count' => 1]);
+        $intro = LibraryTrack::factory()->create(['library_id' => $original->library_id, 'canonical_track_id' => $song->id, 'title' => 'HUMBLE. (DJcity Intro)', 'duration' => 245, 'play_count' => 8]);
+        $tidal = LibraryTrack::factory()->streamed()->create(['library_id' => $original->library_id, 'canonical_track_id' => $song->id, 'title' => 'Humble', 'duration' => 180, 'play_count' => 1]);
+        // Neither can go in a Rekordbox playlist
+        LibraryTrack::factory()->streamed(TrackService::Spotify)->create(['canonical_track_id' => $song->id]);
+        LibraryTrack::factory()->missing()->create(['canonical_track_id' => $song->id]);
+
+        expect(explode("\n", shortlistFrom([])->json('list')))->toHaveCount(4)->sequence(
+            fn ($line) => $line->toEndWith('played 10 times'),
+            fn ($line) => $line->toBe("  #{$song->id}/{$intro->id} HUMBLE. (DJcity Intro) | file | 4:05 | played 8 times"),
+            fn ($line) => $line->toBe("  #{$song->id}/{$original->id} Humble | file | 3:00 | played 1 time"),
+            fn ($line) => $line->toBe("  #{$song->id}/{$tidal->id} Humble | Tidal | 3:00 | played 1 time"),
+        );
+
+        $built = buildFrom(['reply' => "#{$song->id}/{$tidal->id} Humble | Tidal", 'reply_order' => 'reply'])
+            ->assertOk()
+            ->assertJsonPath('songs.0.copy.id', $tidal->id);
+        // The choice carries over when the set's built again
+        buildFrom(['keep' => [$song->id], 'copies' => [$song->id => $tidal->id]])->assertJsonPath('songs.0.copy.id', $tidal->id);
+
+        saveSetWith(['song_ids' => [$song->id], 'copies' => [$song->id => $built->json('songs.0.copy.id')]])->assertRedirect();
+        expect(SongListItem::query()->sole()->library_track_id)->toBe($tidal->id);
+    });
+
+    test('a copy that isn\'t the song\'s is ignored', function () {
+        [$song, $other] = playableSongs(2)->all();
+        $wrong = $other->libraryTracks()->sole()->id;
+
+        buildFrom(['reply' => "#{$song->id}/{$wrong} {$song->title}", 'reply_order' => 'reply'])
+            ->assertOk()
+            ->assertJsonPath('songs.0.id', $song->id)
+            ->assertJsonPath('songs.0.copy', null);
+
+        saveSetWith(['song_ids' => [$song->id], 'copies' => [$song->id => $wrong]])->assertRedirect();
+        expect(SongListItem::query()->sole()->library_track_id)->toBeNull();
     });
 
     test('its reply never brings in a do not play', function () {

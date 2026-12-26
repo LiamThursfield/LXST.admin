@@ -133,7 +133,7 @@ trait IsSetlistTool
     protected function setlistDetail(SongList $setlist): array
     {
         $setlist = $this->findSetlist($setlist->id);
-        $items = $setlist->items()->with(['song.artist', 'addedBy', 'guestPass'])->get();
+        $items = $setlist->items()->with(['song.artist', 'song.libraryTracks.library', 'addedBy', 'guestPass'])->get();
 
         return [
             ...$this->setlistSummary($setlist),

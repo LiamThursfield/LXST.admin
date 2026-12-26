@@ -534,6 +534,9 @@ class DjSeeder extends Seeder
         $this->setlistSongs($setlist, [
             [$this->songOf($main, 'Water'), SetlistSongType::MustPlay, null],
             [$this->songOf($main, 'Calm Down (DJ Afron Remix)'), SetlistSongType::MustPlay, null],
+            // Both have two copies: one's chosen, and the other uses the most played
+            [$this->copyOf($main, 'Find My Way (DJcity Intro - Dirty)'), SetlistSongType::Maybe, null],
+            [$this->songOf($main, 'Baby (DJcity Intro - Dirty)'), SetlistSongType::Maybe, null],
             [$this->songOf($main, 'YIPPEE-KI-YAY (DJcity Intro - Dirty)'), SetlistSongType::DoNotPlay, 'Not this crowd'],
         ]);
 
@@ -768,6 +771,18 @@ class DjSeeder extends Seeder
     protected function songOf(Library $library, string $title): array
     {
         return ['canonical_track_id' => $this->song($library, $title)->id];
+    }
+
+    /**
+     * A song with this copy of it chosen
+     *
+     * @return array{canonical_track_id: int|null, library_track_id: int}
+     */
+    protected function copyOf(Library $library, string $title): array
+    {
+        $track = $library->tracks()->where('title', $title)->firstOrFail();
+
+        return ['canonical_track_id' => $track->canonical_track_id, 'library_track_id' => $track->id];
     }
 
     /**

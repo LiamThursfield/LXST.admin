@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { store } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
+import { chosenCopies } from '@/tenant/components/dj/chosenCopies';
 import type {
     BuilderSetlistData,
     BuiltSetData,
@@ -111,6 +112,7 @@ function save() {
         must_play: props.set.songs
             .filter((song) => song.is_must_play)
             .map((song) => song.id),
+        copies: chosenCopies(props.set),
         remove_item_ids: leftOver.value
             .map((item) => item.id)
             .filter((id) => !keptItemIds.value.includes(String(id))),

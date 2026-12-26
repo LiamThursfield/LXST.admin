@@ -6,6 +6,7 @@ import {
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
 import { index } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistController';
 import BuiltSetCard from '@/tenant/components/dj/BuiltSetCard.vue';
+import { chosenCopies } from '@/tenant/components/dj/chosenCopies';
 import { clock } from '@/tenant/components/dj/clock';
 import { copyWhenReady } from '@/tenant/components/dj/copyWhenReady';
 import SearchPicker from '@/tenant/components/dj/SearchPicker.vue';
@@ -192,7 +193,12 @@ async function build(replyOrder: 'builder' | 'reply' | null = null) {
             .transform(() => ({
                 ...payload.value,
                 ...(replyOrder === null
-                    ? { keep: kept.value }
+                    ? {
+                          keep: kept.value,
+                          copies: result.value
+                              ? chosenCopies(result.value.set)
+                              : {},
+                      }
                     : { reply: reply.value, reply_order: replyOrder }),
             }))
             .post(buildSet.url())) as BuiltSetData | undefined;

@@ -139,6 +139,7 @@ A setlist is a planned list of songs for a gig, as on the admin's **DJ › Setli
   - `artists` makes a set from only certain artists, e.g. `["J. Cole"]`, without listing candidates: it uses all their songs still in a library, with collaborations, most played first. There's no limit on songs in a row unless one is sent. Songs hidden from requests are left out.
   - Without `save_as` nothing is saved. With it, the set becomes a new private setlist, with the must plays as must play and the rest as maybe.
   - Songs played at past gigs are picked like any others. `exclude_gig_ids` leaves out what those gigs played, and `exclude_song_ids` leaves out any others.
+- Some songs have several copies in the DJ's libraries, e.g. an intro edit as a file and the original on TIDAL. `search_songs` lists a song's `copies` when there's a choice, with each one's play count, and `build_setlist` (`copies`), `add_to_setlist` and `update_setlist_item` (`library_track_id`) say which to use. A person exports the setlist to Rekordbox from its page in the admin, with those copies, or the most played where none is chosen.
 - `add_to_setlist` adds one song, or up to 200 in order with `songs`: all of them, or none if any is wrong.
 - `create_setlist`, `build_setlist` and `duplicate_setlist` always make private setlists. Making one public, for the gig's guests to see, is for a person in the admin, and `update_setlist` can't change it.
 - On a public setlist, songs added, changed or reordered show to guests straight away.

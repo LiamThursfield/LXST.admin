@@ -6,13 +6,16 @@ use App\Data\Dj\ReadReply;
 use App\Data\Dj\SetBrief;
 use App\Enums\Dj\SongTagCategory;
 use App\Models\Dj\CanonicalTrack;
+use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Matching\TrackNormaliser;
+use App\Services\Dj\SongCopies;
 use App\Services\Dj\Tags\SongTagger;
 
 /**
  * Songs written out for an AI that can't see the library to pick from, and its reply read back. Each
- * song has its number, e.g. #123, which the reply is matched by.
+ * song has its number, e.g. #123, which the reply is matched by, and each copy of a song that has
+ * several has one too, e.g. #123/456.
  */
 class Shortlist
 {
@@ -21,7 +24,7 @@ class Shortlist
 
     protected const int MIN_SONGS = 100;
 
-    public function __construct(protected SongTagger $tagger, protected TrackNormaliser $normaliser) {}
+    public function __construct(protected SongTagger $tagger, protected TrackNormaliser $normaliser, protected SongCopies $copies) {}
 
     /**
      * About how many songs the set needs
@@ -42,14 +45,14 @@ class Shortlist
     }
 
     /**
-     * A line for each song: its number, title, artist, BPM, key, energy and tags. How often it's been
-     * played is left out, as this goes to an outside service.
+     * A line for each song: its number, title, artist, BPM, key, energy, tags and plays. Its copies go
+     * under it when it has several.
      *
-     * @param  list<CanonicalTrack>  $songs  With `tagAssignments.tag` loaded
+     * @param  list<CanonicalTrack>  $songs  With `tagAssignments.tag` and `libraryTracks` loaded
      */
     public function write(array $songs): string
     {
-        return implode("\n", array_map($this->line(...), $songs));
+        return implode("\n", array_merge(...array_map(fn (CanonicalTrack $song) => [$this->line($song), ...$this->copyLines($song)], $songs)));
     }
 
     /**
@@ -60,16 +63,17 @@ class Shortlist
     {
         $lines = preg_split('/\R/u', $this->listIn($reply)) ?: [];
         preg_match_all('/#(\d{1,9})\b/', implode("\n", $lines), $numbers);
-        $songs = CanonicalTrack::query()->findMany(array_unique(array_map(intval(...), $numbers[1])))->keyBy('id');
+        $songs = CanonicalTrack::query()->with('libraryTracks')->findMany(array_unique(array_map(intval(...), $numbers[1])))->keyBy('id');
         $songIds = [];
+        $copies = [];
         $unread = [];
 
         foreach ($lines as $line) {
             // Each number, with the text up to the next one
-            preg_match_all('/#(\d{1,9})\b((?:(?!#\d).)*)/u', $line, $matches, PREG_SET_ORDER);
+            preg_match_all('/#(\d{1,9})(?:\/(\d{1,9}))?\b((?:(?!#\d).)*)/u', $line, $matches, PREG_SET_ORDER);
             $lineTitles = '';
 
-            foreach ($matches as $index => [$text, $number, $rest]) {
+            foreach ($matches as $index => [$text, $number, $copy, $rest]) {
                 $song = $songs->get((int) $number);
 
                 // Seen already, or part of the title before it, e.g. "#1 Crush"
@@ -89,11 +93,12 @@ class Shortlist
                 }
 
                 $songIds[] = $song->id;
+                $copies += array_filter([$song->id => (int) $copy]);
                 $lineTitles .= ' '.$song->title;
             }
         }
 
-        return new ReadReply($songIds, array_values(array_unique($unread)));
+        return new ReadReply($songIds, $copies, array_values(array_unique($unread)));
     }
 
     protected function line(CanonicalTrack $song): string
@@ -113,7 +118,30 @@ class Shortlist
             $song->key?->value,
             $energyText,
             $names->implode(', '),
+            $this->played($this->copies->plays($song->libraryTracks)),
         ]));
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function copyLines(CanonicalTrack $song): array
+    {
+        $copies = $this->copies->sorted($song->libraryTracks);
+        /** @var string $file */
+        $file = __('dj.setlists.builder.prompt.shortlist.file');
+
+        return $copies->count() < 2 ? [] : array_values($copies->map(fn (LibraryTrack $track) => '  '.implode(' | ', array_filter([
+            "#{$song->id}/{$track->id} {$track->title}",
+            $track->service?->label() ?? $file,
+            $track->formattedDuration(),
+            $this->played($track->play_count),
+        ])))->all());
+    }
+
+    protected function played(int $count): string
+    {
+        return trans_choice('dj.setlists.builder.prompt.shortlist.played', $count);
     }
 
     protected function listIn(string $reply): string
@@ -136,7 +164,9 @@ class Shortlist
         }
 
         // Without version tags too, as those are often left off
-        foreach ([TrackNormaliser::key($song->title), $this->normaliser->titleKey($song->title)] as $title) {
+        $copyTitles = array_filter(array_map(TrackNormaliser::key(...), $song->libraryTracks->pluck('title')->all()));
+
+        foreach ([TrackNormaliser::key($song->title), $this->normaliser->titleKey($song->title), ...$copyTitles] as $title) {
             if ($title === '' || str_contains(" {$text} ", " {$title} ")) {
                 return true;
             }

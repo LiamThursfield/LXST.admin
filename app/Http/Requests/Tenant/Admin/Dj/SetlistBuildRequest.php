@@ -76,6 +76,9 @@ class SetlistBuildRequest extends FormRequest
             // Songs to hold on to from the last set built
             'keep' => ['array', 'list', 'max:'.SetBrief::MAX_SONGS],
             'keep.*' => ['integer', $songExists],
+            // Copies already chosen, by song ID, to carry over to the next set built
+            'copies' => ['array'],
+            'copies.*' => ['integer'],
             'start_song_id' => ['nullable', 'integer', $songExists],
             'end_song_id' => ['nullable', 'integer', 'different:start_song_id', $songExists],
             'minutes' => ['nullable', 'required_without:song_count', 'prohibits:song_count', 'integer', 'between:'.SetBrief::MIN_MINUTES.','.SetBrief::MAX_MINUTES],
