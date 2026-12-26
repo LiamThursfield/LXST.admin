@@ -8,6 +8,7 @@ import {
 import CanonicalBulkDeleteModal from '@/tenant/components/dj/CanonicalBulkDeleteModal.vue';
 import SongAiTagModal from '@/tenant/components/dj/SongAiTagModal.vue';
 import SongBulkTagModal from '@/tenant/components/dj/SongBulkTagModal.vue';
+import SongExportModal from '@/tenant/components/dj/SongExportModal.vue';
 import SongTagBadges from '@/tenant/components/dj/SongTagBadges.vue';
 import type {
     PlaylistLibraryData,
@@ -278,6 +279,8 @@ const aiItems = computed(() => [
     },
 ]);
 
+const exportOpen = ref(false);
+
 const cleanupOpen = ref(false);
 const cleaning = ref(false);
 
@@ -318,6 +321,16 @@ function runCleanup() {
         @clear-filters="clear"
         @page="goToPage"
     >
+        <template #actions>
+            <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-download"
+                :label="trans('dj.songs.export.action')"
+                @click="exportOpen = true"
+            />
+        </template>
+
         <template #notice>
             <p class="text-muted text-sm">
                 {{ trans('dj.songs.description') }}
@@ -601,6 +614,8 @@ function runCleanup() {
             :days="aiTagDays"
             @saved="selected = []"
         />
+
+        <SongExportModal v-model:open="exportOpen" />
 
         <UModal v-model:open="cleanupOpen" :title="trans('dj.songs.cleanup')">
             <template #body>
