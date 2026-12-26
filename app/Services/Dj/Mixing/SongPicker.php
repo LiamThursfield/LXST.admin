@@ -14,9 +14,9 @@ use App\Models\Dj\SongListItem;
 use App\Models\Dj\SongTag;
 use App\Services\Dj\Matching\ArtistCredits;
 use App\Services\Dj\Matching\TrackNormaliser;
+use App\Services\Dj\SongPlays;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Finds the songs a set can be filled from, best first
@@ -26,7 +26,7 @@ class SongPicker
     /** The most songs a set is picked from: more than this takes long to build, and mixes no better */
     public const int MAX_CANDIDATES = 400;
 
-    public function __construct(protected ArtistCredits $credits, protected TrackNormaliser $normaliser) {}
+    public function __construct(protected ArtistCredits $credits, protected TrackNormaliser $normaliser, protected SongPlays $plays) {}
 
     /**
      * The songs in the pool, those to favour first
@@ -41,7 +41,7 @@ class SongPicker
             return array_values(Arr::shuffle($ids));
         }
 
-        $plays = $this->plays();
+        $plays = $this->plays->counts();
         $direction = $pool->preference === SongPreference::MostPlayed ? -1 : 1;
 
         // Songs played as often go in a mixed-up order that's always the same, rather than by when they were imported
@@ -168,26 +168,5 @@ class SongPicker
             ...$chosen,
             ...$names->flatMap(fn (string $name) => $this->credits->artistIds($name))->all(),
         ]));
-    }
-
-    /**
-     * How many times each song has been played
-     *
-     * @return array<int, int> By song ID
-     */
-    protected function plays(): array
-    {
-        $songId = 'coalesce(dj_history_plays.canonical_track_id, dj_library_tracks.canonical_track_id)';
-
-        return HistoryPlay::query()
-            ->counted()
-            ->leftJoin('dj_library_tracks', 'dj_library_tracks.id', '=', 'dj_history_plays.library_track_id')
-            ->toBase()
-            ->whereNotNull(DB::raw($songId))
-            ->groupBy(DB::raw($songId))
-            ->selectRaw("{$songId} as song_id, count(*) as plays")
-            ->pluck('plays', 'song_id')
-            ->map(intval(...))
-            ->all();
     }
 }

@@ -75,6 +75,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\SetlistRekordboxController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongAiTagController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongController;
+use App\Http\Controllers\Tenant\Admin\Dj\SongExportController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongTagAssignmentController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongTagController;
 use App\Http\Controllers\Tenant\Admin\Dj\SongTagNameController;
@@ -300,6 +301,8 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::patch('canonical-tracks/{canonicalTrack}/hidden', [CanonicalTrackController::class, 'hide'])->name('canonical-tracks.hide');
 
     // Songs and artists: the canonical records, counted once across libraries
+    // Before the songs themselves, so "export" isn't taken for one
+    Route::get('songs/export', SongExportController::class)->name('songs.export');
     Route::post('songs/cleanup', [SongController::class, 'cleanup'])->name('songs.cleanup');
     Route::post('songs/bulk/tag', [SongBulkController::class, 'tag'])->name('songs.bulk.tag');
     Route::post('songs/bulk/untag', [SongBulkController::class, 'untag'])->name('songs.bulk.untag');

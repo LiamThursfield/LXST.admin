@@ -895,6 +895,14 @@ return [
         'in_libraries' => 'In :count libraries',
         'sources' => ':count library tracks',
         'removable_notice' => ':count songs aren\'t in any library\'s latest import, on a setlist, requested, played or tagged by hand.',
+        'export' => [
+            'action' => 'Export',
+            'title' => 'Export your songs',
+            'help' => 'One JSON file for other tools to read, e.g. an AI on your own computer.',
+            'contents' => 'It has every song in your libraries, whatever the list is filtered by, with its artist, BPM, key, length, energy, tags, playlists and copies.',
+            'play_history' => 'It also has how often you\'ve played each song and when you last did, so think about who you share it with.',
+            'download' => 'Download',
+        ],
         'cleanup' => 'Clean up',
         'confirm_cleanup' => 'Delete songs that aren\'t in any library\'s latest import, and artists left with no songs? Verified ones are kept, and so are songs on a setlist, requested, played or tagged by hand.',
         'columns' => [
