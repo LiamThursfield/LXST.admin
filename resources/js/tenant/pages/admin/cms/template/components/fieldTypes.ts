@@ -20,6 +20,7 @@ export const templateFieldTypeMeta: Record<
     wysiwyg: { icon: 'i-lucide-pilcrow', group: 'text' },
     number: { icon: 'i-lucide-hash', group: 'text' },
     select: { icon: 'i-lucide-square-chevron-down', group: 'text' },
+    toggle: { icon: 'i-lucide-toggle-right', group: 'text' },
     image: { icon: 'i-lucide-image', group: 'media' },
     link: { icon: 'i-lucide-link', group: 'media' },
     cms_menu: { icon: 'i-lucide-menu', group: 'media' },

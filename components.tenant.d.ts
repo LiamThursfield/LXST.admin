@@ -85,6 +85,7 @@ declare module 'vue' {
     TextareaContentField: typeof import('./resources/js/tenant/components/cms/fields/TextareaContentField.vue')['default']
     TextContentField: typeof import('./resources/js/tenant/components/cms/fields/TextContentField.vue')['default']
     TextLink: typeof import('./resources/js/components/TextLink.vue')['default']
+    ToggleContentField: typeof import('./resources/js/tenant/components/cms/fields/ToggleContentField.vue')['default']
     TwoFactorAuthentication: typeof import('./resources/js/components/settings/TwoFactorAuthentication.vue')['default']
     TwoFactorChallengeForm: typeof import('./resources/js/components/auth/TwoFactorChallengeForm.vue')['default']
     UAlert: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e4d1d67e65606a4d68b963fd24b23dc7/node_modules/@nuxt/ui/dist/runtime/components/Alert.vue')['default']

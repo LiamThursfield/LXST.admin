@@ -163,6 +163,8 @@ class ContentRules
                 'string',
                 Rule::in(array_column($settings->options ?? [], 'value')),
             ]],
+            // Off is a valid answer, so it's never required
+            TemplateFieldType::Toggle => [$key => ['nullable', 'boolean:strict']],
             // Sent as {json, html}; only the JSON is used, and the HTML is rebuilt from it
             TemplateFieldType::Wysiwyg => [$key => [$required, 'array', $this->richTextRule($field)]],
             // Sent as {file_id, alt}

@@ -59,6 +59,8 @@ export type TemplateFieldTypeOption = {
     value: string;
     label: string;
     settingKeys: TemplateFieldSettingKey[];
+    /** False for toggles, as off is a valid answer. */
+    canBeRequired: boolean;
     /** The template types that allow this field type. */
     templateTypes: TemplateType[];
     /** False until the type's content editor exists. */

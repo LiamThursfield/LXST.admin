@@ -3,6 +3,7 @@
 use App\Enums\Api\ApiTokenAbility;
 use App\Enums\Api\McpOutcome;
 use App\Enums\Cms\TemplateFieldType;
+use App\Mcp\Tools\Cms\ListFieldTypes;
 use App\Models\Cms\Layout;
 use App\Models\Cms\Page;
 use App\Models\Cms\Template;
@@ -103,6 +104,36 @@ test('updating a draft only changes what\'s sent, merging content field by field
             'name' => ['before' => 'Services', 'after' => 'Our services'],
             'content.heading' => ['before' => 'Old heading', 'after' => 'New heading'],
         ]);
+});
+
+test('toggles can be switched on and off, and are described in the field types', function () {
+    TemplateField::factory()->for($this->template)->toggle()->create(['slug' => 'featured', 'order' => 2]);
+
+    $created = mcpCall($this, $this->token, 'create_page', [
+        'name' => 'Web design',
+        'slug' => 'web-design',
+        'template_id' => $this->template->id,
+        'layout_id' => $this->layout->id,
+        'content' => ['heading' => 'Websites that work', 'featured' => true],
+    ]);
+    $page = Page::sole();
+
+    expect($created['isError'])->toBeFalse()
+        ->and($page->contentValues()['featured'])->toBeTrue();
+
+    $updated = mcpCall($this, $this->token, 'update_page', ['id' => $page->id, 'content' => ['featured' => false]]);
+
+    expect($updated['isError'])->toBeFalse()
+        ->and($page->fresh()->contentValues()['featured'])->toBeNull();
+
+    $invalid = mcpCall($this, $this->token, 'update_page', ['id' => $page->id, 'content' => ['featured' => 'yes']]);
+    $types = collect(mcpCall($this, $this->token, 'list_field_types')['structuredContent']['field_types']);
+
+    expect($invalid['isError'])->toBeTrue()
+        ->and($types->firstWhere('type', 'toggle'))
+        ->template_types->toBe(['page', 'layout', 'component', 'repeater'])
+        ->available->toBeTrue()
+        ->content->toBe(ListFieldTypes::CONTENT_SHAPES['toggle']);
 });
 
 test('a live page can\'t be edited without the publish ability', function () {
