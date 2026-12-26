@@ -77,6 +77,13 @@ const settingKeys = computed(() =>
     ),
 );
 
+/** Off is a valid answer for a toggle, so it isn't offered as required. */
+const canBeRequired = computed(
+    () =>
+        props.fieldTypes.find((type) => type.value === field.value.type)
+            ?.canBeRequired ?? true,
+);
+
 const typeLabel = computed(
     () =>
         props.fieldTypes.find((type) => type.value === field.value.type)
@@ -191,6 +198,7 @@ const width = computed({
         </div>
 
         <div
+            v-if="canBeRequired"
             class="border-default flex items-center justify-between gap-3 rounded-md border p-3"
         >
             <div>

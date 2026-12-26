@@ -671,6 +671,7 @@ return [
                 'wysiwyg' => 'Formatted text with headings, lists and links',
                 'number' => 'A number, with an optional minimum and maximum',
                 'select' => 'A dropdown of your own options, e.g. a button\'s style',
+                'toggle' => 'An on/off switch, e.g. to mark an item as featured',
                 'image' => 'An image from the File Manager',
                 'link' => 'A page on the site or a URL, which can open in a new tab',
                 'cms_menu' => 'One of the site\'s menus',

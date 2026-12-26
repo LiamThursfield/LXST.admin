@@ -89,6 +89,14 @@ class TemplateFieldFactory extends Factory
     }
 
     /**
+     * An on/off field
+     */
+    public function toggle(): static
+    {
+        return $this->ofType(TemplateFieldType::Toggle);
+    }
+
+    /**
      * A field that takes half the content editor's width, keeping any other settings
      */
     public function halfWidth(): static

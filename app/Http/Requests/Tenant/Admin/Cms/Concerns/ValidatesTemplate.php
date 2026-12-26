@@ -489,7 +489,7 @@ trait ValidatesTemplate
             'name' => (string) $field['name'],
             'slug' => (string) $field['slug'],
             'description' => filled($field['description'] ?? null) ? (string) $field['description'] : null,
-            'is_required' => (bool) ($field['is_required'] ?? false),
+            'is_required' => $type->canBeRequired() && ($field['is_required'] ?? false),
             'order' => $order,
             'settings' => $settings === [] ? null : TemplateFieldSettings::from($settings),
         ];

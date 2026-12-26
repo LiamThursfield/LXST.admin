@@ -84,6 +84,11 @@ class ContentPresenter
 
     protected function value(TemplateField $field, mixed $value, string $format): mixed
     {
+        // Off is never stored, and neither is anything for content saved before the field was added
+        if ($field->type === TemplateFieldType::Toggle) {
+            return $value === true;
+        }
+
         if ($value === null && $field->type !== TemplateFieldType::Select) {
             return $field->type === TemplateFieldType::Repeater ? [] : null;
         }

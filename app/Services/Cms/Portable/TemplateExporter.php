@@ -125,6 +125,7 @@ class TemplateExporter
             TemplateFieldType::Component => $reference,
             TemplateFieldType::Repeater => [...$reference, 'min_items' => $settings?->min_items, 'max_items' => $settings?->max_items],
             TemplateFieldType::CrmOrganisationUnit => ['organisation_unit_type' => $settings?->organisation_unit_type],
+            TemplateFieldType::Toggle,
             TemplateFieldType::Wysiwyg,
             TemplateFieldType::Image,
             TemplateFieldType::Link,

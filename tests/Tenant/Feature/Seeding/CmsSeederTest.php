@@ -123,6 +123,8 @@ test('the CMS seeder makes pages in every publish status, nested, with their con
         ->and($home->contentValues()['features'])->toHaveCount(3)
         // Each feature has its own photo, for the repeater rows' thumbnails
         ->and(collect($home->contentValues()['features'])->pluck('image.file_id')->filter()->unique())->toHaveCount(3)
+        // One of them is marked as featured, for toggles
+        ->and(collect($home->contentValues()['features'])->where('featured', true)->pluck('title')->all())->toBe(['Weddings'])
         ->and($home->contentValues()['body']['html'])->toContain('<p>')
         ->and(Page::query()->where('slug', 'contact')->sole()->contentValues()['contact_form'])->not->toBeNull()
         ->and($home->metadata->title)->toContain('Home');

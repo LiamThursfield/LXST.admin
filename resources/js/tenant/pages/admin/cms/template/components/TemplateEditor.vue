@@ -112,6 +112,13 @@ const nestedTemplateOptions = computed(() =>
     props.nestedTemplates.filter((item) => item.id !== template?.id),
 );
 
+function canBeRequired(type: string): boolean {
+    return (
+        props.fieldTypes.find((item) => item.value === type)?.canBeRequired ??
+        true
+    );
+}
+
 function typeLabel(type: string): string {
     return props.fieldTypes.find((item) => item.value === type)?.label ?? type;
 }
@@ -122,7 +129,7 @@ function describe(field: BuilderField): BuilderFieldRow {
         slug: field.slug,
         typeLabel: typeLabel(field.type),
         icon: templateFieldTypeIcon(field.type),
-        required: field.is_required,
+        required: field.is_required && canBeRequired(field.type),
     };
 }
 
