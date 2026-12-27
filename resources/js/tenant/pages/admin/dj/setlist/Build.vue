@@ -713,6 +713,7 @@ const breadcrumbs = computed(() => [
                     :title="label('songs.title')"
                     :description="label('songs.help')"
                     variant="subtle"
+                    :ui="{ container: 'min-w-0' }"
                 >
                     <SetlistPoolFields
                         v-model:choices="choices.pool"
