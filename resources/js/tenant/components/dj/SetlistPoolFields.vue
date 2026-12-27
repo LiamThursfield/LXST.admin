@@ -143,6 +143,37 @@ const playlistGroups = computed<GroupedItem[][]>(() =>
             </UFormField>
         </div>
 
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <UFormField
+                :label="label('fields.duration_min')"
+                :error="errorOf('duration_min')"
+            >
+                <UInputNumber
+                    v-model="choices.durationMin"
+                    :min="0"
+                    :max="600"
+                    :step="0.5"
+                    :step-snapping="false"
+                    class="w-full"
+                    :placeholder="label('any')"
+                />
+            </UFormField>
+            <UFormField
+                :label="label('fields.duration_max')"
+                :error="errorOf('duration_max')"
+            >
+                <UInputNumber
+                    v-model="choices.durationMax"
+                    :min="0"
+                    :max="600"
+                    :step="0.5"
+                    :step-snapping="false"
+                    class="w-full"
+                    :placeholder="label('any')"
+                />
+            </UFormField>
+        </div>
+
         <UFormField
             :label="label('fields.artists')"
             :help="label('artists_help')"

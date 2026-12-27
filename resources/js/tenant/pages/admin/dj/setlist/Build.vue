@@ -153,6 +153,8 @@ const payload = computed(() => ({
     energy: choices.pool.energy,
     bpm_min: choices.pool.bpmMin,
     bpm_max: choices.pool.bpmMax,
+    duration_min: choices.pool.durationMin,
+    duration_max: choices.pool.durationMax,
     playlists: choices.pool.playlists,
     artists: choices.pool.artists.map(({ id }) => id),
     exclude_gigs: choices.pool.excludedGigs,
@@ -231,6 +233,8 @@ const hasPoolError = computed(() =>
         'energy',
         'bpm_min',
         'bpm_max',
+        'duration_min',
+        'duration_max',
         'playlists',
         'artists',
         'exclude_gigs',
@@ -502,6 +506,8 @@ function connectedPrompt(): string {
         energy: [...choices.pool.energy].sort(),
         bpmMin: choices.pool.bpmMin,
         bpmMax: choices.pool.bpmMax,
+        durationMin: choices.pool.durationMin,
+        durationMax: choices.pool.durationMax,
         artists: choices.pool.artists.map((artist) => artist.label),
         playlists: playlists
             .filter(({ id }) => choices.pool.playlists.includes(id))

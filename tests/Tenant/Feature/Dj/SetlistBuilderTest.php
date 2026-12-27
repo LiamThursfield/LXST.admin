@@ -160,8 +160,10 @@ test('songs with several tags chosen match any, one of each kind, or all of them
     'all' => ['all', 1],
 ]);
 
-test('songs are narrowed down by BPM, playlist, artist and past gigs', function () {
+test('songs are narrowed down by BPM, length, playlist, artist and past gigs', function () {
     $fast = playableSongs(1, ['bpm' => 150])->sole();
+    $long = playableSongs(1, ['duration' => 390])->sole();
+    playableSongs(1, ['duration' => null]);
     $cole = CanonicalArtist::factory()->create(['name' => 'J. Cole']);
     $together = CanonicalArtist::factory()->create(['name' => 'Miguel ft. J. Cole']);
     $solo = playableSongs(1, ['canonical_artist_id' => $cole->id])->sole();
@@ -175,6 +177,7 @@ test('songs are narrowed down by BPM, playlist, artist and past gigs', function 
     $ids = fn (array $choices) => collect(buildFrom($choices)->assertOk()->json('songs'))->pluck('id')->sort()->values()->all();
 
     expect($ids(['bpm_min' => 140, 'bpm_max' => 160]))->toBe([$fast->id])
+        ->and($ids(['duration_min' => 6.5, 'duration_max' => 7]))->toBe([$long->id])
         ->and($ids(['playlists' => [$playlist->id]]))->toBe([$listed->id])
         ->and($ids(['artists' => [$cole->id]]))->toBe([$solo->id, $collaboration->id])
         ->and($ids(['artists' => [$cole->id], 'exclude_gigs' => [$gig->id]]))->toBe([$collaboration->id]);
@@ -261,6 +264,7 @@ test('a maybe that clashes isn\'t picked over songs that mix well', function () 
 test('what to build from is checked', function (array $choices, string $error) {
     buildFrom($choices)->assertJsonValidationErrors($error);
 })->with([
+    'lengths the wrong way round' => [['duration_min' => 5, 'duration_max' => 3], 'duration_max'],
     'BPMs the wrong way round' => [['bpm_min' => 130, 'bpm_max' => 120], 'bpm_max'],
     'an unknown tag' => [['tags' => [999]], 'tags.0'],
     'an unknown song' => [['must_play' => [999]], 'must_play.0'],

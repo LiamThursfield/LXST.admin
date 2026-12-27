@@ -488,6 +488,9 @@ export type SetlistPoolChoices = {
     energy: number[];
     bpmMin: number | null;
     bpmMax: number | null;
+    /** In minutes. */
+    durationMin: number | null;
+    durationMax: number | null;
     playlists: number[];
     artists: Array<{ id: number; label: string; detail: string | null }>;
     excludedGigs: number[];
