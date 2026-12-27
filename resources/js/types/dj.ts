@@ -463,6 +463,25 @@ export type TransitionData = MixData & {
     to_item_id: number;
 };
 
+/** How a set is built (see backend `SetlistBuilderType`). */
+export type SetlistBuilderType = 'automatic' | 'ai';
+
+/** Whether the DJ's own AI finds songs itself, is given some to pick from, or already has a list. */
+export type SetlistAiMode = 'connected' | 'shortlist' | 'reply';
+
+/** Which songs to pick a set from. */
+export type SetlistPoolChoices = {
+    tags: number[];
+    tagMatch: string;
+    energy: number[];
+    bpmMin: number | null;
+    bpmMax: number | null;
+    playlists: number[];
+    artists: Array<{ id: number; label: string; detail: string | null }>;
+    excludedGigs: number[];
+    preference: string;
+};
+
 /** The setlist a set is built from (see backend `SetlistBuilderController`). */
 export type BuilderSetlistData = {
     id: number;
