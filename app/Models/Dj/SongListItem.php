@@ -144,6 +144,16 @@ class SongListItem extends Model
         return $this->belongsTo(User::class, 'added_by_user_id');
     }
 
+    /**
+     * The song, or for one typed in by hand, an unsaved one with only its title and artist. Expects
+     * `song.artist` loaded.
+     */
+    public function asSong(): CanonicalTrack
+    {
+        return $this->song ?? new CanonicalTrack(['title' => $this->custom_title])
+            ->setRelation('artist', new CanonicalArtist(['name' => $this->custom_artist]));
+    }
+
     public function title(): string
     {
         return $this->song !== null ? $this->song->title : (string) $this->custom_title;

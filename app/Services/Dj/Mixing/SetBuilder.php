@@ -148,14 +148,6 @@ class SetBuilder
     protected function finished(SetBrief $brief, array $path): BuiltSet
     {
         $songs = array_map(fn (int $index) => $this->songs[$index], $path);
-        $mixes = [];
-        $shift = 0;
-
-        foreach (array_slice($songs, 1) as $index => $song) {
-            $mixes[] = $mix = $this->rater->mix($songs[$index], $song, $this->rules, $shift);
-            $shift = $mix->key_shift;
-        }
-
         $size = array_sum(array_map(fn (int $index) => $this->sizes[$index], $path));
         $wanted = $this->mustPlay($brief);
         $runs = [];
@@ -168,7 +160,7 @@ class SetBuilder
 
         return new BuiltSet(
             songs: $songs,
-            mixes: $mixes,
+            mixes: $this->rater->mixes($songs, $this->rules),
             playTimes: array_map(fn (CanonicalTrack $song) => $this->rules->playTime($song->duration), $songs),
             mustPlayIds: array_map(fn (CanonicalTrack $song) => $song->id, $wanted),
             isShort: $this->target - $size >= $this->typicalSize / 2,

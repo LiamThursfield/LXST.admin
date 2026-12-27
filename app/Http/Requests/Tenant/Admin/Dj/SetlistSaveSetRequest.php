@@ -54,6 +54,8 @@ class SetlistSaveSetRequest extends FormRequest
             // Songs on the setlist that aren't in the set, to take off it
             'remove_item_ids' => ['array', 'list'],
             'remove_item_ids.*' => ['integer'],
+            // Leaves the setlist's songs as they are, and adds these after them
+            'add_to_end' => ['boolean'],
             'mixing_rules' => ['required', 'array'],
             ...$this->mixingRuleRules('mixing_rules.'),
         ];

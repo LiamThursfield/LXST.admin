@@ -445,10 +445,26 @@ const gigItems = computed(() => [
                     </UFormField>
                 </div>
 
-                <div class="flex justify-end">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <UButton
+                        as="Link"
+                        :href="
+                            showBuilder.url({
+                                query: {
+                                    setlist: setlist.id,
+                                    type: 'song_by_song',
+                                },
+                            })
+                        "
+                        color="neutral"
+                        variant="outline"
+                        icon="i-lucide-list-plus"
+                        :label="trans('dj.setlists.builder.suggest')"
+                    />
                     <UButton
                         type="submit"
                         icon="i-lucide-plus"
+                        class="ms-auto"
                         :disabled="!canAdd"
                         :loading="addForm.processing"
                         :label="trans('dj.setlists.add')"
