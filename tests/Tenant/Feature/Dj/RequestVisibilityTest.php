@@ -97,6 +97,26 @@ test('selected library tracks and artists hide their songs and canonical artists
         ->assertSessionHasErrors('hidden');
 });
 
+test('selected songs are hidden from requests and shown again in bulk', function () {
+    $songs = CanonicalTrack::factory()->count(2)->create();
+    $other = CanonicalTrack::factory()->create();
+
+    $this->post(route('admin.dj.songs.bulk.hide'), ['song_ids' => $songs->modelKeys(), 'hidden' => true])
+        ->assertRedirect()
+        ->assertSessionHas('success', trans_choice('dj.bulk.flash.songs_hidden', 2, ['count' => 2]));
+
+    expect($songs->fresh()->every->isHiddenFromRequests())->toBeTrue()
+        ->and($other->fresh()->isHiddenFromRequests())->toBeFalse();
+
+    $this->post(route('admin.dj.songs.bulk.hide'), ['song_ids' => [$songs->first()->id], 'hidden' => false])
+        ->assertSessionHas('success', trans_choice('dj.bulk.flash.songs_shown', 1, ['count' => 1]));
+
+    expect($songs->first()->fresh()->isHiddenFromRequests())->toBeFalse()
+        ->and($songs->last()->fresh()->isHiddenFromRequests())->toBeTrue();
+
+    $this->post(route('admin.dj.songs.bulk.hide'), ['song_ids' => [0]])->assertSessionHasErrors(['song_ids.0', 'hidden']);
+});
+
 test('the library and canonical views can be filtered to what is hidden from requests', function () {
     $hiddenArtist = CanonicalArtist::factory()->create(['hidden_from_requests_at' => now()]);
     $hiddenSong = CanonicalTrack::factory()->create(['hidden_from_requests_at' => now()]);
@@ -158,6 +178,7 @@ test('hiding needs the manage library permission and the DJ module', function ()
     $this->patch(route('admin.dj.canonical-tracks.hide', $song), ['hidden' => true])->assertForbidden();
     $this->patch(route('admin.dj.libraries.hide', $library), ['hidden' => true])->assertForbidden();
     $this->post(route('admin.dj.tracks.bulk.hide'), ['track_ids' => [$track->id], 'hidden' => true])->assertForbidden();
+    $this->post(route('admin.dj.songs.bulk.hide'), ['song_ids' => [$song->id], 'hidden' => true])->assertForbidden();
 
     $this->actingAs($this->user);
     tenant()->update(['modules' => [TenantModule::Cms]]);

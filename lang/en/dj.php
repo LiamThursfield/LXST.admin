@@ -1353,8 +1353,6 @@ return [
             'bpm_min' => 'Min BPM',
             'bpm_max' => 'Max BPM',
             'duration' => 'Length (minutes)',
-            'duration_min' => 'Min length',
-            'duration_max' => 'Max length',
             'missing' => 'Show missing tracks',
             'artist' => 'Artist: :name',
             'sort' => 'Sort by',
@@ -1489,6 +1487,15 @@ return [
             'artists_hidden' => ':count artist hidden from requests, with their songs.|:count artists hidden from requests, with their songs.',
             'artists_shown' => ':count artist shown in requests again.|:count artists shown in requests again.',
         ],
+    ],
+
+    // Narrowing tracks or songs down by length
+    'length_range' => [
+        'min' => 'Min length',
+        'max' => 'Max length',
+        'unit' => 'min',
+        'min_chip' => 'Min length: :minutes min',
+        'max_chip' => 'Max length: :minutes min',
     ],
 
     'requests_visibility' => [

@@ -71,6 +71,24 @@ test('songs can be filtered by verified, shared, orphaned, key and artist', func
         ->and(listedSongs($this, ['filter' => ['artist_id' => $artist->id]]))->toBe(['Verified']);
 });
 
+test('songs can be filtered by length in minutes, leaving out those of unknown length', function () {
+    CanonicalTrack::factory()->create(['title' => 'Intro', 'duration' => 45]);
+    CanonicalTrack::factory()->create(['title' => 'Edit', 'duration' => 210]);
+    CanonicalTrack::factory()->create(['title' => 'Extended', 'duration' => 420]);
+    CanonicalTrack::factory()->create(['title' => 'Unknown', 'duration' => null]);
+
+    expect(listedSongs($this, ['filter' => ['duration_min' => '3.5']]))->toBe(['Edit', 'Extended'])
+        ->and(listedSongs($this, ['filter' => ['duration_max' => '3.5']]))->toBe(['Edit', 'Intro'])
+        ->and(listedSongs($this, ['filter' => ['duration_min' => '1', 'duration_max' => '5']]))->toBe(['Edit']);
+});
+
+test('the song length filter is validated', function (array $filter, string $error) {
+    $this->get(route('admin.dj.songs.index', ['filter' => $filter]))->assertSessionHasErrors($error);
+})->with([
+    'a range the wrong way round' => [['duration_min' => 5, 'duration_max' => 3], 'filter.duration_max'],
+    'a negative length' => [['duration_min' => -1], 'filter.duration_min'],
+]);
+
 test('a song shows its library tracks, combined play history and merge history', function () {
     $song = CanonicalTrack::factory()->create(['title' => 'Glue']);
     $home = LibraryTrack::factory()->for(Library::factory()->create(['name' => 'Home']))->create(['canonical_track_id' => $song->id]);
