@@ -7,10 +7,11 @@ use App\Models\Dj\Library;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
+use Illuminate\Database\Eloquent\Collection;
 use XMLWriter;
 
 /**
- * A setlist as a playlist in Rekordbox's XML, to import into the library its tracks came from.
+ * A setlist or any other songs as a playlist in Rekordbox's XML, to import into the library their tracks came from.
  * Rekordbox finds each track in its collection by location, so streamed tracks work as well as files.
  */
 class RekordboxPlaylist
@@ -55,6 +56,58 @@ class RekordboxPlaylist
     public function tracks(SongList $setlist, Library $library): array
     {
         return array_values(array_filter(array_column($this->songs($setlist, $library), 1)));
+    }
+
+    /**
+     * What a playlist of songs would have for each library that has any of them, the one with the most
+     * first. Unlike a setlist's, it has every copy of each song.
+     *
+     * @param  list<int>  $songIds
+     * @return list<array{library_id: int, library: string, songs_count: int, tracks_count: int, left_out_count: int}>
+     */
+    public function songSummaries(array $songIds): array
+    {
+        return array_values(LibraryTrack::query()
+            ->present()
+            ->whereIntegerInRaw('canonical_track_id', $songIds)
+            ->with('library')
+            ->get(['id', 'library_id', 'canonical_track_id', 'service', 'location'])
+            ->filter(fn (LibraryTrack $track) => $track->fitsRekordboxPlaylist())
+            ->groupBy('library_id')
+            ->map(function (Collection $tracks) use ($songIds): array {
+                $library = $tracks->firstOrFail()->library;
+                $songsCount = $tracks->unique('canonical_track_id')->count();
+
+                return [
+                    'library_id' => $library->id,
+                    'library' => $library->name,
+                    'songs_count' => $songsCount,
+                    'tracks_count' => $tracks->count(),
+                    'left_out_count' => count($songIds) - $songsCount,
+                ];
+            })
+            ->sortBy([['songs_count', 'desc'], ['library_id', 'asc']])
+            ->all());
+    }
+
+    /**
+     * Every copy of the songs in the library, in the songs' order, each song's most played first
+     *
+     * @param  list<int>  $songIds
+     * @return list<LibraryTrack>
+     */
+    public function songTracks(array $songIds, Library $library): array
+    {
+        $copies = $library->tracks()
+            ->present()
+            ->whereIntegerInRaw('canonical_track_id', $songIds)
+            ->with('artist')
+            ->get()
+            ->groupBy('canonical_track_id');
+
+        return array_values(collect($songIds)
+            ->flatMap(fn (int $songId) => $this->copies->sorted($copies->get($songId) ?? []))
+            ->all());
     }
 
     /**

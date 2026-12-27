@@ -25,6 +25,26 @@ class SongIndexQuery
      */
     public function handle(SongIndexRequest $request): LengthAwarePaginator
     {
+        return $this->filtered($request)
+            ->paginate($request->integer('per_page', 50))
+            ->appends($request->query());
+    }
+
+    /**
+     * Every song the filters match, not just a page of them, in the list's order
+     *
+     * @return list<int>
+     */
+    public function ids(SongIndexRequest $request): array
+    {
+        return array_values($this->filtered($request)->toBase()->pluck('id')->map(intval(...))->all());
+    }
+
+    /**
+     * @return QueryBuilder<CanonicalTrack>
+     */
+    protected function filtered(SongIndexRequest $request): QueryBuilder
+    {
         $query = CanonicalTrack::query()
             ->with(['artist', 'tagAssignments.tag'])
             ->withCount([
@@ -105,9 +125,7 @@ class SongIndexQuery
                         $descending ? 'desc' : 'asc',
                     );
                 }),
-            )
-            ->paginate($request->integer('per_page', 50))
-            ->appends($request->query());
+            );
     }
 
     /**
