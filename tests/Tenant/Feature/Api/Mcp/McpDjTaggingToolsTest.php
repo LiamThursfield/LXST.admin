@@ -245,8 +245,8 @@ test('songs to tag are validated', function (Closure $songs) {
 ]);
 
 test('song search gives each song\'s sound and tags, and filters by them', function () {
-    $slow = ($this->song)(['title' => 'Slow', 'bpm' => 90, 'key' => '8A']);
-    $fast = ($this->song)(['title' => 'Fast', 'bpm' => 128, 'key' => '9A']);
+    $slow = ($this->song)(['title' => 'Slow', 'duration' => 150, 'bpm' => 90, 'key' => '8A']);
+    $fast = ($this->song)(['title' => 'Fast', 'duration' => 360, 'bpm' => 128, 'key' => '9A']);
     foreach ([[$slow, 'R&B', '2'], [$fast, 'House', '4']] as [$song, $genre, $energy]) {
         $this->tagger->add($song, ($this->tag)($genre), SongTagSource::Ai);
         $this->tagger->add($song, ($this->tag)($energy, SongTagCategory::Energy), SongTagSource::Ai);
@@ -262,6 +262,9 @@ test('song search gives each song\'s sound and tags, and filters by them', funct
         ->and($titles(['energy' => [1, 2]]))->toBe(['Slow'])
         ->and($titles(['bpm_min' => 100]))->toBe(['Fast'])
         ->and($titles(['bpm_max' => 100]))->toBe(['Slow'])
+        ->and($song['duration'])->toBe('2:30')
+        ->and($titles(['duration_min' => 2.5, 'duration_max' => 5]))->toBe(['Slow'])
+        ->and($titles(['duration_min' => 5]))->toBe(['Fast'])
         ->and($titles(['keys' => ['9A', '10A']]))->toBe(['Fast'])
         ->and($titles(['search' => 'fast', 'bpm_min' => 100]))->toBe(['Fast'])
         ->and($titles(['search' => 'fast', 'bpm_max' => 100]))->toBe([])

@@ -28,7 +28,7 @@ class SearchSongs extends McpTool
 
     protected string $name = 'search_songs';
 
-    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, BPM, key, energy or tags, best matches first (in title order without a search), e.g. to find duplicates the suggestions missed or songs that suit a gig. Filters combine. Each has how many times it\'s been played, and its copies when it has several, e.g. an intro edit as a file and the original on TIDAL. Use get_song for all of a song\'s library tracks.';
+    protected string $description = 'Songs (each counted once across the DJ\'s libraries) by title or artist name, BPM, length, key, energy or tags, best matches first (in title order without a search), e.g. to find duplicates the suggestions missed or songs that suit a gig. Filters combine. Each has how many times it\'s been played, and its copies when it has several, e.g. an intro edit as a file and the original on TIDAL. Use get_song for all of a song\'s library tracks.';
 
     public function schema(JsonSchema $schema): array
     {
@@ -39,6 +39,8 @@ class SearchSongs extends McpTool
             'energy' => $schema->array()->items($schema->integer()->min(1)->max(5))->description('Energy levels, from 1 (background) to 5 (peak): songs at any of them'),
             'bpm_min' => $schema->number(),
             'bpm_max' => $schema->number(),
+            'duration_min' => $schema->number()->description('Only songs at least this many minutes long, e.g. 2.5'),
+            'duration_max' => $schema->number()->description('Only songs at most this many minutes long'),
             'keys' => $schema->array()->items($schema->string()->enum(MusicalKey::class))->description('Camelot codes: songs in any of them'),
             'verified' => $schema->boolean()->description('Only songs a person has checked (true), or only those they haven\'t (false)'),
             'limit' => $schema->integer()->min(1)->max(200)->default(50),
@@ -61,6 +63,8 @@ class SearchSongs extends McpTool
             'energy.*' => ['integer', 'between:1,5'],
             'bpm_min' => ['nullable', 'numeric', 'min:0'],
             'bpm_max' => ['nullable', 'numeric', 'min:0'],
+            'duration_min' => ['nullable', 'numeric', 'min:0'],
+            'duration_max' => ['nullable', 'numeric', 'min:0'],
             'keys' => ['nullable', 'array', 'list'],
             'keys.*' => [Rule::enum(MusicalKey::class)],
             'verified' => ['nullable', 'boolean'],
@@ -76,6 +80,10 @@ class SearchSongs extends McpTool
             ->when(isset($validated['verified']), fn (Builder $query) => $validated['verified'] ? $query->whereNotNull('verified_at') : $query->whereNull('verified_at'))
             ->when(isset($validated['bpm_min']), fn (Builder $query) => $query->where('bpm', '>=', (float) $validated['bpm_min']))
             ->when(isset($validated['bpm_max']), fn (Builder $query) => $query->where('bpm', '<=', (float) $validated['bpm_max']))
+            ->lengthBetween(
+                isset($validated['duration_min']) ? (float) $validated['duration_min'] : null,
+                isset($validated['duration_max']) ? (float) $validated['duration_max'] : null,
+            )
             ->when(($validated['keys'] ?? []) !== [], fn (Builder $query) => $query->whereIn('key', $validated['keys']))
             ->when(($validated['energy'] ?? []) !== [], fn (Builder $query) => $query->atEnergy(array_values(array_map(intval(...), $validated['energy']))))
             ->when($tagIds !== [], function (Builder $query) use ($tagIds): void {
@@ -93,6 +101,7 @@ class SearchSongs extends McpTool
             'songs' => $songs->map(fn (CanonicalTrack $song) => [
                 ...$this->songSummary($song),
                 ...$this->songSound($song),
+                'duration' => $song->formattedDuration(),
                 'play_count' => $copies->plays($song->libraryTracks),
                 'copies' => $copies->choices($song->libraryTracks),
             ])->values()->all(),

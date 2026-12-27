@@ -90,6 +90,8 @@ export function useLiveSuggestions(
             energy: pool.energy,
             bpm_min: pool.bpmMin,
             bpm_max: pool.bpmMax,
+            duration_min: pool.durationMin,
+            duration_max: pool.durationMax,
             playlists: pool.playlists,
             artists: pool.artists.map(({ id }) => id),
             exclude_gigs: pool.excludedGigs,

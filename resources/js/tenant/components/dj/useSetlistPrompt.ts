@@ -16,6 +16,9 @@ export type SetlistPromptChoices = {
     energy: number[];
     bpmMin: number | null;
     bpmMax: number | null;
+    /** In minutes. */
+    durationMin: number | null;
+    durationMax: number | null;
     artists: string[];
     playlists: string[];
     excludedGigs: Array<{ id: number; name: string }>;
@@ -39,18 +42,19 @@ export function useSetlistPrompt() {
             ? line('song', { title: label, artist: detail, id })
             : line('song_no_artist', { title: label, id });
 
-    function bpmRange(min: number | null, max: number | null): string {
+    function range(min: number | null, max: number | null): string {
         if (min !== null && max !== null) {
             return `${min}–${max}`;
         }
 
         return min !== null
-            ? line('bpm_min', { min })
-            : line('bpm_max', { max: max ?? 0 });
+            ? line('range_min', { min })
+            : line('range_max', { max: max ?? 0 });
     }
 
     return (choices: SetlistPromptChoices): string => {
         const { setlist, gig, minutes, songCount, bpmMin, bpmMax } = choices;
+        const { durationMin, durationMax } = choices;
         const details = [
             choices.brief.trim() &&
                 line('brief', { brief: choices.brief.trim() }),
@@ -72,7 +76,9 @@ export function useSetlistPrompt() {
             choices.energy.length &&
                 line('energy', { levels: choices.energy.join(', ') }),
             (bpmMin !== null || bpmMax !== null) &&
-                line('bpm', { range: bpmRange(bpmMin, bpmMax) }),
+                line('bpm', { range: range(bpmMin, bpmMax) }),
+            (durationMin !== null || durationMax !== null) &&
+                line('duration', { range: range(durationMin, durationMax) }),
             choices.artists.length &&
                 line('artists', { artists: choices.artists.join('; ') }),
             choices.playlists.length &&

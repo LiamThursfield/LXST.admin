@@ -165,6 +165,7 @@ class SongPicker
             ->when($pool->energy !== [], fn (Builder $query) => $query->atEnergy($pool->energy))
             ->when($pool->bpmMin !== null, fn (Builder $query) => $query->where('bpm', '>=', $pool->bpmMin))
             ->when($pool->bpmMax !== null, fn (Builder $query) => $query->where('bpm', '<=', $pool->bpmMax))
+            ->lengthBetween($pool->minMinutes, $pool->maxMinutes)
             ->when($pool->playlistIds !== [], fn (Builder $query) => $query->where(function (Builder $query) use ($pool): void {
                 foreach ($pool->playlistIds as $playlistId) {
                     $query->orWhere(fn (Builder $query) => $query->inPlaylist($playlistId));

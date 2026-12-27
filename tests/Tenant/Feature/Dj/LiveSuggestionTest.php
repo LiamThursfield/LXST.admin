@@ -216,7 +216,9 @@ test('the options narrow down what\'s suggested', function () {
     $lastWeek = Gig::factory()->create();
     played($elsewhere, 10000, HistorySession::factory()->create(['gig_id' => $lastWeek->id]));
     liveSongs(3);
+    $long = liveSong('Extended', ['duration' => 420]);
 
+    expect(whatNext(['duration_min' => 5])->assertOk()->json('suggestions.*.id'))->toBe([$long->id]);
     expect(whatNext(['bpm_min' => 122, 'exclude_gigs' => [$lastWeek->id]])->assertOk()->json('suggestions.*.id'))->toBe([$fast->id])
         ->and(whatNext(['bpm_min' => 122, 'mixing_rules' => [...(new MixingRules)->toArray(), 'max_bpm_change' => 1]])->json('mixing_count'))->toBe(0);
 });

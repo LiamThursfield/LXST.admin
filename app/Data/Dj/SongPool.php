@@ -14,6 +14,8 @@ readonly class SongPool
     /**
      * @param  list<int>  $tagIds
      * @param  list<int>  $energy  Songs at any of the levels
+     * @param  float|null  $minMinutes  Only songs at least this long
+     * @param  float|null  $maxMinutes  Only songs at most this long
      * @param  list<int>  $playlistIds  Songs in any of the playlists
      * @param  list<int>  $artistIds  Songs by any of the artists, on their own or with others
      * @param  list<int>  $excludedIds  Songs never to pick
@@ -25,6 +27,8 @@ readonly class SongPool
         public array $energy = [],
         public ?float $bpmMin = null,
         public ?float $bpmMax = null,
+        public ?float $minMinutes = null,
+        public ?float $maxMinutes = null,
         public array $playlistIds = [],
         public array $artistIds = [],
         public array $excludedIds = [],
