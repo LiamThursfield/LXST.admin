@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\Authorisation\Enums\Role;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -84,4 +85,19 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('admin.settings.profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('the only super admin cannot delete their account', function () {
+    $user = User::factory()->create();
+    $user->assignRole(Role::SuperAdmin->value);
+    $deleteAccount = fn () => $this->actingAs($user)->delete(route('admin.settings.profile.destroy'), ['password' => 'password']);
+
+    $deleteAccount()->assertSessionHasErrors(['password' => 'There has to be at least one Super Admin. Make someone else one first.']);
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh())->not->toBeNull();
+
+    User::factory()->create()->assignRole(Role::SuperAdmin->value);
+
+    $deleteAccount()->assertSessionHasNoErrors();
+    expect($user->fresh())->toBeNull();
 });
