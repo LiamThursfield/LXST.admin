@@ -8,16 +8,11 @@ use App\Data\Dj\SongPool;
 use App\Enums\Dj\ReplyOrder;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
-use App\Enums\Dj\SongPreference;
-use App\Enums\Dj\TagMatch;
 use App\Http\Requests\Tenant\Admin\Dj\Concerns\ValidatesMixingRules;
-use App\Models\Dj\CanonicalArtist;
+use App\Http\Requests\Tenant\Admin\Dj\Concerns\ValidatesSongPool;
 use App\Models\Dj\CanonicalTrack;
-use App\Models\Dj\Gig;
-use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
-use App\Models\Dj\SongTag;
 use App\Services\Dj\Mixing\SongPicker;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,6 +26,7 @@ use Illuminate\Validation\Validator;
 class SetlistBuildRequest extends FormRequest
 {
     use ValidatesMixingRules;
+    use ValidatesSongPool;
 
     protected ?SongList $setlist = null;
 
@@ -57,20 +53,7 @@ class SetlistBuildRequest extends FormRequest
         return [
             // The setlist it's built from, if any
             'setlist_id' => ['nullable', 'integer', Rule::exists(SongList::class, 'id')->where('kind', SongListKind::Setlist)],
-            'tags' => ['array', 'list', 'max:30'],
-            'tags.*' => ['integer', Rule::exists(SongTag::class, 'id')],
-            'tag_match' => ['required', Rule::enum(TagMatch::class)],
-            'energy' => ['array', 'list'],
-            'energy.*' => ['integer', 'between:1,5'],
-            'bpm_min' => ['nullable', 'numeric', 'between:1,999'],
-            'bpm_max' => ['nullable', 'numeric', 'between:1,999', Rule::when($this->filled('bpm_min'), 'gte:bpm_min')],
-            'playlists' => ['array', 'list', 'max:20'],
-            'playlists.*' => ['integer', Rule::exists(LibraryPlaylist::class, 'id')],
-            'artists' => ['array', 'list', 'max:20'],
-            'artists.*' => ['integer', Rule::exists(CanonicalArtist::class, 'id')],
-            'exclude_gigs' => ['array', 'list', 'max:20'],
-            'exclude_gigs.*' => ['integer', Rule::exists(Gig::class, 'id')],
-            'preference' => ['required', Rule::enum(SongPreference::class)],
+            ...$this->songPoolRules(),
             'must_play' => ['array', 'list', 'max:'.SetBrief::MAX_SONGS],
             'must_play.*' => ['integer', $songExists],
             // Songs to hold on to from the last set built
@@ -125,9 +108,10 @@ class SetlistBuildRequest extends FormRequest
      */
     public function attributes(): array
     {
-        $fields = ['tags', 'tag_match', 'energy', 'bpm_min', 'bpm_max', 'playlists', 'artists', 'exclude_gigs', 'preference', 'must_play', 'start_song_id', 'end_song_id', 'minutes', 'song_count', 'max_artist_run', 'reply'];
+        $fields = ['must_play', 'start_song_id', 'end_song_id', 'minutes', 'song_count', 'max_artist_run', 'reply'];
 
         return [
+            ...$this->songPoolAttributes(),
             ...array_combine($fields, array_map(fn (string $field) => __("dj.setlists.builder.fields.{$field}"), $fields)),
             ...$this->mixingRuleAttributes('mixing_rules.'),
         ];
@@ -140,17 +124,7 @@ class SetlistBuildRequest extends FormRequest
 
     public function pool(SongPicker $picker): SongPool
     {
-        return new SongPool(
-            tagIds: $this->ids('tags'),
-            tagMatch: TagMatch::from((string) $this->validated('tag_match')),
-            energy: $this->ids('energy'),
-            bpmMin: $this->validated('bpm_min') === null ? null : (float) $this->validated('bpm_min'),
-            bpmMax: $this->validated('bpm_max') === null ? null : (float) $this->validated('bpm_max'),
-            playlistIds: $this->ids('playlists'),
-            artistIds: $this->ids('artists'),
-            excludedIds: $this->excludedIds($picker),
-            preference: SongPreference::from((string) $this->validated('preference')),
-        );
+        return $this->songPool($this->excludedIds($picker));
     }
 
     /**
@@ -276,13 +250,5 @@ class SetlistBuildRequest extends FormRequest
         $id = $this->integer('setlist_id');
 
         return $id === 0 ? null : $this->setlist ??= SongList::query()->setlists()->with('items')->find($id);
-    }
-
-    /**
-     * @return list<int>
-     */
-    protected function ids(string $field): array
-    {
-        return array_values(array_map(intval(...), (array) $this->input($field, [])));
     }
 }

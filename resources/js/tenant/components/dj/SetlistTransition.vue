@@ -9,6 +9,8 @@ const props = defineProps<{
     transition: MixData;
     /** Whether the setlist's mixing rules look at keys. */
     ratesKeys: boolean;
+    /** Bigger text, for booth mode. */
+    large?: boolean;
 }>();
 
 const { trans, transChoice } = useTrans();
@@ -64,10 +66,14 @@ const key = computed(() => {
             class="text-dimmed size-4 shrink-0"
             aria-hidden="true"
         />
-        <UBadge :color="colors[transition.rating]" variant="subtle" size="sm">
+        <UBadge
+            :color="colors[transition.rating]"
+            variant="subtle"
+            :size="large ? 'lg' : 'sm'"
+        >
             {{ trans(`enums.transition_rating.${transition.rating}`) }}
         </UBadge>
-        <span class="text-muted text-xs">
+        <span class="text-muted" :class="large ? 'text-base' : 'text-xs'">
             {{ [bpm, tempo, key].filter(Boolean).join(' · ') }}
         </span>
     </div>

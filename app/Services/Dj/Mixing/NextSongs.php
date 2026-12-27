@@ -6,7 +6,6 @@ use App\Data\Dj\Mix;
 use App\Data\Dj\MixingRules;
 use App\Data\Dj\NextSongSuggestions;
 use App\Data\Dj\SongPool;
-use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\TransitionRating;
 use App\Models\Dj\CanonicalTrack;
 use App\Services\Dj\Matching\ArtistCredits;
@@ -35,8 +34,9 @@ class NextSongs
      * @param  list<CanonicalTrack>  $played  In order, ending with the one to mix out of. Never suggested again. Songs that aren't in the library are models that aren't saved.
      * @param  int|null  $maxArtistRun  The most songs in a row by the same artist, or null for no limit
      * @param  list<int>  $seenIds  Songs already suggested, oldest first. They only come back once the others that mix as well run out.
+     * @param  list<int>  $wantedIds  Songs to suggest before any others, e.g. those asked for, as long as they mix well
      */
-    public function suggest(array $played, SongPool $pool, MixingRules $rules, ?int $maxArtistRun, int $count, array $seenIds = []): NextSongSuggestions
+    public function suggest(array $played, SongPool $pool, MixingRules $rules, ?int $maxArtistRun, int $count, array $seenIds = [], array $wantedIds = []): NextSongSuggestions
     {
         $last = $played === [] ? null : $played[count($played) - 1];
         $mixes = $this->rater->mixes($played, $rules);
@@ -53,14 +53,24 @@ class NextSongs
             $byRating[($mix === null ? $this->ratingFirst($song, $rules) : $mix->rating)->value][] = [$song, $mix];
         }
 
-        $suggestions = [];
+        $first = [];
+        $rest = [];
+        $newlyWanted = array_flip(array_diff($wantedIds, $seenIds));
 
         // A clash is only ever for when there's nothing else
         foreach ([TransitionRating::Good, TransitionRating::Ok, TransitionRating::Unknown, TransitionRating::Clash] as $rating) {
-            $suggestions = [...$suggestions, ...$this->mixedUp($byRating[$rating->value] ?? [], $seenIds)];
+            $mixesWell = $rating === TransitionRating::Good || $rating === TransitionRating::Ok;
+
+            foreach ($this->mixedUp($byRating[$rating->value] ?? [], $seenIds) as $option) {
+                if ($mixesWell && isset($newlyWanted[$option[0]->id])) {
+                    $first[] = $option;
+                } else {
+                    $rest[] = $option;
+                }
+            }
         }
 
-        $suggestions = array_slice($suggestions, 0, $count);
+        $suggestions = array_slice([...$first, ...$rest], 0, $count);
 
         return new NextSongSuggestions(
             songs: array_column($suggestions, 0),
@@ -103,9 +113,7 @@ class NextSongs
      */
     protected function ratingFirst(CanonicalTrack $song, MixingRules $rules): TransitionRating
     {
-        $isKnown = $this->rater->bpm($song) !== null && ($song->key !== null || $rules->key_rule === KeyRule::Off);
-
-        return $isKnown ? TransitionRating::Good : TransitionRating::Unknown;
+        return $this->rater->isKnown($song, $rules) ? TransitionRating::Good : TransitionRating::Unknown;
     }
 
     /**

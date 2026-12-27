@@ -64,6 +64,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\LibraryImportController;
 use App\Http\Controllers\Tenant\Admin\Dj\LibraryTrackBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\LibraryTrackController;
 use App\Http\Controllers\Tenant\Admin\Dj\LibraryTrackSplitController;
+use App\Http\Controllers\Tenant\Admin\Dj\LiveSuggestionController;
 use App\Http\Controllers\Tenant\Admin\Dj\MatchDismissalController;
 use App\Http\Controllers\Tenant\Admin\Dj\MatchingController;
 use App\Http\Controllers\Tenant\Admin\Dj\PlaylistTagController;
@@ -250,6 +251,8 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     Route::get('requests/booth', [RequestQueueController::class, 'booth'])->name('requests.booth');
     Route::patch('requests/{item}/status', [RequestQueueController::class, 'updateStatus'])->name('requests.status');
     Route::patch('gigs/{gig}/requests-mode', [RequestQueueController::class, 'updateMode'])->name('gigs.requests-mode');
+    // What to play next during a gig. A POST for its long list of options: nothing changes.
+    Route::post('gigs/{gig}/next-songs', LiveSuggestionController::class)->name('gigs.next-songs')->withoutMiddleware('content.changed:dj');
     Route::get('history', [HistoryController::class, 'index'])->name('history.index');
     Route::get('annual-drop', [AnnualDropController::class, 'index'])->name('annual-drop');
     Route::post('history/bulk/link', [HistoryBulkController::class, 'link'])->name('history.bulk.link');

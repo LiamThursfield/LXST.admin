@@ -3,17 +3,26 @@
 namespace App\Http\Controllers\Tenant\Admin\Dj;
 
 use App\Data\Dj\GigRequestSettings;
+use App\Data\Dj\SetBrief;
+use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\RequestsMode;
 use App\Enums\Dj\RequestStatus;
+use App\Enums\Dj\SongPreference;
+use App\Enums\Dj\TagMatch;
 use App\Http\Controllers\Controller;
 use App\Http\Queries\Tenant\Admin\Dj\RequestQueueQuery;
 use App\Http\Requests\Tenant\Admin\Dj\RequestsModeUpdateRequest;
 use App\Http\Requests\Tenant\Admin\Dj\RequestStatusUpdateRequest;
 use App\Http\Resources\Tenant\Admin\Dj\RequestQueueItemResource;
+use App\Http\Resources\Tenant\Admin\Dj\SongResource;
+use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
 use App\Models\Dj\SongListItem;
 use App\Models\Settings\DjSettings;
 use App\Services\Dj\CurrentGig;
+use App\Services\Dj\Mixing\NextSongs;
+use App\Services\Dj\NowPlaying\LiveSet;
+use App\Services\Dj\SongFilterOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -33,15 +42,53 @@ class RequestQueueController extends Controller
 
     public function index(Request $request): Response
     {
-        return $this->render('admin/dj/requests/Index', $request);
+        return $this->render('admin/dj/requests/Index', $request, $this->gig($request));
     }
 
     /**
      * Big text and buttons, without the sidebar, to leave open in the booth
      */
-    public function booth(Request $request): Response
+    public function booth(Request $request, LiveSet $set, SongFilterOptions $options): Response
     {
-        return $this->render('admin/dj/requests/Booth', $request);
+        $gig = $this->gig($request);
+
+        // Suggestions show the library's songs, so they're only for those who can see it
+        if ($gig === null || Gate::denies('viewAny', CanonicalTrack::class)) {
+            return $this->render('admin/dj/requests/Booth', $request, $gig, ['playing' => null, 'suggestionOptions' => null]);
+        }
+
+        return $this->render('admin/dj/requests/Booth', $request, $gig, [
+            'playing' => fn () => $this->playing($set, $gig),
+            // Only needed once: the page asks for everything else again every few seconds
+            'suggestionOptions' => fn () => [
+                'mixing_rules' => $set->mixingRules($gig),
+                'key_rules' => KeyRule::asSelectItems(),
+                'preferences' => SongPreference::asSelectItems(),
+                'tag_matches' => TagMatch::asSelectItems(),
+                'tag_categories' => $options->tags(),
+                'playlist_libraries' => $options->playlists(),
+                'max_artist_run' => SetBrief::ARTIST_RUN,
+                'suggestions' => NextSongs::DEFAULT_COUNT,
+                'suggestion_counts' => NextSongs::COUNTS,
+            ],
+        ]);
+    }
+
+    /**
+     * The latest song reported, which might have finished
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function playing(LiveSet $set, Gig $gig): ?array
+    {
+        $play = $set->latest($gig);
+
+        return $play === null ? null : [
+            'play_id' => $play->id,
+            ...SongResource::inSet($set->song($play)),
+            'played_at' => $play->played_at?->toIso8601String(),
+            'is_on_now' => $play->played_at?->addMinutes((int) config('dj.now_playing.current_minutes'))->isFuture() ?? false,
+        ];
     }
 
     /**
@@ -75,16 +122,26 @@ class RequestQueueController extends Controller
         return redirect()->back()->with('success', __($gig->requestsOpenAt(now()) ? 'dj.queue.flash.opened' : 'dj.queue.flash.closed'));
     }
 
-    protected function render(string $component, Request $request): Response
+    /**
+     * The gig asked for, or the current one
+     */
+    protected function gig(Request $request): ?Gig
     {
-        $settings = $this->settings;
         Gate::authorize('viewRequests', SongListItem::class);
 
         $validated = $request->validate(['gig' => ['nullable', 'integer']]);
-        $gig = isset($validated['gig'])
+
+        return isset($validated['gig'])
             ? Gig::query()->whereKey((int) $validated['gig'])->firstOrFail()
             : $this->currentGig->resolve();
+    }
 
+    /**
+     * @param  array<string, mixed>  $props  Only for this page
+     */
+    protected function render(string $component, Request $request, ?Gig $gig, array $props = []): Response
+    {
+        $settings = $this->settings;
         $queue = $gig === null ? null : $this->query->handle($gig);
 
         return Inertia::render($component, [
@@ -106,6 +163,7 @@ class RequestQueueController extends Controller
             ),
             'gigs' => Gig::selectItems(),
             'modes' => [RequestsMode::Open->toSelectItem(), RequestsMode::Closed->toSelectItem()],
+            ...$props,
         ]);
     }
 }

@@ -106,8 +106,22 @@ class SongPicker
      */
     public function planned(SongList $setlist): array
     {
-        return $this->songsMeant($setlist->items->filter(fn (SongListItem $item) => $item->type !== SetlistSongType::DoNotPlay
-            && ($item->canonical_track_id !== null || trim((string) $item->custom_title) !== '')));
+        return $this->songsMeant($setlist->items->filter(fn (SongListItem $item) => $item->type !== SetlistSongType::DoNotPlay && $this->isOneSong($item)));
+    }
+
+    /**
+     * Those that are on it as this type, e.g. its must plays. Expects `items` loaded.
+     *
+     * @return list<int>
+     */
+    public function plannedAs(SongList $setlist, SetlistSongType $type): array
+    {
+        return $this->songsMeant($setlist->items->filter(fn (SongListItem $item) => $item->type === $type && $this->isOneSong($item)));
+    }
+
+    protected function isOneSong(SongListItem $item): bool
+    {
+        return $item->canonical_track_id !== null || trim((string) $item->custom_title) !== '';
     }
 
     /**
