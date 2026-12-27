@@ -50,7 +50,6 @@ declare module 'vue' {
     ListFilterToggle: typeof import('./resources/js/components/ListFilterToggle.vue')['default']
     ListLayout: typeof import('./resources/js/components/ListLayout.vue')['default']
     ListRecordLink: typeof import('./resources/js/components/ListRecordLink.vue')['default']
-    LiveSuggestionOptionsPanel: typeof import('./resources/js/tenant/components/dj/LiveSuggestionOptionsPanel.vue')['default']
     LiveSuggestionRow: typeof import('./resources/js/tenant/components/dj/LiveSuggestionRow.vue')['default']
     LiveSuggestions: typeof import('./resources/js/tenant/components/dj/LiveSuggestions.vue')['default']
     MenuContentField: typeof import('./resources/js/tenant/components/cms/fields/MenuContentField.vue')['default']

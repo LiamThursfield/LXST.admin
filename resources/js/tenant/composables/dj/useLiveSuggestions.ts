@@ -9,28 +9,24 @@ import type {
     LiveSuggestionsData,
     MixingRulesData,
     PlayingSongData,
-    SetlistPoolChoices,
 } from '@/types';
 
 /** The most suggestions remembered, so shuffling doesn't bring them straight back. */
 const MOST_SEEN = 1000;
 
 /** The options as a gig starts: the whole library, and its setlist's mixing rules. */
-export function startingOptions(
+const startingOptions = (
     setup: LiveSuggestionSetup,
-): LiveSuggestionOptions {
-    return {
-        mode: 'quick',
-        pool: wholeLibrary(),
-        maxArtistRun: setup.max_artist_run,
-        suggestions: setup.suggestions,
-        mixingRules: null,
-    };
-}
+): LiveSuggestionOptions => ({
+    pool: wholeLibrary(),
+    maxArtistRun: setup.max_artist_run,
+    suggestions: setup.suggestions,
+    mixingRules: null,
+});
 
 /**
  * What to play next during a gig. It follows what's playing, or a song chosen instead until the next
- * one plays. The options are remembered on this device for the gig.
+ * one plays. It suggests again as the options change, and remembers them on this device for the gig.
  */
 export function useLiveSuggestions(
     gigId: number,
@@ -46,12 +42,25 @@ export function useLiveSuggestions(
     } | null>('dj.live-suggestions', null, {
         serializer: { read: JSON.parse, write: JSON.stringify },
     });
-    const options = computed(() =>
-        stored.value?.gigId === gigId
-            ? stored.value.options
-            : startingOptions(setup()),
-    );
 
+    /** Those remembered, with any added since filled in. */
+    function firstOptions(): LiveSuggestionOptions {
+        const starting = startingOptions(setup());
+
+        if (stored.value?.gigId !== gigId) {
+            return starting;
+        }
+
+        const remembered = JSON.parse(JSON.stringify(stored.value.options));
+
+        return {
+            ...starting,
+            ...remembered,
+            pool: { ...starting.pool, ...remembered.pool },
+        };
+    }
+
+    const options = ref(firstOptions());
     const answer = ref<LiveSuggestionsData | null>(null);
     const chosen = ref<PickedRecord | null>(null);
     const mixingRules = ref<MixingRulesData>(setup().mixing_rules);
@@ -60,54 +69,53 @@ export function useLiveSuggestions(
     const hasFailed = ref(false);
 
     let seen: number[] = [];
-    let seenAfter = '';
+    let seenFor = '';
+    /** What to load once the suggestions being loaded are in. */
+    let next: { after: PickedRecord | null } | null = null;
     /** Something else started playing while suggestions were loading. */
-    let loadAfter = false;
+    let hasMovedOn = false;
 
-    /** What the options come to: the ones only in the full list don't count in quick mode. */
-    function payload(from: LiveSuggestionOptions) {
-        const pool: SetlistPoolChoices = from.pool;
-        const isFull = from.mode === 'full';
-        const maxArtistRun = isFull
-            ? from.maxArtistRun
-            : setup().max_artist_run;
+    const payload = computed(() => {
+        const { pool, maxArtistRun, suggestions, mixingRules } = options.value;
+        const search = pool.search.trim();
+        // Looking for an artist's songs lifts the usual limit on them, as choosing the artist does
+        const isLimited =
+            maxArtistRun !== NO_LIMIT &&
+            !(search && maxArtistRun === setup().max_artist_run);
 
         return {
+            search,
             tags: pool.tags,
             tag_match: pool.tagMatch,
             energy: pool.energy,
             bpm_min: pool.bpmMin,
             bpm_max: pool.bpmMax,
-            playlists: isFull ? pool.playlists : [],
-            artists: isFull ? pool.artists.map(({ id }) => id) : [],
-            exclude_gigs: isFull ? pool.excludedGigs : [],
+            playlists: pool.playlists,
+            artists: pool.artists.map(({ id }) => id),
+            exclude_gigs: pool.excludedGigs,
             preference: pool.preference,
-            max_artist_run: maxArtistRun === NO_LIMIT ? null : maxArtistRun,
-            suggestions: from.suggestions,
-            mixing_rules:
-                (isFull ? from.mixingRules : null) ?? setup().mixing_rules,
+            max_artist_run: isLimited ? maxArtistRun : null,
+            suggestions,
+            mixing_rules: mixingRules ?? setup().mixing_rules,
         };
-    }
+    });
 
-    /** Whether it worked. What was suggested before stays if not. */
-    async function load(
-        after = chosen.value,
-        using = options.value,
-    ): Promise<boolean> {
+    /** What was suggested before stays if it doesn't work. */
+    async function load(after = chosen.value): Promise<void> {
         if (isLoading.value) {
-            loadAfter = true;
+            next = { after };
 
-            return false;
+            return;
         }
 
-        const sent = JSON.parse(JSON.stringify(payload(using)));
-        const follows = after
-            ? `song:${after.id}`
-            : `play:${playing()?.play_id}`;
+        const using = JSON.stringify(options.value);
+        const sending = JSON.stringify(payload.value);
+        const sent = JSON.parse(sending);
+        const suggestingFor = `${after ? `song:${after.id}` : `play:${playing()?.play_id}`} ${sending}`;
 
-        if (follows !== seenAfter) {
+        if (suggestingFor !== seenFor) {
             seen = [];
-            seenAfter = follows;
+            seenFor = suggestingFor;
         }
 
         isLoading.value = true;
@@ -133,46 +141,56 @@ export function useLiveSuggestions(
             answer.value = found;
             chosen.value = after;
             mixingRules.value = sent.mixing_rules;
+            // Only options that work are remembered
+            stored.value = { gigId, options: JSON.parse(using) };
             seen = [
                 ...seen.filter((id) => !suggested.includes(id)),
                 ...suggested,
             ].slice(-MOST_SEEN);
-
-            return true;
         } catch {
             hasFailed.value = true;
             errors.value = { ...(http.errors as Record<string, string>) };
-
-            return false;
         } finally {
             isLoading.value = false;
-
-            if (loadAfter) {
-                loadAfter = false;
-                followPlaying();
-            }
+            loadNext();
         }
     }
 
-    /** Suggests with new options, remembering them if they're valid. */
-    async function change(to: LiveSuggestionOptions): Promise<boolean> {
-        const hasWorked = await load(chosen.value, to);
+    const isBehind = () =>
+        (playing()?.play_id ?? null) !== (answer.value?.play_id ?? null);
 
-        if (hasWorked) {
-            stored.value = { gigId, options: to };
-        }
+    /** Catches up with whatever changed while suggestions were loading. */
+    function loadNext() {
+        const waiting = next;
+        const shouldFollow = hasMovedOn && isBehind();
 
-        return hasWorked;
-    }
+        next = null;
+        hasMovedOn = false;
 
-    /** Suggests again if the set's moved on, going back to following it. */
-    function followPlaying() {
-        if ((playing()?.play_id ?? null) !== (answer.value?.play_id ?? null)) {
+        if (shouldFollow) {
             load(null);
+        } else if (waiting) {
+            load(waiting.after);
         }
     }
 
-    watch(() => playing()?.play_id, followPlaying);
+    // Suggests again once the set's moved on, going back to following it
+    watch(
+        () => playing()?.play_id,
+        () => {
+            if (isLoading.value) {
+                hasMovedOn = true;
+            } else if (isBehind()) {
+                load(null);
+            }
+        },
+    );
+
+    watchDebounced(
+        () => JSON.stringify(payload.value),
+        () => load(),
+        { debounce: 300 },
+    );
 
     onMounted(() => load());
 
@@ -184,7 +202,6 @@ export function useLiveSuggestions(
         errors,
         isLoading,
         hasFailed,
-        change,
         shuffle: () => load(),
         follow: (song: PickedRecord | null) => load(song),
     });

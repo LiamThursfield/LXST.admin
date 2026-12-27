@@ -10,6 +10,8 @@ const props = defineProps<{
     /** The most used tags. Any others chosen are shown after them. */
     quickTags: Array<{ id: number; name: string }>;
     tagCategories: SongTagOptionsData[];
+    /** Bigger text and buttons, for booth mode. */
+    large?: boolean;
 }>();
 
 defineEmits<{ open: [] }>();
@@ -45,7 +47,7 @@ function toggle(id: number) {
         <UInput
             v-model="choices.search"
             icon="i-lucide-search"
-            size="lg"
+            :size="large ? 'xl' : 'lg'"
             class="w-full"
             maxlength="255"
             autocomplete="off"
@@ -73,6 +75,7 @@ function toggle(id: number) {
                 <UButton
                     v-for="tag in tags"
                     :key="tag.id"
+                    :size="large ? 'xl' : 'md'"
                     :color="
                         choices.tags.includes(tag.id) ? 'primary' : 'neutral'
                     "
@@ -85,6 +88,7 @@ function toggle(id: number) {
                 />
             </div>
             <UButton
+                :size="large ? 'xl' : 'md'"
                 color="neutral"
                 variant="outline"
                 icon="i-lucide-sliders-horizontal"

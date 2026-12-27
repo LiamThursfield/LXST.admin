@@ -688,6 +688,8 @@ export type LiveSuggestionSetup = {
     preferences: Array<SelectItem & { description?: string }>;
     tag_matches: SelectItem[];
     tag_categories: SongTagOptionsData[];
+    /** The most used, for filtering with one tap. */
+    quick_tags: Array<{ id: number; name: string }>;
     playlist_libraries: PlaylistLibraryData[];
     max_artist_run: number;
     suggestions: number;
@@ -696,7 +698,6 @@ export type LiveSuggestionSetup = {
 
 /** The options chosen for live suggestions, as remembered on the device. */
 export type LiveSuggestionOptions = {
-    mode: 'quick' | 'full';
     pool: SetlistPoolChoices;
     maxArtistRun: number;
     suggestions: number;
