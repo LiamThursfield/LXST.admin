@@ -13,6 +13,8 @@ use App\Models\Dj\HistorySession;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
+use App\Models\Dj\SongTag;
+use App\Models\Dj\SongTagAssignment;
 use App\Services\Authorisation\Enums\DjPermission;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Testing\TestResponse;
@@ -219,9 +221,28 @@ test('the options narrow down what\'s suggested', function () {
         ->and(whatNext(['bpm_min' => 122, 'mixing_rules' => [...(new MixingRules)->toArray(), 'max_bpm_change' => 1]])->json('mixing_count'))->toBe(0);
 });
 
+test('they can be filtered by song or artist, with those planned or asked for still first', function () {
+    played(liveSong('Playing now'), 3);
+    $rihanna = CanonicalArtist::factory()->create(['name' => 'Rihanna']);
+    liveSongs(8, ['canonical_artist_id' => $rihanna->id]);
+    $planned = liveSong('Umbrella', ['canonical_artist_id' => $rihanna->id]);
+    $asked = liveSong('Work', ['canonical_artist_id' => $rihanna->id]);
+    $askedElse = liveSong('No Scrubs');
+    onSetlist($planned, SetlistSongType::MustPlay);
+    requested($asked);
+    requested($askedElse);
+
+    $suggested = whatNext(['search' => ' rihanna '])->assertOk()->assertJsonPath('mixing_count', 10)->json('suggestions.*.id');
+
+    expect($suggested)->toHaveCount(5)->not->toContain($askedElse->id)
+        ->and(array_slice($suggested, 0, 2))->toEqualCanonicalizing([$planned->id, $asked->id])
+        ->and(whatNext(['search' => 'umbrella'])->json('suggestions.*.id'))->toBe([$planned->id])
+        ->and(whatNext(['search' => 'nobody at all'])->json('suggestions'))->toBe([]);
+});
+
 test('the options are checked', function () {
-    whatNext(['suggestions' => 4, 'preference' => 'loudest', 'after_song_id' => 0, 'bpm_min' => 130, 'bpm_max' => 120, 'mixing_rules' => []])
-        ->assertJsonValidationErrors(['suggestions', 'preference', 'after_song_id', 'bpm_max', 'mixing_rules']);
+    whatNext(['search' => str_repeat('a', 256), 'suggestions' => 4, 'preference' => 'loudest', 'after_song_id' => 0, 'bpm_min' => 130, 'bpm_max' => 120, 'mixing_rules' => []])
+        ->assertJsonValidationErrors(['search', 'suggestions', 'preference', 'after_song_id', 'bpm_max', 'mixing_rules']);
 });
 
 test('booth mode shows what\'s playing, and starts with the gig\'s mixing rules', function () {
@@ -229,6 +250,8 @@ test('booth mode shows what\'s playing, and starts with the gig\'s mixing rules'
     // The first setlist has no rules of its own
     SongList::factory()->forGig($this->gig)->create();
     SongList::factory()->forGig($this->gig)->create(['mixing_rules' => new MixingRules(max_bpm_change: 3)]);
+    $tag = SongTag::factory()->create();
+    SongTagAssignment::factory()->create(['song_tag_id' => $tag->id]);
 
     $this->get(route('admin.dj.requests.booth', ['gig' => $this->gig->id]))
         ->assertInertia(fn (Assert $page) => $page
@@ -238,6 +261,7 @@ test('booth mode shows what\'s playing, and starts with the gig\'s mixing rules'
             ->where('playing.is_on_now', true)
             ->where('suggestionOptions.mixing_rules.max_bpm_change', 3)
             ->where('suggestionOptions.suggestions', 5)
+            ->where('suggestionOptions.quick_tags', [['id' => $tag->id, 'name' => $tag->name]])
         );
 
     $this->travel(20)->minutes();
