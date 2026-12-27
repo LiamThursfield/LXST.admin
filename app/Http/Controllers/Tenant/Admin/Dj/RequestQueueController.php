@@ -66,6 +66,7 @@ class RequestQueueController extends Controller
                 'preferences' => SongPreference::asSelectItems(),
                 'tag_matches' => TagMatch::asSelectItems(),
                 'tag_categories' => $options->tags(),
+                'quick_tags' => $options->mostUsedTags(),
                 'playlist_libraries' => $options->playlists(),
                 'max_artist_run' => SetBrief::ARTIST_RUN,
                 'suggestions' => NextSongs::DEFAULT_COUNT,
