@@ -260,6 +260,7 @@ Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.chang
     // Building a set, new or from a setlist. Before the setlists themselves, so "build" isn't taken for one.
     Route::get('setlists/build', [SetlistBuilderController::class, 'show'])->name('setlists.builder.show');
     Route::post('setlists/build', [SetlistBuilderController::class, 'build'])->name('setlists.builder.build');
+    Route::post('setlists/build/next', [SetlistBuilderController::class, 'next'])->name('setlists.builder.next');
     Route::post('setlists/build/shortlist', [SetlistBuilderController::class, 'shortlist'])->name('setlists.builder.shortlist');
     Route::post('setlists/build/save', [SetlistBuilderController::class, 'store'])->name('setlists.builder.store');
     Route::resource('setlists', SetlistController::class)->only(['index', 'store', 'show', 'update', 'destroy']);

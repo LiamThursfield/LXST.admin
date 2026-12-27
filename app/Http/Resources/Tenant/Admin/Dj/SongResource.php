@@ -36,15 +36,25 @@ class SongResource extends JsonResource
             'is_artist_hidden_from_requests' => $song->artist?->isHiddenFromRequests() ?? false,
             'library_tracks_count' => (int) $song->getAttribute('library_tracks_count'),
             'libraries_count' => (int) $song->getAttribute('libraries_count'),
-            'tags' => app(SongTagger::class)->tagsFor($song)->map(fn (SongTagAssignment $row) => [
-                'id' => $row->tag->id,
-                'name' => $row->tag->name,
-                'category' => $row->tag->category->value,
-                'source' => $row->source->value,
-                'source_label' => $row->source->label(),
-                'needs_review' => $row->isAwaitingReview(),
-            ])->all(),
+            'tags' => self::tags($song),
             'url' => route('admin.dj.songs.show', $song),
         ];
+    }
+
+    /**
+     * A song's tags in a list. Expects `tagAssignments.tag` loaded.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function tags(CanonicalTrack $song): array
+    {
+        return app(SongTagger::class)->tagsFor($song)->map(fn (SongTagAssignment $row) => [
+            'id' => $row->tag->id,
+            'name' => $row->tag->name,
+            'category' => $row->tag->category->value,
+            'source' => $row->source->value,
+            'source_label' => $row->source->label(),
+            'needs_review' => $row->isAwaitingReview(),
+        ])->all();
     }
 }

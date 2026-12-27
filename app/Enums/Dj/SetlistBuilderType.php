@@ -14,6 +14,9 @@ enum SetlistBuilderType: string
     /** The app picks the songs and orders them */
     case Automatic = 'automatic';
 
+    /** The DJ picks each song, from suggestions that mix well with the last one */
+    case SongBySong = 'song_by_song';
+
     /** The DJ's own AI picks the songs */
     case Ai = 'ai';
 }
