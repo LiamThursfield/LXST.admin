@@ -16,7 +16,21 @@ trait HasLabels
      */
     public static function asSelectItems(): array
     {
-        return Arr::map(self::cases(), fn (self $case) => $case->toSelectItem());
+        return self::toSelectItems(self::cases());
+    }
+
+    /**
+     * Only the given cases, e.g. the roles a user can give
+     *
+     * @param  array<self>  $cases
+     * @return array<array{
+     *  value: string,
+     *  label: string
+     * }>
+     */
+    public static function toSelectItems(array $cases): array
+    {
+        return Arr::map($cases, fn (self $case) => $case->toSelectItem());
     }
 
     /**

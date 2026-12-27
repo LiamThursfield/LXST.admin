@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Services\Authorisation\Enums\CorePermission;
 use App\Services\Authorisation\Enums\Role;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -177,7 +178,8 @@ test('authenticated users cannot edit a user if they do not have the required pe
 });
 
 test('authenticated users can edit a user if they have the required permission', function () {
-    $user = $this->createUserWithPermissions([CorePermission::ManageUsers]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::Admin->value);
     $this->actingAs($user);
 
     $otherUser = User::factory()->create([
@@ -214,7 +216,8 @@ test('authenticated users cannot update a user if they do not have the required 
 });
 
 test('authenticated users can update a user if they have the required permission', function () {
-    $user = $this->createUserWithPermissions([CorePermission::ManageUsers]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::Admin->value);
     $this->actingAs($user);
 
     $otherUser = User::factory()->create([
@@ -239,31 +242,33 @@ test('authenticated users can update a user if they have the required permission
 });
 
 test('updating a user can sync roles', function () {
-    $user = $this->createUserWithPermissions([CorePermission::ManageUsers]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::Admin->value);
     $this->actingAs($user);
 
     $otherUser = User::factory()->create();
     $otherUser->assignRole(Role::Viewer->value);
 
     expect($otherUser->hasRole(Role::Viewer->value))->toBeTrue();
-    expect($otherUser->hasRole(Role::Admin->value))->toBeFalse();
+    expect($otherUser->hasRole(Role::Editor->value))->toBeFalse();
 
     $response = $this->put(route('admin.users.update', $otherUser), [
         'first_name' => $otherUser->first_name,
         'last_name' => $otherUser->last_name,
         'email' => $otherUser->email,
-        'roles' => [Role::Admin->value],
+        'roles' => [Role::Editor->value],
     ]);
 
     $response->assertRedirect(route('admin.users.index'));
 
     $otherUser->refresh();
-    expect($otherUser->hasRole(Role::Admin->value))->toBeTrue();
+    expect($otherUser->hasRole(Role::Editor->value))->toBeTrue();
     expect($otherUser->hasRole(Role::Viewer->value))->toBeFalse();
 });
 
 test('updating a user without roles does not change existing roles', function () {
-    $user = $this->createUserWithPermissions([CorePermission::ManageUsers]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::Admin->value);
     $this->actingAs($user);
 
     $otherUser = User::factory()->create();
@@ -282,7 +287,8 @@ test('updating a user without roles does not change existing roles', function ()
 });
 
 test('updating a user validates unique email', function () {
-    $user = $this->createUserWithPermissions([CorePermission::ManageUsers]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::Admin->value);
     $this->actingAs($user);
 
     User::factory()->create(['email' => 'existing@example.com']);
@@ -309,7 +315,8 @@ test('authenticated users cannot delete a user if they do not have the required 
 });
 
 test('authenticated users can delete a user if they have the required permission', function () {
-    $user = $this->createUserWithPermissions([CorePermission::ManageUsers]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::Admin->value);
     $this->actingAs($user);
 
     $otherUser = User::factory()->create();
@@ -320,4 +327,152 @@ test('authenticated users can delete a user if they have the required permission
     $response->assertSessionHas('success', 'User deleted successfully.');
 
     expect(User::find($otherUser->id))->toBeNull();
+});
+
+test('an admin cannot change or delete someone as senior as them', function (Role $role) {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::Admin->value);
+    $this->actingAs($admin);
+
+    $otherUser = User::factory()->create(['email' => 'senior@example.com']);
+    $otherUser->assignRole($role->value);
+
+    $this->get(route('admin.users.edit', $otherUser))->assertForbidden();
+    $this->put(route('admin.users.update', $otherUser), [
+        'first_name' => 'Taken',
+        'last_name' => 'Over',
+        'email' => 'taken.over@example.com',
+        'roles' => [],
+    ])->assertForbidden();
+    $this->delete(route('admin.users.destroy', $otherUser))->assertForbidden();
+
+    $otherUser = $otherUser->fresh();
+    expect($otherUser?->email)->toBe('senior@example.com')
+        ->and($otherUser?->hasExactRoles([$role->value]))->toBeTrue();
+})->with([
+    'super admin' => Role::SuperAdmin,
+    'another admin' => Role::Admin,
+]);
+
+test('an admin cannot raise their own role', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::Admin->value);
+
+    $this->actingAs($admin)->put(route('admin.users.update', $admin), [
+        'first_name' => $admin->first_name,
+        'last_name' => $admin->last_name,
+        'email' => $admin->email,
+        'roles' => [Role::SuperAdmin->value],
+    ])->assertForbidden();
+
+    expect($admin->fresh()?->hasExactRoles([Role::Admin->value]))->toBeTrue();
+});
+
+test('an admin cannot give a role that is not below their own', function (string $role) {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::Admin->value);
+    $this->actingAs($admin);
+
+    $viewer = User::factory()->create();
+    $viewer->assignRole(Role::Viewer->value);
+    $error = ['roles.0' => 'You can\'t give someone this role.'];
+
+    $this->put(route('admin.users.update', $viewer), [
+        'first_name' => $viewer->first_name,
+        'last_name' => $viewer->last_name,
+        'email' => $viewer->email,
+        'roles' => [$role],
+    ])->assertSessionHasErrors($error);
+    $this->post(route('admin.users.store'), [
+        'first_name' => 'New',
+        'last_name' => 'Person',
+        'email' => 'new.person@example.com',
+        'roles' => [$role],
+    ])->assertSessionHasErrors($error);
+
+    expect($viewer->fresh()?->hasExactRoles([Role::Viewer->value]))->toBeTrue()
+        ->and(User::query()->where('email', 'new.person@example.com')->exists())->toBeFalse();
+})->with([
+    'super admin' => Role::SuperAdmin->value,
+    'admin' => Role::Admin->value,
+    'a role that does not exist' => 'owner',
+]);
+
+test('an admin can create a user with a role below their own', function () {
+    Notification::fake();
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::Admin->value);
+
+    $this->actingAs($admin)->post(route('admin.users.store'), [
+        'first_name' => 'New',
+        'last_name' => 'Person',
+        'email' => 'new.person@example.com',
+        'roles' => [Role::Editor->value],
+    ])->assertSessionHasNoErrors()->assertRedirect(route('admin.users.index'));
+
+    expect(User::query()->firstWhere('email', 'new.person@example.com')?->hasExactRoles([Role::Editor->value]))->toBeTrue();
+});
+
+test('a super admin can change, promote and delete anyone', function () {
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole(Role::SuperAdmin->value);
+    $this->actingAs($superAdmin);
+
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::Admin->value);
+
+    $this->put(route('admin.users.update', $admin), [
+        'first_name' => $admin->first_name,
+        'last_name' => $admin->last_name,
+        'email' => $admin->email,
+        'roles' => [Role::SuperAdmin->value],
+    ])->assertSessionHasNoErrors();
+    expect($admin->fresh()?->hasExactRoles([Role::SuperAdmin->value]))->toBeTrue();
+
+    $this->delete(route('admin.users.destroy', $admin))->assertSessionHasNoErrors();
+    expect($admin->fresh())->toBeNull();
+});
+
+test('the only super admin cannot be demoted or deleted', function () {
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole(Role::SuperAdmin->value);
+    $this->actingAs($superAdmin);
+
+    $this->put(route('admin.users.update', $superAdmin), [
+        'first_name' => $superAdmin->first_name,
+        'last_name' => $superAdmin->last_name,
+        'email' => $superAdmin->email,
+        'roles' => [Role::Admin->value],
+    ])->assertSessionHasErrors(['roles' => 'There has to be at least one Super Admin. Make someone else one first.']);
+    $this->delete(route('admin.users.destroy', $superAdmin))
+        ->assertSessionHasErrors(['user' => 'There has to be at least one Super Admin. Make someone else one first.']);
+
+    expect($superAdmin->fresh()?->hasExactRoles([Role::SuperAdmin->value]))->toBeTrue();
+});
+
+test('the user pages only offer the roles and actions an admin can use', function () {
+    $admin = User::factory()->create(['email' => 'a@example.com']);
+    $admin->assignRole(Role::Admin->value);
+    User::factory()->create(['email' => 'b@example.com'])->assignRole(Role::SuperAdmin->value);
+    $editor = User::factory()->create(['email' => 'c@example.com']);
+    $editor->assignRole(Role::Editor->value);
+    $this->actingAs($admin);
+
+    $roles = [Role::Editor->toSelectItem(), Role::Viewer->toSelectItem()];
+    $this->get(route('admin.users.create'))->assertInertia(fn (Assert $page) => $page->where('roles', $roles));
+    $this->get(route('admin.users.edit', $editor))->assertInertia(fn (Assert $page) => $page->where('roles', $roles));
+
+    $this->get(route('admin.users.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('users.data', 3)
+        // Themselves and the super admin can only be viewed
+        ->has('users.data.0.actions', 1)
+        ->where('users.data.0.actions.0.label', __('common.actions.view'))
+        ->has('users.data.1.actions', 1)
+        ->where('users.data.1.actions.0.label', __('common.actions.view'))
+        ->has('users.data.2.actions', 2)
+        ->where('users.data.2.actions.0.label', __('common.actions.edit'))
+        ->where('users.data.2.actions.1.label', __('common.actions.delete'))
+        // The list can still be filtered by every role
+        ->has('roles', count(Role::cases()))
+    );
 });
