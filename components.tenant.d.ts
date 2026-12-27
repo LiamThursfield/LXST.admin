@@ -46,6 +46,7 @@ declare module 'vue' {
     GuestPassesCard: typeof import('./resources/js/tenant/components/dj/GuestPassesCard.vue')['default']
     GuestPassForm: typeof import('./resources/js/tenant/components/dj/public/GuestPassForm.vue')['default']
     ImageContentField: typeof import('./resources/js/tenant/components/cms/fields/ImageContentField.vue')['default']
+    LengthRangeInputs: typeof import('./resources/js/tenant/components/dj/LengthRangeInputs.vue')['default']
     LinkContentField: typeof import('./resources/js/tenant/components/cms/fields/LinkContentField.vue')['default']
     ListFilterToggle: typeof import('./resources/js/components/ListFilterToggle.vue')['default']
     ListLayout: typeof import('./resources/js/components/ListLayout.vue')['default']

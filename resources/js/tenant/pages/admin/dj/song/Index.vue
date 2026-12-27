@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { accept as acceptAiTags } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongAiTagController';
+import { hide as hideSongs } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongBulkController';
 import {
     cleanup,
     index,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SongController';
 import CanonicalBulkDeleteModal from '@/tenant/components/dj/CanonicalBulkDeleteModal.vue';
+import LengthRangeInputs from '@/tenant/components/dj/LengthRangeInputs.vue';
 import SongAiTagModal from '@/tenant/components/dj/SongAiTagModal.vue';
 import SongBulkTagModal from '@/tenant/components/dj/SongBulkTagModal.vue';
 import SongExportModal from '@/tenant/components/dj/SongExportModal.vue';
@@ -32,6 +34,8 @@ type SongFilter = {
     playlist?: string | number;
     bpm_min?: string | number;
     bpm_max?: string | number;
+    duration_min?: string | number;
+    duration_max?: string | number;
     ai_unchecked?: boolean | string;
     untagged?: boolean | string;
 };
@@ -146,6 +150,8 @@ const showMoreFilters = ref(
         props.filter.playlist ||
         props.filter.bpm_min ||
         props.filter.bpm_max ||
+        props.filter.duration_min ||
+        props.filter.duration_max ||
         isTrue(props.filter.ai_unchecked) ||
         isTrue(props.filter.untagged),
     ),
@@ -167,6 +173,12 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         playlist: props.filter.playlist ? String(props.filter.playlist) : '',
         bpm_min: props.filter.bpm_min ? String(props.filter.bpm_min) : '',
         bpm_max: props.filter.bpm_max ? String(props.filter.bpm_max) : '',
+        duration_min: props.filter.duration_min
+            ? String(props.filter.duration_min)
+            : '',
+        duration_max: props.filter.duration_max
+            ? String(props.filter.duration_max)
+            : '',
         ai_unchecked: isTrue(props.filter.ai_unchecked),
         untagged: isTrue(props.filter.untagged),
     },
@@ -199,6 +211,20 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         },
         bpm_min: { label: trans('dj.songs.filters.bpm_min') },
         bpm_max: { label: trans('dj.songs.filters.bpm_max') },
+        duration_min: {
+            label: trans('dj.length_range.min'),
+            format: (minutes) =>
+                trans('dj.length_range.min_chip', {
+                    minutes: String(minutes),
+                }),
+        },
+        duration_max: {
+            label: trans('dj.length_range.max'),
+            format: (minutes) =>
+                trans('dj.length_range.max_chip', {
+                    minutes: String(minutes),
+                }),
+        },
         ai_unchecked: { label: trans('dj.songs.filters.ai_unchecked') },
         untagged: { label: trans('dj.songs.filters.untagged') },
     },
@@ -219,6 +245,14 @@ function openTagging(mode: 'add' | 'remove') {
     );
     tagMode.value = mode;
     tagOpen.value = true;
+}
+
+function bulkHide(hidden: boolean) {
+    router.post(
+        hideSongs.url(),
+        { song_ids: selected.value.map(Number), hidden },
+        { preserveScroll: true, onSuccess: () => (selected.value = []) },
+    );
 }
 
 const deleteOpen = ref(false);
@@ -505,6 +539,11 @@ function runCleanup() {
                         :aria-label="trans('dj.songs.filters.bpm_max')"
                     />
                 </div>
+                <LengthRangeInputs
+                    v-model:min="filters.duration_min"
+                    v-model:max="filters.duration_max"
+                    show-unit
+                />
                 <USelect
                     v-model="filters.energy"
                     class="w-full sm:w-36"
@@ -556,6 +595,22 @@ function runCleanup() {
                     :label="trans('dj.songs.ai.title')"
                 />
             </UDropdownMenu>
+            <UButton
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-eye-off"
+                :label="trans('dj.requests_visibility.hide')"
+                @click="bulkHide(true)"
+            />
+            <UButton
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-eye"
+                :label="trans('dj.requests_visibility.show')"
+                @click="bulkHide(false)"
+            />
             <UButton
                 size="sm"
                 color="error"

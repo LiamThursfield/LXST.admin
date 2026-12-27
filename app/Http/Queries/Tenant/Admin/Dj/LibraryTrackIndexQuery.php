@@ -48,8 +48,14 @@ class LibraryTrackIndexQuery
                 AllowedFilter::callback('compatible', fn () => null),
                 AllowedFilter::callback('bpm_min', fn (Builder $query, string $value) => $query->where('bpm', '>=', (float) $value)),
                 AllowedFilter::callback('bpm_max', fn (Builder $query, string $value) => $query->where('bpm', '<=', (float) $value)),
-                AllowedFilter::callback('duration_min', fn (Builder $query, string $value) => $query->where('duration', '>=', (int) round((float) $value * 60))),
-                AllowedFilter::callback('duration_max', fn (Builder $query, string $value) => $query->where('duration', '<=', (int) round((float) $value * 60))),
+                AllowedFilter::callback('duration_min', function (Builder $query, string $value): void {
+                    /** @var Builder<LibraryTrack> $query */
+                    $query->lengthBetween((float) $value, null);
+                }),
+                AllowedFilter::callback('duration_max', function (Builder $query, string $value): void {
+                    /** @var Builder<LibraryTrack> $query */
+                    $query->lengthBetween(null, (float) $value);
+                }),
                 // Applied above
                 AllowedFilter::callback('missing', fn () => null),
                 AllowedFilter::callback('hidden', function (Builder $query, mixed $value): void {

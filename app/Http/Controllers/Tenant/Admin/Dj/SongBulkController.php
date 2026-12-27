@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Tenant\Admin\Dj;
 use App\Enums\Dj\SongTagSource;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\Admin\Dj\SongBulkDeleteRequest;
+use App\Http\Requests\Tenant\Admin\Dj\SongBulkHideRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SongBulkTagRequest;
+use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Tags\SongTagger;
@@ -60,6 +62,20 @@ class SongBulkController extends Controller
         });
 
         return redirect()->back()->with('success', trans_choice('dj.songs.bulk.flash.untagged', $count, ['count' => $count]));
+    }
+
+    /**
+     * Hides (or shows) the selected songs in song request search
+     */
+    public function hide(SongBulkHideRequest $request): RedirectResponse
+    {
+        $hidden = $request->boolean('hidden');
+
+        $count = CanonicalTrack::query()
+            ->whereKey($request->validated('song_ids'))
+            ->update(['hidden_from_requests_at' => $hidden ? now() : null]);
+
+        return redirect()->back()->with('success', trans_choice($hidden ? 'dj.bulk.flash.songs_hidden' : 'dj.bulk.flash.songs_shown', $count, ['count' => $count]));
     }
 
     /**

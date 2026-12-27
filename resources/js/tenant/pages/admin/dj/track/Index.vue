@@ -8,6 +8,7 @@ import {
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/LibraryTrackBulkController';
 import { index } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/LibraryTrackController';
 import BulkAssignModal from '@/tenant/components/dj/BulkAssignModal.vue';
+import LengthRangeInputs from '@/tenant/components/dj/LengthRangeInputs.vue';
 import type { LibraryTrackData, SelectItem } from '@/types';
 
 type TrackFilter = {
@@ -115,8 +116,20 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         compatible: { label: trans('dj.tracks.filters.compatible') },
         bpm_min: { label: trans('dj.tracks.filters.bpm_min') },
         bpm_max: { label: trans('dj.tracks.filters.bpm_max') },
-        duration_min: { label: trans('dj.tracks.filters.duration_min') },
-        duration_max: { label: trans('dj.tracks.filters.duration_max') },
+        duration_min: {
+            label: trans('dj.length_range.min'),
+            format: (minutes) =>
+                trans('dj.length_range.min_chip', {
+                    minutes: String(minutes),
+                }),
+        },
+        duration_max: {
+            label: trans('dj.length_range.max'),
+            format: (minutes) =>
+                trans('dj.length_range.max_chip', {
+                    minutes: String(minutes),
+                }),
+        },
         missing: { label: trans('dj.tracks.filters.missing') },
         hidden: { label: trans('dj.requests_visibility.filter') },
     },
@@ -238,24 +251,10 @@ const selectedArtistCount = computed(
                     </div>
                 </UFormField>
                 <UFormField :label="trans('dj.tracks.filters.duration')">
-                    <div class="flex items-center gap-2">
-                        <UInput
-                            v-model="filters.duration_min"
-                            type="number"
-                            min="0"
-                            :placeholder="
-                                trans('dj.tracks.filters.duration_min')
-                            "
-                        />
-                        <UInput
-                            v-model="filters.duration_max"
-                            type="number"
-                            min="0"
-                            :placeholder="
-                                trans('dj.tracks.filters.duration_max')
-                            "
-                        />
-                    </div>
+                    <LengthRangeInputs
+                        v-model:min="filters.duration_min"
+                        v-model:max="filters.duration_max"
+                    />
                 </UFormField>
                 <UFormField label="&nbsp;">
                     <ListFilterToggle
