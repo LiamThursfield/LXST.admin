@@ -4,7 +4,6 @@ namespace App\Http\Resources\Tenant\Admin;
 
 use App\Http\Resources\Traits\HasActions;
 use App\Models\User;
-use App\Services\Authorisation\Enums\CorePermission;
 use App\Support\UI\Action;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -23,17 +22,19 @@ class UserResource extends JsonResource
 
         $actions = [];
 
-        if ($request->user()?->can(CorePermission::ManageUsers, $user)) {
+        if ($request->user()?->can('update', $user)) {
             $actions[] = Action::make(__('common.actions.edit'), route('admin.users.edit', $user))
                 ->icon('i-lucide-pencil');
+        } elseif ($request->user()?->can('view', $user)) {
+            $actions[] = Action::make(__('common.actions.view'), route('admin.users.show', $user))
+                ->icon('i-lucide-eye');
+        }
 
+        if ($request->user()?->can('delete', $user)) {
             $actions[] = Action::make(__('common.actions.delete'), route('admin.users.destroy', $user))
                 ->icon('i-lucide-trash')
                 ->method('DELETE')
                 ->requireConfirmation(__('users.confirm_delete', ['email' => $user->email]));
-        } elseif ($request->user()?->can(CorePermission::ViewUsers)) {
-            $actions[] = Action::make(__('common.actions.view'), route('admin.users.show', $user))
-                ->icon('i-lucide-eye');
         }
 
         return $actions;

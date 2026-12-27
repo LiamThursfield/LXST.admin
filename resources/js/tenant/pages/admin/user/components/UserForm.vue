@@ -126,6 +126,7 @@ async function onSubmit() {
                         :label="trans('users.fields.first_name')"
                         name="first_name"
                         required
+                        :error="form.errors.first_name"
                     >
                         <UInput
                             v-model="state.first_name"
@@ -138,6 +139,7 @@ async function onSubmit() {
                         :label="trans('users.fields.last_name')"
                         name="last_name"
                         required
+                        :error="form.errors.last_name"
                     >
                         <UInput
                             v-model="state.last_name"
@@ -151,6 +153,7 @@ async function onSubmit() {
                         :label="trans('users.fields.email')"
                         name="email"
                         required
+                        :error="form.errors.email"
                     >
                         <UInput
                             v-model="state.email"
@@ -164,6 +167,7 @@ async function onSubmit() {
                         class="md:col-span-2"
                         :label="trans('users.fields.roles')"
                         name="roles"
+                        :error="form.errors.roles"
                     >
                         <USelect
                             v-model="state.roles!"
