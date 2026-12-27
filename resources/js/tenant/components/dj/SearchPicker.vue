@@ -25,6 +25,9 @@ const picked = defineModel<PickedRecord[]>({ required: true });
 
 const { trans } = useTrans();
 
+// Null, as the menu keeps showing what was picked when it's undefined. Its types only allow undefined.
+const nothingChosen = null as unknown as undefined;
+
 const search = ref('');
 const results = ref<PickedRecord[]>([]);
 const searcher = useHttp();
@@ -130,7 +133,7 @@ function onOpen(isOpen: boolean) {
         <USelectMenu
             v-if="!single || !picked.length"
             v-model:search-term="search"
-            :model-value="undefined"
+            :model-value="nothingChosen"
             :items="items"
             value-key="value"
             ignore-filter

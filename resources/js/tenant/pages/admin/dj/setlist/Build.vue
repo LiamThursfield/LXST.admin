@@ -15,8 +15,10 @@ import SetlistMixingRulesFields from '@/tenant/components/dj/SetlistMixingRulesF
 import SetlistPoolFields from '@/tenant/components/dj/SetlistPoolFields.vue';
 import SetlistPromptCard from '@/tenant/components/dj/SetlistPromptCard.vue';
 import SetlistSaveModal from '@/tenant/components/dj/SetlistSaveModal.vue';
+import SongBySongBuilder from '@/tenant/components/dj/SongBySongBuilder.vue';
 import { useSetlistPrompt } from '@/tenant/components/dj/useSetlistPrompt';
 import { useShortlistPrompt } from '@/tenant/components/dj/useShortlistPrompt';
+import { useSongBySong } from '@/tenant/components/dj/useSongBySong';
 import type {
     BuilderSetlistData,
     BuiltSetData,
@@ -45,7 +47,9 @@ const props = defineProps<{
     gigs: SelectItem[];
     /** How long each gig is, by ID. */
     gigMinutes: Record<number, number>;
-    defaults: { minutes: number; max_artist_run: number };
+    defaults: { minutes: number; max_artist_run: number; suggestions: number };
+    /** How many songs can be suggested at a time. */
+    suggestionCounts: number[];
     limits: { min_minutes: number; max_minutes: number; max_songs: number };
 }>();
 
@@ -71,6 +75,7 @@ const stepPanel = useTemplateRef<HTMLElement>('stepPanel');
 
 const typeIcons: Record<SetlistBuilderType, string> = {
     automatic: 'i-lucide-wand-sparkles',
+    song_by_song: 'i-lucide-list-plus',
     ai: 'i-lucide-bot',
 };
 
@@ -88,6 +93,10 @@ watch(step, async () => {
     await nextTick();
     stepPanel.value?.focus({ preventScroll: true });
     stepPanel.value?.scrollIntoView();
+
+    if (step.value === 'start' && type.value === 'song_by_song') {
+        songBySong.refresh();
+    }
 });
 
 // What to build from
@@ -122,6 +131,7 @@ const choices = reactive({
     minutes: minutesFor(props.setlist?.gig_id ?? null) as number | null,
     songCount: 25 as number | null,
     maxArtistRun: props.defaults.max_artist_run,
+    suggestions: props.defaults.suggestions,
     mixingRules: { ...props.mixingRules },
 });
 
@@ -201,7 +211,9 @@ const stepItems = computed(() => [
         value: 'start',
         title: label(`steps.${type.value ?? 'start'}`),
         // An automatic set has nothing to show until it's built
-        disabled: type.value !== 'ai' && result.value === null,
+        disabled:
+            type.value === null ||
+            (type.value === 'automatic' && result.value === null),
     },
 ]);
 
@@ -338,7 +350,43 @@ function fill() {
     build();
 }
 
+// The set being built song by song. Every song is picked in turn, so it has no must plays of its own.
+const songBySong = useSongBySong(
+    () => ({
+        ...payload.value,
+        must_play: [],
+        start_song_id: null,
+        end_song_id: null,
+        suggestions: choices.suggestions,
+    }),
+    (found) => {
+        const { song_ids: songError, ...others } = found;
+
+        toast.add({
+            title:
+                songError ??
+                Object.values(others)[0] ??
+                label('song_by_song.failed'),
+            color: 'error',
+        });
+        showErrors(others);
+    },
+);
+
+const { isConfirmOpen, leave, stay } = useUnsavedChanges(
+    () => songBySong.songIds.length > 0,
+);
+
 const saveOpen = ref(false);
+
+/** The set that would be saved. */
+const finished = computed(() =>
+    type.value === 'song_by_song'
+        ? songBySong.set && songBySong.mixingRules
+            ? { set: songBySong.set, mixingRules: songBySong.mixingRules }
+            : null
+        : result.value,
+);
 
 // The choices in each field
 
@@ -355,9 +403,25 @@ const poolFields = computed(() => ({
     tagCategories: props.tagCategories,
     playlistLibraries: props.playlistLibraries,
     gigs: props.gigs,
-    preferences: props.preferences,
+    // Building again only means something when the app picks every song
+    preferences:
+        type.value === 'song_by_song'
+            ? props.preferences
+            : props.preferences.map((preference) => ({
+                  ...preference,
+                  description: label(`preferences.${preference.value}`),
+              })),
+    preferenceHelp: label(
+        type.value === 'song_by_song'
+            ? 'suggestion_preference_help'
+            : 'preference_help',
+    ),
     errorOf,
 }));
+
+const suggestionItems = computed(() =>
+    props.suggestionCounts.map((value) => ({ value, label: String(value) })),
+);
 
 const lengthItems = computed(() => [
     { value: 'time', label: label('length.by_time') },
@@ -531,7 +595,9 @@ const breadcrumbs = computed(() => [
                 <h2 class="text-highlighted text-lg font-semibold">
                     {{ label('types.title') }}
                 </h2>
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div
+                    class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4"
+                >
                     <button
                         v-for="item in types"
                         :key="item.value"
@@ -573,6 +639,7 @@ const breadcrumbs = computed(() => [
                 </UPageCard>
 
                 <UPageCard
+                    v-if="type !== 'song_by_song'"
                     :title="label('must.title')"
                     :description="
                         setlist
@@ -643,6 +710,17 @@ const breadcrumbs = computed(() => [
                         v-model:choices="choices.pool"
                         v-bind="poolFields"
                     />
+                    <UFormField
+                        v-if="type === 'song_by_song'"
+                        :label="label('fields.suggestions')"
+                        :error="errorOf('suggestions')"
+                    >
+                        <USelect
+                            v-model="choices.suggestions"
+                            :items="suggestionItems"
+                            class="w-full sm:w-60"
+                        />
+                    </UFormField>
                 </UPageCard>
 
                 <UPageCard :title="label('length.title')" variant="subtle">
@@ -751,8 +829,43 @@ const breadcrumbs = computed(() => [
                     @build="build"
                 />
 
+                <template v-if="type === 'song_by_song'">
+                    <SongBySongBuilder
+                        v-if="songBySong.set"
+                        :set="songBySong.set"
+                        :suggestions="songBySong.suggestions"
+                        :mixing-count="songBySong.mixingCount"
+                        :rates-keys="songBySong.mixingRules?.key_rule !== 'off'"
+                        :loading="songBySong.isLoading"
+                        :minutes="payload.minutes"
+                        :song-count="payload.song_count"
+                        :max-songs="limits.max_songs"
+                        @add="songBySong.add"
+                        @remove="songBySong.remove"
+                        @shuffle="songBySong.shuffle"
+                        @save="saveOpen = true"
+                    />
+                    <UAlert
+                        v-else-if="songBySong.hasFailed"
+                        color="error"
+                        variant="subtle"
+                        icon="i-lucide-triangle-alert"
+                        :description="label('song_by_song.failed')"
+                        :actions="[
+                            {
+                                label: label('song_by_song.retry'),
+                                color: 'error',
+                                variant: 'outline',
+                                onClick: () => songBySong.refresh(),
+                            },
+                        ]"
+                    />
+                    <USkeleton v-else class="h-96 w-full" />
+                </template>
+
                 <!-- Always there, so a new set is read out; the margin closes the gap it leaves when empty -->
                 <div
+                    v-else
                     ref="resultCard"
                     class="scroll-mt-4 empty:-mt-6"
                     aria-live="polite"
@@ -784,13 +897,35 @@ const breadcrumbs = computed(() => [
         </div>
 
         <SetlistSaveModal
-            v-if="result"
+            v-if="finished"
             v-model:open="saveOpen"
-            :set="result.set"
-            :mixing-rules="result.mixingRules"
+            :set="finished.set"
+            :mixing-rules="finished.mixingRules"
             :setlist="setlist"
             :gig-id="choices.gigId"
             :gigs="gigs"
         />
+
+        <UModal
+            v-model:open="isConfirmOpen"
+            :title="trans('common.editor.leave_title')"
+            :description="label('song_by_song.leave')"
+        >
+            <template #body>
+                <div class="flex justify-end gap-2">
+                    <UButton
+                        color="neutral"
+                        variant="subtle"
+                        :label="trans('common.editor.stay')"
+                        @click="stay"
+                    />
+                    <UButton
+                        color="error"
+                        :label="trans('common.editor.leave')"
+                        @click="leave"
+                    />
+                </div>
+            </template>
+        </UModal>
     </RecordLayout>
 </template>

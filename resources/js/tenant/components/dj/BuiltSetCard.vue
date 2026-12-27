@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import BuiltSetSongs from '@/tenant/components/dj/BuiltSetSongs.vue';
 import { clock } from '@/tenant/components/dj/clock';
-import SetlistTransition from '@/tenant/components/dj/SetlistTransition.vue';
 import type { BuiltSetData } from '@/types';
 
 /**
@@ -70,78 +70,30 @@ function toggle(id: number, isKept: boolean) {
                 {{ trans('dj.setlists.builder.result.keep_help') }}
             </p>
 
-            <ol class="flex flex-col">
-                <li v-for="(song, index) in set.songs" :key="song.id">
-                    <SetlistTransition
-                        v-if="index > 0"
-                        :transition="set.mixes[index - 1]"
-                        :rates-keys="ratesKeys"
-                    />
-                    <div class="flex items-start gap-3 py-2">
-                        <span
-                            class="text-muted w-5 shrink-0 text-end text-sm tabular-nums leading-6"
-                        >
-                            {{ index + 1 }}
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <p class="flex flex-wrap items-center gap-x-2">
-                                <span class="text-highlighted font-medium">
-                                    {{ song.title }}
-                                </span>
-                                <span class="text-muted text-sm">
-                                    {{ song.artist }}
-                                </span>
-                            </p>
-                            <p class="text-muted text-xs tabular-nums">
-                                {{
-                                    [
-                                        clock(song.starts_at),
-                                        song.bpm && `${song.bpm} BPM`,
-                                        song.key?.value,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')
-                                }}
-                            </p>
-                            <p v-if="song.copy" class="text-muted text-xs">
-                                {{
-                                    trans('dj.setlists.builder.result.copy', {
-                                        title: [
-                                            song.copy.title,
-                                            song.copy.service ??
-                                                trans(
-                                                    'dj.setlists.copies.file',
-                                                ),
-                                        ].join(' · '),
-                                    })
-                                }}
-                            </p>
-                        </div>
-                        <UBadge
-                            v-if="song.is_must_play"
-                            color="success"
-                            variant="subtle"
-                            class="shrink-0"
-                        >
-                            {{ trans('dj.setlists.builder.result.must_play') }}
-                        </UBadge>
-                        <UCheckbox
-                            v-else
-                            :model-value="kept.includes(song.id)"
-                            :label="trans('dj.setlists.builder.result.keep')"
-                            :aria-label="
-                                trans('dj.setlists.builder.result.keep_song', {
-                                    title: song.title,
-                                })
-                            "
-                            class="shrink-0"
-                            @update:model-value="
-                                (value) => toggle(song.id, value === true)
-                            "
-                        />
-                    </div>
-                </li>
-            </ol>
+            <BuiltSetSongs v-slot="{ song }" :set="set" :rates-keys="ratesKeys">
+                <UBadge
+                    v-if="song.is_must_play"
+                    color="success"
+                    variant="subtle"
+                    class="shrink-0"
+                >
+                    {{ trans('dj.setlists.builder.result.must_play') }}
+                </UBadge>
+                <UCheckbox
+                    v-else
+                    :model-value="kept.includes(song.id)"
+                    :label="trans('dj.setlists.builder.result.keep')"
+                    :aria-label="
+                        trans('dj.setlists.builder.result.keep_song', {
+                            title: song.title,
+                        })
+                    "
+                    class="shrink-0"
+                    @update:model-value="
+                        (value) => toggle(song.id, value === true)
+                    "
+                />
+            </BuiltSetSongs>
         </template>
 
         <p
