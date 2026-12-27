@@ -2,6 +2,7 @@
 
 use App\Data\Dj\MixingRules;
 use App\Enums\Dj\HistorySource;
+use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\RequestStatus;
 use App\Enums\Dj\SetlistSongType;
 use App\Enums\TenantModule;
@@ -172,6 +173,21 @@ test('a library track without a song is still mixed out of by its own BPM and ke
         ->assertJsonPath('after.id', null)
         ->assertJsonPath('after.title', 'Unmatched')
         ->assertJsonPath('is_after_latest', true)
+        ->assertJsonPath('suggestions.0.mix.rating', 'good');
+});
+
+test('a song that isn\'t in the library is mixed out of by its reported BPM and key', function () {
+    played(liveSong('Known', ['bpm' => 90, 'key' => '3A']), 8);
+    HistoryPlay::factory()->for($this->session, 'session')->reported('Streamed tonight', 120, MusicalKey::AMinor)->create(['played_at' => now()->subMinutes(3)]);
+    $good = liveSong('Mixes well');
+
+    whatNext()->assertOk()
+        ->assertJsonPath('after.id', null)
+        ->assertJsonPath('after.title', 'Streamed tonight')
+        ->assertJsonPath('after.bpm', 120)
+        ->assertJsonPath('after.key.camelot', '8A')
+        ->assertJsonPath('is_after_latest', true)
+        ->assertJsonPath('suggestions.0.id', $good->id)
         ->assertJsonPath('suggestions.0.mix.rating', 'good');
 });
 

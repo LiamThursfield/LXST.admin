@@ -11,6 +11,7 @@ use App\Enums\Dj\CanonicalRecord;
 use App\Enums\Dj\ImportStatus;
 use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\LibrarySource;
+use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\RequestsMode;
 use App\Enums\Dj\RequestStatus;
 use App\Enums\Dj\SetlistSongType;
@@ -576,9 +577,9 @@ class DjSeeder extends Seeder
         $items[7]->update(['status' => RequestStatus::Declined]);
 
         // A play every five minutes, up to a few minutes ago. Water and Love Me JeJe were requested, so they're
-        // marked played; one play is only reported by name, and one isn't in the library. Each
-        // report is a request of its own in production, so the gig is loaded afresh, with its
-        // requests list.
+        // marked played; one play is only reported by name, and one isn't in the library, so its BPM and
+        // key are as reported. Each report is a request of its own in production, so the gig is loaded
+        // afresh, with its requests list.
         $gig->refresh();
         $tracks = $main->tracks()->with('artist')->whereNotIn('title', ['Water', 'Love Me JeJe', 'YIPPEE-KI-YAY (DJcity Intro - Dirty)'])->inRandomOrder(fake()->numberBetween())->limit(14)->get()->all();
         array_splice($tracks, 8, 0, [$main->tracks()->with('artist')->where('title', 'Water')->firstOrFail()]);
@@ -589,7 +590,7 @@ class DjSeeder extends Seeder
 
             $this->nowPlaying->record($gig, match ($index) {
                 5 => new NowPlayingData(null, null, $track->artist?->name, $track->title, $playedAt),
-                10 => new NowPlayingData(null, null, 'Unknown Artist', 'ID - ID (White Label)', $playedAt),
+                10 => new NowPlayingData(null, null, 'Unknown Artist', 'ID - ID (White Label)', $playedAt, 122.0, MusicalKey::AMinor),
                 default => new NowPlayingData($track->source_track_id, $main->id, $track->artist?->name, $track->title, $playedAt),
             });
         }

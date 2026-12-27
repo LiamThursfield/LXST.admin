@@ -2,6 +2,7 @@
 
 namespace Database\Factories\Dj;
 
+use App\Enums\Dj\MusicalKey;
 use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -25,5 +26,18 @@ class HistoryPlayFactory extends Factory
             'position' => fake()->numberBetween(1, 100),
             'played_at' => fake()->dateTimeBetween('-1 year'),
         ];
+    }
+
+    /**
+     * Reported live, for a track that isn't in the library
+     */
+    public function reported(string $title, ?float $bpm = null, ?MusicalKey $key = null): static
+    {
+        return $this->state(fn () => [
+            'artist' => fake()->name(),
+            'title' => $title,
+            'bpm' => $bpm,
+            'key' => $key,
+        ]);
     }
 }
