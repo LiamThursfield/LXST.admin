@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import type { MusicalKeyData, SetSoFarData, SongSuggestionData } from '@/types';
-import SearchPicker from './SearchPicker.vue';
-import type { PickedRecord } from './SearchPicker.vue';
 import SetlistTransition from './SetlistTransition.vue';
 import SongTagBadges from './SongTagBadges.vue';
 
 /**
  * Picks a set's next song, or its first, from suggestions that mix well with the last one, which can be
- * filtered, or by searching for any other
+ * filtered
  */
 const props = defineProps<{
     set: SetSoFarData;
@@ -182,22 +180,6 @@ const help = computed(() =>
                     @click="$emit('shuffle')"
                 />
             </div>
-
-            <USeparator />
-
-            <UFormField :label="label('any_song')">
-                <!-- Each choice goes straight in the set, so none is kept here -->
-                <SearchPicker
-                    :model-value="[]"
-                    record="song"
-                    :placeholder="label('search')"
-                    @update:model-value="
-                        ([song]: PickedRecord[]) =>
-                            song &&
-                            $emit('add', { id: song.id, title: song.label })
-                    "
-                />
-            </UFormField>
         </template>
     </UPageCard>
 </template>
