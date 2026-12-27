@@ -1,9 +1,9 @@
 import { useHttp } from '@inertiajs/vue3';
 import { next } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
 import type {
-    BuiltSetData,
     MixingRulesData,
     NextSongsData,
+    SetSoFarData,
     SongSuggestionData,
 } from '@/types';
 
@@ -20,7 +20,7 @@ export function useSongBySong(
 ) {
     const http = useHttp();
 
-    const set = ref<BuiltSetData | null>(null);
+    const set = ref<SetSoFarData | null>(null);
     const suggestions = ref<SongSuggestionData[]>([]);
     const mixingCount = ref(0);
     /** The rules the set was last worked out by. */
@@ -34,7 +34,15 @@ export function useSongBySong(
     let refreshAfter = false;
     let seen: number[] = [];
 
-    const songIds = computed(() => set.value?.songs.map(({ id }) => id) ?? []);
+    /** The songs picked, leaving out those already on the setlist it carries on. */
+    const picked = computed(() =>
+        (set.value?.songs ?? []).flatMap((song) =>
+            song.item_id === null && song.id !== null
+                ? [{ ...song, id: song.id, title: song.title ?? '' }]
+                : [],
+        ),
+    );
+    const songIds = computed(() => picked.value.map(({ id }) => id));
 
     /** Whether it worked. The set stays as it was if not. */
     async function load(ids: number[]): Promise<boolean> {
@@ -103,7 +111,7 @@ export function useSongBySong(
         suggestions,
         mixingCount,
         mixingRules,
-        songIds,
+        picked,
         isLoading,
         hasFailed,
         refresh,

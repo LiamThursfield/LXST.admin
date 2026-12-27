@@ -32,15 +32,16 @@ class NextSongs
     public function __construct(protected SongPicker $picker, protected TransitionRater $rater, protected ArtistCredits $credits) {}
 
     /**
-     * @param  list<CanonicalTrack>  $played  In order, ending with the one to mix out of. Never suggested again.
+     * @param  list<CanonicalTrack>  $played  In order, ending with the one to mix out of. Never suggested again. Songs that aren't in the library are models that aren't saved.
      * @param  int|null  $maxArtistRun  The most songs in a row by the same artist, or null for no limit
      * @param  list<int>  $seenIds  Songs already suggested, oldest first. They only come back once the others that mix as well run out.
      */
     public function suggest(array $played, SongPool $pool, MixingRules $rules, ?int $maxArtistRun, int $count, array $seenIds = []): NextSongSuggestions
     {
         $last = $played === [] ? null : $played[count($played) - 1];
-        $shift = $this->shiftAfter($played, $rules);
-        $playedIds = array_map(fn (CanonicalTrack $song) => $song->id, $played);
+        $mixes = $this->rater->mixes($played, $rules);
+        $shift = $mixes === [] ? 0 : $mixes[count($mixes) - 1]->key_shift;
+        $playedIds = array_map(fn (CanonicalTrack $song) => $song->id, array_filter($played, fn (CanonicalTrack $song) => $song->exists));
         $candidates = $this->picker->songs(array_values(array_diff($this->picker->songIds($pool), $playedIds)));
         $candidates = $this->withinArtistRun($candidates, $played, $maxArtistRun);
 
@@ -66,22 +67,6 @@ class NextSongs
             mixes: array_column($suggestions, 1),
             mixingCount: count($byRating[TransitionRating::Good->value] ?? []) + count($byRating[TransitionRating::Ok->value] ?? []),
         );
-    }
-
-    /**
-     * How many semitones the last song has been moved by, which depends on every song before it
-     *
-     * @param  list<CanonicalTrack>  $played
-     */
-    protected function shiftAfter(array $played, MixingRules $rules): int
-    {
-        $shift = 0;
-
-        foreach (array_slice($played, 1) as $index => $song) {
-            $shift = $this->rater->mix($played[$index], $song, $rules, $shift)->key_shift;
-        }
-
-        return $shift;
     }
 
     /**

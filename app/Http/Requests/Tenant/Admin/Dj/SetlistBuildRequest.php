@@ -105,11 +105,19 @@ class SetlistBuildRequest extends FormRequest
             $banned = array_intersect($this->wantedIds(), $this->doNotPlays());
 
             if ($banned !== []) {
-                $validator->errors()->add('must_play', __('dj.setlists.builder.errors.do_not_play', [
+                $validator->errors()->add($this->wantedField(), __('dj.setlists.builder.errors.do_not_play', [
                     'songs' => CanonicalTrack::query()->whereKey($banned)->orderBy('title')->pluck('title')->implode(', '),
                 ]));
             }
         }];
+    }
+
+    /**
+     * The field to say it on when a song wanted in the set is a do not play
+     */
+    protected function wantedField(): string
+    {
+        return 'must_play';
     }
 
     /**
@@ -140,9 +148,19 @@ class SetlistBuildRequest extends FormRequest
             bpmMax: $this->validated('bpm_max') === null ? null : (float) $this->validated('bpm_max'),
             playlistIds: $this->ids('playlists'),
             artistIds: $this->ids('artists'),
-            excludedIds: array_values(array_unique([...$this->doNotPlays(), ...$picker->playedAt($this->ids('exclude_gigs'))])),
+            excludedIds: $this->excludedIds($picker),
             preference: SongPreference::from((string) $this->validated('preference')),
         );
+    }
+
+    /**
+     * Songs that are never picked
+     *
+     * @return list<int>
+     */
+    protected function excludedIds(SongPicker $picker): array
+    {
+        return array_values(array_unique([...$this->doNotPlays(), ...$picker->playedAt($this->ids('exclude_gigs'))]));
     }
 
     /**

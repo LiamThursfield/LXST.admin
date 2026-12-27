@@ -498,20 +498,22 @@ export type BuilderSetlistData = {
     }>;
 };
 
+/** A song in a set's running order. */
+export type SetSongData = {
+    title: string | null;
+    artist: string | null;
+    bpm: number | null;
+    key: MusicalKeyData | null;
+    is_must_play: boolean;
+    /** The copy an AI chose, if any. */
+    copy?: SongCopyData | null;
+    /** Seconds into the set. */
+    starts_at: number;
+};
+
 /** A built set that isn't saved yet (see backend `SetlistBuilderController`). */
 export type BuiltSetData = {
-    songs: Array<{
-        id: number;
-        title: string;
-        artist: string | null;
-        bpm: number | null;
-        key: MusicalKeyData | null;
-        is_must_play: boolean;
-        /** The copy an AI chose, if any. */
-        copy: SongCopyData | null;
-        /** Seconds into the set. */
-        starts_at: number;
-    }>;
+    songs: Array<SetSongData & { id: number; title: string }>;
     /** Each song into the next, so one fewer than the songs. */
     mixes: MixData[];
     /** In seconds. */
@@ -537,9 +539,27 @@ export type SongSuggestionData = {
     mix: MixData | null;
 };
 
-/** A set being built song by song (see backend `SetlistBuilderController`). */
+/** A set being built song by song, after a setlist's own songs if it carries one on. */
+export type SetSoFarData = {
+    songs: Array<
+        SetSongData & {
+            /** Null for a song that isn't in the library. */
+            id: number | null;
+            /** Its place on the setlist, or null for a song that was just picked. */
+            item_id: number | null;
+        }
+    >;
+    /** Each song into the next, so one fewer than the songs. */
+    mixes: MixData[];
+    /** In seconds. */
+    length: number;
+    /** It isn't as long as was asked for yet. */
+    is_short: boolean;
+};
+
+/** What a set being built song by song could play next (see backend `SetlistBuilderController`). */
 export type NextSongsData = {
-    set: BuiltSetData;
+    set: SetSoFarData;
     suggestions: SongSuggestionData[];
     /** How many songs mix well with the last one, whether they're suggested or not. */
     mixing_count: number;

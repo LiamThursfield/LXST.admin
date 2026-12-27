@@ -11,10 +11,13 @@ import type {
 
 /**
  * Saves a built set: as a new setlist, or over the one it was built from. Songs on that setlist
- * that aren't in the set are listed, to keep or leave off.
+ * that aren't in the set are listed, to keep or leave off. Songs picked one by one are added after the
+ * setlist's own instead, which all stay.
  */
 const props = defineProps<{
-    set: BuiltSetData;
+    set: Pick<BuiltSetData, 'songs'>;
+    /** The set is only the songs to add after the setlist's own. */
+    isAddition: boolean;
     /** The rules it was built by. */
     mixingRules: MixingRulesData;
     setlist: BuilderSetlistData | null;
@@ -29,7 +32,7 @@ const { trans } = useTrans();
 type SaveTo = 'new' | 'existing';
 
 const form = useForm({
-    // Chosen each time when there's a setlist to update, so it's never overwritten by accident
+    // Chosen each time when a setlist's order would change, so it's never overwritten by accident
     save_to: undefined as SaveTo | undefined,
     name: '',
     gig_id: null as number | null,
@@ -37,6 +40,10 @@ const form = useForm({
 
 /** Songs on the setlist that aren't in the set. Do not plays always stay on it. */
 const leftOver = computed(() => {
+    if (props.isAddition) {
+        return [];
+    }
+
     const inSet = new Set(props.set.songs.map((song) => song.id));
 
     return (props.setlist?.items ?? []).filter((item) => {
@@ -60,7 +67,13 @@ watch(
         }
 
         form.clearErrors();
-        form.save_to = props.setlist ? undefined : 'new';
+
+        if (!props.setlist) {
+            form.save_to = 'new';
+        } else {
+            form.save_to = props.isAddition ? 'existing' : undefined;
+        }
+
         form.gig_id = props.gigId;
         form.name = props.setlist
             ? trans('dj.setlists.copy_of', { name: props.setlist.name })
@@ -75,17 +88,21 @@ const saveToItems = computed(() =>
         ? [
               {
                   value: 'existing',
-                  label: trans('dj.setlists.builder.save.existing', {
-                      name: props.setlist.name,
-                  }),
-                  description: trans('dj.setlists.builder.save.existing_help'),
+                  label: trans(
+                      `dj.setlists.builder.save.${props.isAddition ? 'add' : 'existing'}`,
+                      { name: props.setlist.name },
+                  ),
+                  description: trans(
+                      `dj.setlists.builder.save.${props.isAddition ? 'add_help' : 'existing_help'}`,
+                  ),
               },
               {
                   value: 'new',
                   label: trans('dj.setlists.builder.save.new'),
-                  description: trans('dj.setlists.builder.save.new_copy_help', {
-                      name: props.setlist.name,
-                  }),
+                  description: trans(
+                      `dj.setlists.builder.save.${props.isAddition ? 'add_copy_help' : 'new_copy_help'}`,
+                      { name: props.setlist.name },
+                  ),
               },
           ]
         : [],
@@ -108,6 +125,7 @@ function save() {
     form.transform((data) => ({
         ...data,
         setlist_id: props.setlist?.id ?? null,
+        add_to_end: props.isAddition,
         song_ids: props.set.songs.map((song) => song.id),
         must_play: props.set.songs
             .filter((song) => song.is_must_play)

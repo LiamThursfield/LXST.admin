@@ -2,6 +2,7 @@
 
 use App\Data\Dj\MixingRules;
 use App\Enums\Dj\SetlistSongType;
+use App\Enums\Dj\SongListVisibility;
 use App\Enums\Dj\SongTagCategory;
 use App\Enums\TenantModule;
 use App\Models\Dj\CanonicalArtist;
@@ -10,6 +11,7 @@ use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\HistorySession;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
+use App\Models\Dj\SongListItem;
 use App\Models\Dj\SongTag;
 use App\Models\Dj\SongTagAssignment;
 use App\Services\Authorisation\Enums\DjPermission;
@@ -59,17 +61,67 @@ function suggestedIds(TestResponse $response): array
     return $response->assertOk()->json('suggestions.*.id');
 }
 
-test('the builder offers song by song, but not yet from a setlist', function () {
-    $this->get(route('admin.dj.setlists.builder.show', ['type' => 'song_by_song']))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('type', 'song_by_song')
-            ->where('defaults.suggestions', 5)
-            ->where('suggestionCounts', [3, 5, 10, 15])
-        );
+/**
+ * A public setlist with these songs, in order. An array is a song typed in by hand.
+ *
+ * @param  list<CanonicalTrack|array{string, string|null}>  $songs  The array is its artist and title
+ */
+function setlistWith(array $songs, ?CanonicalTrack $doNotPlay = null): SongList
+{
+    $setlist = SongList::factory()->create(['name' => 'Wedding', 'visibility' => SongListVisibility::Public]);
 
+    foreach ($songs as $index => $song) {
+        SongListItem::factory()->for($setlist)->create([
+            'position' => $index + 1,
+            'type' => SetlistSongType::Maybe,
+            'note' => "Note {$index}",
+            ...(is_array($song)
+                ? ['canonical_track_id' => null, 'custom_artist' => $song[0], 'custom_title' => $song[1]]
+                : ['canonical_track_id' => $song->id]),
+        ]);
+    }
+
+    if ($doNotPlay !== null) {
+        SongListItem::factory()->for($setlist)->create(['canonical_track_id' => $doNotPlay->id, 'type' => SetlistSongType::DoNotPlay, 'position' => count($songs) + 1, 'note' => null]);
+    }
+
+    return $setlist;
+}
+
+/**
+ * @param  array<string, mixed>  $set
+ */
+function addToSetlist(SongList $setlist, array $set): TestResponse
+{
+    return test()->post(route('admin.dj.setlists.builder.store'), [
+        'save_to' => 'existing',
+        'setlist_id' => $setlist->id,
+        'add_to_end' => true,
+        'mixing_rules' => (new MixingRules)->toArray(),
+        ...$set,
+    ]);
+}
+
+/**
+ * @return list<array{int|null, SetlistSongType|null, string|null}>
+ */
+function songsOn(SongList $setlist): array
+{
+    return $setlist->items()->get()->map(fn (SongListItem $item) => [$item->canonical_track_id, $item->type, $item->note])->all();
+}
+
+test('the builder offers song by song, for a new set or to carry on a setlist', function () {
     $setlist = SongList::factory()->create();
-    $this->get(route('admin.dj.setlists.builder.show', ['type' => 'song_by_song', 'setlist' => $setlist->id]))
-        ->assertInertia(fn (Assert $page) => $page->where('type', null)->has('types', 2));
+
+    foreach ([[], ['setlist' => $setlist->id]] as $query) {
+        $this->get(route('admin.dj.setlists.builder.show', ['type' => 'song_by_song', ...$query]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('type', 'song_by_song')
+                ->has('types', 3)
+                ->where('defaults.suggestions', 5)
+                ->where('suggestionCounts', [3, 5, 10, 15])
+            );
+    }
 });
 
 test('the first song is suggested from the songs to pick from, analysed ones first', function () {
@@ -198,6 +250,109 @@ test('songs picked by hand are saved as must plays', function () {
         ->and($items->pluck('type')->unique()->all())->toBe([SetlistSongType::MustPlay]);
 });
 
+test('a setlist is carried on from its last song, and its songs count towards the length', function () {
+    [$first, $picked, $next] = librarySongs(3)->all();
+    $last = librarySongs(1, ['bpm' => 90])->sole();
+    $good = librarySongs(1, ['bpm' => 91])->sole();
+    $setlist = setlistWith([$first, $last]);
+
+    // Songs are played for 130 seconds each
+    $response = nextAfter([], ['setlist_id' => $setlist->id, 'minutes' => 7])
+        ->assertJsonPath('set.songs.*.id', [$first->id, $last->id])
+        ->assertJsonPath('set.songs.*.item_id', $setlist->items->modelKeys())
+        ->assertJsonPath('set.length', 260)
+        ->assertJsonPath('set.is_short', true)
+        ->assertJsonPath('mixing_count', 1);
+
+    expect(suggestedIds($response)[0])->toBe($good->id);
+
+    nextAfter([$picked->id], ['setlist_id' => $setlist->id, 'minutes' => 7])
+        ->assertJsonPath('set.songs.*.id', [$first->id, $last->id, $picked->id])
+        ->assertJsonPath('set.songs.2.item_id', null)
+        ->assertJsonPath('set.songs.2.starts_at', 260)
+        ->assertJsonPath('set.songs.*.is_must_play', [false, false, true])
+        ->assertJsonPath('set.mixes.*.rating', ['clash', 'clash'])
+        ->assertJsonPath('set.is_short', false)
+        ->assertJsonPath('suggestions.0.id', $next->id);
+});
+
+test('songs already on the setlist and its do not plays are never suggested', function () {
+    [$onIt, $banned, $other] = librarySongs(3)->all();
+    $oasis = CanonicalArtist::factory()->create(['name' => 'Oasis']);
+    $typedIn = librarySongs(1, ['canonical_artist_id' => $oasis->id, 'title' => 'Wonderwall', 'match_key' => 'wonderwall'])->sole();
+    $sameArtist = librarySongs(1, ['canonical_artist_id' => $oasis->id, 'title' => 'Supersonic', 'match_key' => 'supersonic'])->sole();
+    // An artist without a title doesn't rule out all of their songs
+    $setlist = setlistWith([['Oasis', 'Wonderwall'], ['Oasis', null], $onIt], $banned);
+
+    expect(suggestedIds(nextAfter([], ['setlist_id' => $setlist->id, 'suggestions' => 10])))
+        ->toEqualCanonicalizing([$other->id, $sameArtist->id])
+        ->not->toContain($typedIn->id);
+
+    nextAfter([$banned->id], ['setlist_id' => $setlist->id])->assertJsonValidationErrorFor('song_ids');
+});
+
+test('a setlist can have the same song twice, and end on one typed in by hand', function () {
+    [$song, $other] = librarySongs(2)->all();
+    $setlist = setlistWith([$song, $song, ['Oasis', 'Wonderwall']]);
+
+    nextAfter([], ['setlist_id' => $setlist->id])
+        ->assertOk()
+        ->assertJsonPath('set.songs.*.id', [$song->id, $song->id, null])
+        ->assertJsonPath('set.songs.2.title', 'Wonderwall')
+        ->assertJsonPath('set.songs.2.artist', 'Oasis')
+        ->assertJsonPath('set.mixes.*.rating', ['good', 'unknown'])
+        ->assertJsonPath('suggestions.*.id', [$other->id])
+        ->assertJsonPath('suggestions.0.mix.rating', 'unknown')
+        ->assertJsonPath('mixing_count', 0);
+});
+
+test('an artist typed in by hand counts towards how many in a row they can have', function () {
+    $oasis = CanonicalArtist::factory()->create(['name' => 'Oasis']);
+    librarySongs(1, ['canonical_artist_id' => $oasis->id]);
+    $other = librarySongs(1)->sole();
+    $setlist = setlistWith([['Oasis', 'Wonderwall']]);
+
+    expect(suggestedIds(nextAfter([], ['setlist_id' => $setlist->id, 'max_artist_run' => 1])))->toBe([$other->id]);
+});
+
+test('songs are added after a setlist\'s own, which don\'t change', function () {
+    [$first, $second, $banned, $new, $addedSince] = librarySongs(5)->all();
+    $setlist = setlistWith([$second, ['Oasis', 'Wonderwall'], $first, $second], $banned);
+    $before = $setlist->items()->get()->toArray();
+
+    // Someone else added one of them in the meantime
+    SongListItem::factory()->for($setlist)->create(['canonical_track_id' => $addedSince->id, 'type' => SetlistSongType::Maybe, 'position' => 6, 'note' => 'Please!']);
+
+    addToSetlist($setlist, ['song_ids' => [$addedSince->id, $new->id], 'must_play' => [$addedSince->id, $new->id], 'remove_item_ids' => [$before[0]['id']]])
+        ->assertRedirect(route('admin.dj.setlists.show', $setlist));
+
+    expect($setlist->items()->get()->take(5)->toArray())->toBe($before)
+        ->and(array_slice(songsOn($setlist), 5))->toBe([
+            [$addedSince->id, SetlistSongType::Maybe, 'Please!'],
+            [$new->id, SetlistSongType::MustPlay, null],
+        ])
+        ->and($setlist->fresh())->name->toBe('Wedding')->visibility->toBe(SongListVisibility::Public);
+});
+
+test('a setlist carried on can be saved as a new one, leaving the original alone', function () {
+    [$first, $banned, $new] = librarySongs(3)->all();
+    $setlist = setlistWith([$first, ['Oasis', 'Wonderwall']], $banned);
+    $before = $setlist->items()->get()->toArray();
+
+    addToSetlist($setlist, ['save_to' => 'new', 'name' => 'Longer', 'song_ids' => [$new->id], 'must_play' => [$new->id]])->assertSessionHasNoErrors();
+
+    $copy = SongList::query()->whereKeyNot($setlist->id)->sole();
+
+    expect($setlist->items()->get()->toArray())->toBe($before)
+        ->and($copy)->name->toBe('Longer')->visibility->toBe(SongListVisibility::Private)
+        ->and(songsOn($copy))->toBe([
+            [$first->id, SetlistSongType::Maybe, 'Note 0'],
+            [null, SetlistSongType::Maybe, 'Note 1'],
+            [$banned->id, SetlistSongType::DoNotPlay, null],
+            [$new->id, SetlistSongType::MustPlay, null],
+        ]);
+});
+
 test('what\'s sent is checked', function (array $choices, string $error) {
     $song = librarySongs(1)->sole();
     $choices['song_ids'] = array_map(fn (string $id) => $id === 'song' ? $song->id : 999999, $choices['song_ids'] ?? []);
@@ -213,10 +368,16 @@ test('what\'s sent is checked', function (array $choices, string $error) {
 test('suggestions need permission to manage setlists, and the DJ module', function () {
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewGigs]));
 
+    $setlist = setlistWith([librarySongs(1)->sole()]);
+    $new = librarySongs(1)->sole();
+
     nextAfter([])->assertForbidden();
+    addToSetlist($setlist, ['song_ids' => [$new->id]])->assertForbidden();
 
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewGigs, DjPermission::ManageSetlists]));
     tenant()->update(['modules' => [TenantModule::Cms]]);
 
     nextAfter([])->assertNotFound();
+    addToSetlist($setlist, ['song_ids' => [$new->id]])->assertNotFound();
+    expect($setlist->items()->count())->toBe(1);
 });
