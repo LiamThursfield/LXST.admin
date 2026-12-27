@@ -83,7 +83,7 @@ test('the builder starts with the defaults, or a setlist\'s songs and rules', fu
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/dj/setlist/Build')
             ->where('setlist', null)
-            ->where('defaults', ['minutes' => 60, 'max_artist_run' => 2])
+            ->where('defaults', ['minutes' => 60, 'max_artist_run' => 2, 'suggestions' => 5])
             ->where("gigMinutes.{$gig->id}", 180)
             ->where('mixingRules.max_bpm_change', 6)
         );
@@ -105,11 +105,13 @@ test('a link can open the builder at a way of building', function (array $query,
         ->assertInertia(fn (Assert $page) => $page
             ->where('type', $type)
             ->where('types.0.value', 'automatic')
-            ->where('types.1.value', 'ai')
+            ->where('types.1.value', 'song_by_song')
+            ->where('types.2.value', 'ai')
         );
 })->with([
     'none chosen' => [[], null],
     'their own AI' => [['type' => 'ai'], 'ai'],
+    'song by song' => [['type' => 'song_by_song'], 'song_by_song'],
     'one that doesn\'t exist' => [['type' => 'nope'], null],
     'not text' => [['type' => ['ai']], null],
 ]);

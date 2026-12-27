@@ -464,7 +464,7 @@ export type TransitionData = MixData & {
 };
 
 /** How a set is built (see backend `SetlistBuilderType`). */
-export type SetlistBuilderType = 'automatic' | 'ai';
+export type SetlistBuilderType = 'automatic' | 'song_by_song' | 'ai';
 
 /** Whether the DJ's own AI finds songs itself, is given some to pick from, or already has a list. */
 export type SetlistAiMode = 'connected' | 'shortlist' | 'reply';
@@ -523,6 +523,26 @@ export type BuiltSetData = {
     /** There weren't enough songs to fill it. */
     is_short: boolean;
     warnings: string[];
+};
+
+/** A song that could go next in a set (see backend `NextSongs`). */
+export type SongSuggestionData = {
+    id: number;
+    title: string;
+    artist: string | null;
+    bpm: number | null;
+    key: MusicalKeyData | null;
+    tags: SongListTagData[];
+    /** How the last song mixes into it; null when it would be the first. */
+    mix: MixData | null;
+};
+
+/** A set being built song by song (see backend `SetlistBuilderController`). */
+export type NextSongsData = {
+    set: BuiltSetData;
+    suggestions: SongSuggestionData[];
+    /** How many songs mix well with the last one, whether they're suggested or not. */
+    mixing_count: number;
 };
 
 /** Songs for an AI that can't see the library to pick from (see backend `SetlistBuilderController`). */

@@ -3,25 +3,31 @@
 namespace App\Http\Controllers\Tenant\Admin\Dj;
 
 use App\Data\Dj\BuiltSet;
+use App\Data\Dj\Mix;
 use App\Data\Dj\MixingRules;
+use App\Data\Dj\NextSongSuggestions;
 use App\Data\Dj\SetBrief;
 use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\ReplyOrder;
 use App\Enums\Dj\SetlistBuilderType;
+use App\Enums\Dj\SetlistSongType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use App\Enums\Dj\SongPreference;
 use App\Enums\Dj\TagMatch;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistBuildRequest;
+use App\Http\Requests\Tenant\Admin\Dj\SetlistNextSongRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistSaveSetRequest;
 use App\Http\Resources\Tenant\Admin\Dj\LibraryTrackResource;
+use App\Http\Resources\Tenant\Admin\Dj\SongResource;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
 use App\Models\Dj\LibraryTrack;
 use App\Models\Dj\SongList;
 use App\Models\Dj\SongListItem;
 use App\Models\User;
+use App\Services\Dj\Mixing\NextSongs;
 use App\Services\Dj\Mixing\SetBuilder;
 use App\Services\Dj\Mixing\Shortlist;
 use App\Services\Dj\Mixing\SongPicker;
@@ -57,10 +63,16 @@ class SetlistBuilderController extends Controller
 
         // From a link to one way of building, e.g. ?type=ai
         $type = $request->query('type');
+        // Carrying on a setlist song by song comes later (#331)
+        $types = array_values(array_filter(
+            SetlistBuilderType::cases(),
+            fn (SetlistBuilderType $type) => $setlist === null || $type !== SetlistBuilderType::SongBySong,
+        ));
+        $chosenType = is_string($type) ? SetlistBuilderType::tryFrom($type) : null;
 
         return Inertia::render('admin/dj/setlist/Build', [
-            'type' => is_string($type) ? SetlistBuilderType::tryFrom($type) : null,
-            'types' => SetlistBuilderType::asSelectItems(),
+            'type' => in_array($chosenType, $types, true) ? $chosenType : null,
+            'types' => array_map(fn (SetlistBuilderType $type) => $type->toSelectItem(), $types),
             'setlist' => $setlist === null ? null : [
                 'id' => $setlist->id,
                 'name' => $setlist->name,
@@ -85,7 +97,9 @@ class SetlistBuilderController extends Controller
             'defaults' => [
                 'minutes' => self::DEFAULT_MINUTES,
                 'max_artist_run' => SetBrief::ARTIST_RUN,
+                'suggestions' => NextSongs::DEFAULT_COUNT,
             ],
+            'suggestionCounts' => NextSongs::COUNTS,
             'limits' => [
                 'min_minutes' => SetBrief::MIN_MINUTES,
                 'max_minutes' => SetBrief::MAX_MINUTES,
@@ -142,6 +156,47 @@ class SetlistBuilderController extends Controller
     }
 
     /**
+     * A set being built song by song, and suggestions for its next song. Nothing is saved.
+     */
+    public function next(SetlistNextSongRequest $request, SongPicker $picker, SetBuilder $builder, NextSongs $nextSongs): JsonResponse
+    {
+        $songs = $picker->songs($request->songIds());
+        $options = $request->brief($picker, []);
+        $set = $builder->inOrder(new SetBrief(rules: $options->rules, minutes: $options->minutes, songs: $options->songs, maxArtistRun: $options->maxArtistRun), $songs);
+
+        $suggested = count($songs) < SetBrief::MAX_SONGS
+            ? $nextSongs->suggest($songs, $request->pool($picker), $options->rules, $options->maxArtistRun, (int) $request->validated('suggestions'), $request->seenIds())
+            : new NextSongSuggestions;
+        (new Collection($suggested->songs))->load('tagAssignments.tag');
+
+        $mustPlayIds = $this->handPickedType() === SetlistSongType::MustPlay ? $request->songIds() : [];
+
+        return response()->json([
+            'set' => $this->setData($set, $mustPlayIds, count($songs)),
+            'suggestions' => array_map(fn (CanonicalTrack $song, ?Mix $mix) => [
+                'id' => $song->id,
+                'title' => $song->title,
+                'artist' => $song->artist?->name,
+                'bpm' => (float) $song->bpm > 0 ? (float) $song->bpm : null,
+                'key' => LibraryTrackResource::key($song->key),
+                'tags' => SongResource::tags($song),
+                // How the last song mixes into it
+                'mix' => $mix,
+            ], $suggested->songs, $suggested->mixes),
+            'mixing_count' => $suggested->mixingCount,
+        ]);
+    }
+
+    /**
+     * What songs picked one by one are saved as on a setlist. The page and the save go by what the set
+     * says about each song, so this is the only place it's decided.
+     */
+    protected function handPickedType(): SetlistSongType
+    {
+        return SetlistSongType::MustPlay;
+    }
+
+    /**
      * Only the AI's songs and the must plays are used, even when that leaves the set short
      */
     protected function buildFromReply(SetlistBuildRequest $request, SongPicker $picker, SetBuilder $builder, Shortlist $shortlist): JsonResponse
@@ -183,20 +238,32 @@ class SetlistBuilderController extends Controller
      */
     protected function builtSet(SetlistBuildRequest $request, SetBrief $brief, BuiltSet $set, int $matchingCount, array $warnings, array $copies): JsonResponse
     {
-        return response()->json([
-            'songs' => $this->songs($set, $request->mustPlayIds(), $this->copies->valid($copies)),
+        return response()->json($this->setData($set, $request->mustPlayIds(), $matchingCount, $request->reply() !== '', [
+            ...$warnings,
+            $brief->maxArtistRun !== null && $set->longestArtistRun > $brief->maxArtistRun
+                ? (string) __('dj.setlists.builder.warnings.artist_run', ['count' => $set->longestArtistRun])
+                : null,
+        ], $copies));
+    }
+
+    /**
+     * @param  list<int>  $mustPlayIds
+     * @param  int  $matchingCount  How many songs it was picked from
+     * @param  list<string|null>  $warnings
+     * @param  array<int, int>  $copies  The library track chosen for a song, by song ID
+     * @return array<string, mixed>
+     */
+    protected function setData(BuiltSet $set, array $mustPlayIds, int $matchingCount, bool $isFromReply = false, array $warnings = [], array $copies = []): array
+    {
+        return [
+            'songs' => $this->songs($set, $mustPlayIds, $this->copies->valid($copies)),
             'mixes' => $set->mixes,
             'length' => $set->length(),
             'matching_count' => $matchingCount,
-            'is_from_reply' => $request->reply() !== '',
+            'is_from_reply' => $isFromReply,
             'is_short' => $set->isShort,
-            'warnings' => array_values(array_filter([
-                ...$warnings,
-                $brief->maxArtistRun !== null && $set->longestArtistRun > $brief->maxArtistRun
-                    ? __('dj.setlists.builder.warnings.artist_run', ['count' => $set->longestArtistRun])
-                    : null,
-            ])),
-        ]);
+            'warnings' => array_values(array_filter($warnings)),
+        ];
     }
 
     protected function lengthAskedFor(SetBrief $brief): string

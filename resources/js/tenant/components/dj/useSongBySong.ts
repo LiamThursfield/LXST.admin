@@ -1,0 +1,115 @@
+import { useHttp } from '@inertiajs/vue3';
+import { next } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
+import type {
+    BuiltSetData,
+    MixingRulesData,
+    NextSongsData,
+    SongSuggestionData,
+} from '@/types';
+
+/** The most suggestions remembered, so shuffling doesn't bring them straight back. */
+const MOST_SEEN = 1000;
+
+/**
+ * A set being built song by song: the songs so far, and suggestions for the next one. Each change is
+ * sent to the server, which works out the mixes, the times and what to suggest.
+ */
+export function useSongBySong(
+    options: () => { mixing_rules: MixingRulesData },
+    onFailed: (errors: Record<string, string>) => void,
+) {
+    const http = useHttp();
+
+    const set = ref<BuiltSetData | null>(null);
+    const suggestions = ref<SongSuggestionData[]>([]);
+    const mixingCount = ref(0);
+    /** The rules the set was last worked out by. */
+    const mixingRules = ref<MixingRulesData | null>(null);
+
+    const isLoading = ref(false);
+    const hasFailed = ref(false);
+
+    let loadedWith = '';
+    /** The options changed while suggestions were loading. */
+    let refreshAfter = false;
+    let seen: number[] = [];
+
+    const songIds = computed(() => set.value?.songs.map(({ id }) => id) ?? []);
+
+    /** Whether it worked. The set stays as it was if not. */
+    async function load(ids: number[]): Promise<boolean> {
+        if (isLoading.value) {
+            return false;
+        }
+
+        const sent = JSON.stringify(options());
+        const seenHere = ids.at(-1) === songIds.value.at(-1) ? seen : [];
+        isLoading.value = true;
+        hasFailed.value = false;
+
+        try {
+            const answer = (await http
+                .transform(() => ({
+                    ...JSON.parse(sent),
+                    song_ids: ids,
+                    seen: seenHere,
+                }))
+                .post(next.url())) as NextSongsData | undefined;
+
+            // Nothing comes back from a failed validation
+            if (!answer) {
+                throw new Error('invalid');
+            }
+
+            const suggested = answer.suggestions.map(({ id }) => id);
+
+            set.value = answer.set;
+            suggestions.value = answer.suggestions;
+            mixingCount.value = answer.mixing_count;
+            mixingRules.value = JSON.parse(sent).mixing_rules;
+            loadedWith = sent;
+            seen = [
+                ...seenHere.filter((id) => !suggested.includes(id)),
+                ...suggested,
+            ].slice(-MOST_SEEN);
+
+            return true;
+        } catch {
+            hasFailed.value = true;
+            onFailed({ ...(http.errors as Record<string, string>) });
+
+            return false;
+        } finally {
+            isLoading.value = false;
+
+            if (refreshAfter) {
+                refreshAfter = false;
+                refresh();
+            }
+        }
+    }
+
+    /** Suggests again if the options have changed, or nothing has been suggested yet. */
+    function refresh() {
+        if (isLoading.value) {
+            refreshAfter = true;
+        } else if (loadedWith !== JSON.stringify(options())) {
+            load(songIds.value);
+        }
+    }
+
+    return reactive({
+        set,
+        suggestions,
+        mixingCount,
+        mixingRules,
+        songIds,
+        isLoading,
+        hasFailed,
+        refresh,
+        shuffle: () => load(songIds.value),
+        add: (id: number) => load([...songIds.value, id]),
+        remove: (id: number) =>
+            load(songIds.value.filter((songId) => songId !== id)),
+    });
+}

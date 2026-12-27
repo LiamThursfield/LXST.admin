@@ -339,6 +339,7 @@ return [
 
     'setlist_builder_type' => [
         'automatic' => 'Automatic',
+        'song_by_song' => 'Song by song',
         'ai' => 'Your own AI',
     ],
     'song_preference' => [

@@ -15,7 +15,8 @@ const props = defineProps<{
     tagCategories: SongTagOptionsData[];
     playlistLibraries: PlaylistLibraryData[];
     gigs: SelectItem[];
-    preferences: SelectItem[];
+    preferences: Array<SelectItem & { description?: string }>;
+    preferenceHelp: string;
     /** The problem with a field, if any. */
     errorOf: (field: string) => string | undefined;
 }>();
@@ -63,13 +64,6 @@ const playlistGroups = computed<GroupedItem[][]>(() =>
             description: playlist.folders.join(' › ') || undefined,
         })),
     ]),
-);
-
-const preferenceItems = computed(() =>
-    props.preferences.map((preference) => ({
-        ...preference,
-        description: label(`preferences.${preference.value}`),
-    })),
 );
 </script>
 
@@ -201,13 +195,10 @@ const preferenceItems = computed(() =>
 
         <UFormField
             :label="label('fields.preference')"
-            :help="label('preference_help')"
+            :help="preferenceHelp"
             :error="errorOf('preference')"
         >
-            <URadioGroup
-                v-model="choices.preference"
-                :items="preferenceItems"
-            />
+            <URadioGroup v-model="choices.preference" :items="preferences" />
         </UFormField>
     </div>
 </template>
