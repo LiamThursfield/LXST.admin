@@ -21,6 +21,13 @@ import SetlistPoolFields from '@/tenant/components/dj/SetlistPoolFields.vue';
 import SetlistPromptCard from '@/tenant/components/dj/SetlistPromptCard.vue';
 import SetlistSaveModal from '@/tenant/components/dj/SetlistSaveModal.vue';
 import SongBySongBuilder from '@/tenant/components/dj/SongBySongBuilder.vue';
+import SuggestionFilterBar from '@/tenant/components/dj/SuggestionFilterBar.vue';
+import {
+    filterCount,
+    wholeLibrary,
+    withoutFilters,
+} from '@/tenant/components/dj/suggestionFilters';
+import SuggestionFiltersPanel from '@/tenant/components/dj/SuggestionFiltersPanel.vue';
 import { useSetlistPrompt } from '@/tenant/components/dj/useSetlistPrompt';
 import { useShortlistPrompt } from '@/tenant/components/dj/useShortlistPrompt';
 import { useSongBySong } from '@/tenant/components/dj/useSongBySong';
@@ -32,7 +39,6 @@ import type {
     SelectItem,
     SetlistAiMode,
     SetlistBuilderType,
-    SetlistPoolChoices,
     SetlistShortlistData,
     SongTagOptionsData,
 } from '@/types';
@@ -48,6 +54,8 @@ const props = defineProps<{
     preferences: SelectItem[];
     tagMatches: SelectItem[];
     tagCategories: SongTagOptionsData[];
+    /** The most used tags, to filter suggestions by with one tap. */
+    quickTags: Array<{ id: number; name: string }>;
     playlistLibraries: PlaylistLibraryData[];
     gigs: SelectItem[];
     /** How long each gig is, by ID. */
@@ -103,17 +111,7 @@ watch(step, async () => {
 
 // What to build from
 const choices = reactive({
-    pool: {
-        tags: [],
-        tagMatch: 'any',
-        energy: [],
-        bpmMin: null,
-        bpmMax: null,
-        playlists: [],
-        artists: [],
-        excludedGigs: [],
-        preference: 'fresh',
-    } as SetlistPoolChoices,
+    pool: wholeLibrary(),
     mustPlay: (props.setlist?.items ?? [])
         .filter((item) => item.type === 'must_play' && item.song_id !== null)
         .map((item): PickedRecord => ({
@@ -346,6 +344,13 @@ function fill() {
 const songBySong = useSongBySong(
     () => ({
         ...payload.value,
+        search: choices.pool.search.trim(),
+        // Looking for an artist's songs lifts the usual limit on them, as choosing the artist does
+        max_artist_run:
+            choices.pool.search.trim() &&
+            choices.maxArtistRun === props.defaults.max_artist_run
+                ? null
+                : payload.value.max_artist_run,
         must_play: [],
         start_song_id: null,
         end_song_id: null,
@@ -361,8 +366,41 @@ const songBySong = useSongBySong(
                 label('song_by_song.failed'),
             color: 'error',
         });
-        showErrors(others);
+
+        // The filters are beside the suggestions once there are any, so there's no need to go back
+        if (step.value === 'start' && songBySong.set) {
+            errors.value = others;
+            areFiltersOpen.value ||= Object.keys(others).length > 0;
+        } else {
+            showErrors(others);
+        }
     },
+);
+
+const areFiltersOpen = ref(false);
+const isFiltered = computed(
+    () => choices.pool.search.trim() !== '' || filterCount(choices.pool) > 0,
+);
+
+function clearFilters() {
+    choices.pool = withoutFilters(choices.pool);
+}
+
+// Suggests again as the filters change
+watchDebounced(
+    () => [
+        choices.pool,
+        choices.maxArtistRun,
+        choices.suggestions,
+        choices.mixingRules,
+    ],
+    () => {
+        if (step.value === 'start' && type.value === 'song_by_song') {
+            errors.value = {};
+            songBySong.refresh();
+        }
+    },
+    { debounce: 300, deep: true },
 );
 
 const { isConfirmOpen, leave, stay } = useUnsavedChanges(
@@ -848,9 +886,20 @@ const breadcrumbs = computed(() => [
                         :max-songs="limits.max_songs"
                         @add="songBySong.add"
                         @remove="songBySong.remove"
+                        :is-filtered="isFiltered"
                         @shuffle="songBySong.shuffle"
+                        @clear="clearFilters"
                         @save="saveOpen = true"
-                    />
+                    >
+                        <template #filters>
+                            <SuggestionFilterBar
+                                v-model:choices="choices.pool"
+                                :quick-tags="quickTags"
+                                :tag-categories="tagCategories"
+                                @open="areFiltersOpen = true"
+                            />
+                        </template>
+                    </SongBySongBuilder>
                     <UAlert
                         v-else-if="songBySong.hasFailed"
                         color="error"
@@ -901,6 +950,47 @@ const breadcrumbs = computed(() => [
                 </div>
             </template>
         </div>
+
+        <SuggestionFiltersPanel
+            v-model:open="areFiltersOpen"
+            @clear="clearFilters"
+        >
+            <SetlistPoolFields
+                v-model:choices="choices.pool"
+                v-bind="poolFields"
+            />
+            <UFormField
+                :label="label('fields.suggestions')"
+                :error="errorOf('suggestions')"
+            >
+                <USelect
+                    v-model="choices.suggestions"
+                    :items="suggestionItems"
+                    class="w-full"
+                />
+            </UFormField>
+            <UFormField
+                :label="label('fields.max_artist_run')"
+                :error="errorOf('max_artist_run')"
+            >
+                <USelect
+                    v-model="choices.maxArtistRun"
+                    :items="artistRunItems"
+                    class="w-full"
+                />
+            </UFormField>
+
+            <USeparator />
+
+            <h3 class="text-highlighted font-semibold">
+                {{ trans('dj.setlists.mixing.title') }}
+            </h3>
+            <SetlistMixingRulesFields
+                :rules="choices.mixingRules"
+                :key-rules="keyRules"
+                :errors="mixingErrors"
+            />
+        </SuggestionFiltersPanel>
 
         <SetlistSaveModal
             v-if="finished"

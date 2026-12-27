@@ -20,12 +20,20 @@ const props = defineProps<{
     minutes: number | null;
     songCount: number | null;
     maxSongs: number;
+    /** Whether anything narrows down the suggestions. */
+    isFiltered: boolean;
+}>();
+
+defineSlots<{
+    /** What narrows down the suggestions. */
+    filters(): unknown;
 }>();
 
 const emit = defineEmits<{
     add: [id: number];
     remove: [id: number];
     shuffle: [];
+    clear: [];
     save: [];
 }>();
 
@@ -111,9 +119,13 @@ function add(song: { id: number; title: string }) {
                 :loading="loading"
                 :is-full="pickedCount >= maxSongs"
                 :reached="reached"
+                :is-filtered="isFiltered"
                 @add="add"
                 @shuffle="$emit('shuffle')"
-            />
+                @clear="$emit('clear')"
+            >
+                <template #filters><slot name="filters" /></template>
+            </NextSongCard>
         </div>
 
         <UPageCard

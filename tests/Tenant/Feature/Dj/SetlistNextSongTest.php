@@ -211,6 +211,57 @@ test('an artist at their limit rests, including on collaborations', function () 
         ->and(suggestedIds(nextAfter([$first, $second], ['max_artist_run' => null])))->toEqualCanonicalizing([$third, $collaboration->id, $other->id]);
 });
 
+test('suggestions can be filtered by song or artist, best mixes first', function () {
+    $rihanna = CanonicalArtist::factory()->create(['name' => 'Rihanna']);
+    $last = librarySongs(1)->first()->id;
+    $clash = librarySongs(1, ['title' => 'We Found Love', 'canonical_artist_id' => $rihanna->id, 'bpm' => 170])->first()->id;
+    $good = librarySongs(1, ['title' => 'Umbrella', 'canonical_artist_id' => $rihanna->id])->first()->id;
+    $titled = librarySongs(1, ['title' => 'Dear Rihanna'])->first()->id;
+    librarySongs(3);
+
+    $response = nextAfter([$last], ['search' => ' rihanna ']);
+    $suggested = suggestedIds($response);
+
+    expect($suggested)->toHaveCount(3)->toContain($good, $titled)
+        ->and($suggested[2])->toBe($clash)
+        ->and($response->json('mixing_count'))->toBe(2)
+        // The words can be in the title or artist, and a small typo is allowed
+        ->and(suggestedIds(nextAfter([$last], ['search' => 'rihanna umbrella'])))->toBe([$good])
+        ->and(suggestedIds(nextAfter([$last], ['search' => 'umbrela'])))->toBe([$good])
+        ->and(suggestedIds(nextAfter([$last], ['search' => 'zzzzzz'])))->toBe([])
+        ->and(suggestedIds(nextAfter([$last], ['search' => null])))->toHaveCount(5);
+});
+
+test('the song or artist filter works with the others', function () {
+    $rihanna = CanonicalArtist::factory()->create(['name' => 'Rihanna']);
+    $tagged = librarySongs(1, ['canonical_artist_id' => $rihanna->id])->first()->id;
+    librarySongs(1, ['canonical_artist_id' => $rihanna->id]);
+    $tag = SongTag::factory()->create();
+    SongTagAssignment::factory()->create(['canonical_track_id' => $tagged, 'song_tag_id' => $tag->id]);
+    SongTagAssignment::factory()->create(['canonical_track_id' => librarySongs(1)->first()->id, 'song_tag_id' => $tag->id]);
+
+    expect(suggestedIds(nextAfter([], ['search' => 'Rihanna', 'tags' => [$tag->id]])))->toBe([$tagged]);
+});
+
+test('the most used tags are offered to filter by, leaving out energy and hidden ones', function () {
+    $songs = librarySongs(3);
+    $tag = fn (int $count, array $attributes = []): SongTag => tap(
+        SongTag::factory()->create($attributes),
+        fn (SongTag $tag) => $songs->take($count)->each(fn (CanonicalTrack $song) => SongTagAssignment::factory()->create(['canonical_track_id' => $song->id, 'song_tag_id' => $tag->id])),
+    );
+    $less = $tag(1);
+    $most = $tag(3);
+    $tag(2, ['is_hidden' => true]);
+    $tag(0);
+    SongTagAssignment::factory()->create(['canonical_track_id' => $songs[0]->id, 'song_tag_id' => SongTag::query()->where('category', SongTagCategory::Energy)->value('id')]);
+
+    $this->get(route('admin.dj.setlists.builder.show'))
+        ->assertInertia(fn (Assert $page) => $page->where('quickTags', [
+            ['id' => $most->id, 'name' => $most->name],
+            ['id' => $less->id, 'name' => $less->name],
+        ]));
+});
+
 test('the set so far has its mixes, times and whether it\'s long enough', function () {
     [$first, $second, $third] = librarySongs(3)->modelKeys();
     $tag = SongTag::factory()->create(['name' => 'Night Drive', 'category' => SongTagCategory::Mood]);

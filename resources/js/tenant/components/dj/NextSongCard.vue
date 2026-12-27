@@ -6,8 +6,8 @@ import SetlistTransition from './SetlistTransition.vue';
 import SongTagBadges from './SongTagBadges.vue';
 
 /**
- * Picks a set's next song, or its first, from suggestions that mix well with the last one or by
- * searching for any other
+ * Picks a set's next song, or its first, from suggestions that mix well with the last one, which can be
+ * filtered, or by searching for any other
  */
 const props = defineProps<{
     set: SetSoFarData;
@@ -20,9 +20,20 @@ const props = defineProps<{
     isFull: boolean;
     /** What to say once the set is as long as was asked for. */
     reached: string | null;
+    /** Whether anything narrows down the suggestions. */
+    isFiltered: boolean;
 }>();
 
-defineEmits<{ add: [song: { id: number; title: string }]; shuffle: [] }>();
+defineSlots<{
+    /** What narrows down the suggestions. */
+    filters(): unknown;
+}>();
+
+defineEmits<{
+    add: [song: { id: number; title: string }];
+    shuffle: [];
+    clear: [];
+}>();
 
 const { trans, transChoice } = useTrans();
 
@@ -74,16 +85,7 @@ const help = computed(() =>
 
         <p v-if="isFull" class="text-muted text-sm">{{ label('full') }}</p>
         <template v-else>
-            <!-- Each choice goes straight in the set, so none is kept here -->
-            <SearchPicker
-                :model-value="[]"
-                record="song"
-                :placeholder="label('search')"
-                @update:model-value="
-                    ([song]: PickedRecord[]) =>
-                        song && $emit('add', { id: song.id, title: song.label })
-                "
-            />
+            <slot name="filters" />
 
             <UAlert
                 v-if="caution"
@@ -92,9 +94,22 @@ const help = computed(() =>
                 icon="i-lucide-triangle-alert"
                 :description="caution"
             />
-            <p v-if="!suggestions.length" class="text-muted text-sm">
-                {{ label('none_left') }}
-            </p>
+            <div
+                v-if="!suggestions.length"
+                class="flex flex-wrap items-center justify-between gap-2"
+                role="status"
+            >
+                <p class="text-muted text-sm">
+                    {{ label(isFiltered ? 'none_match' : 'none_left') }}
+                </p>
+                <UButton
+                    v-if="isFiltered"
+                    color="neutral"
+                    variant="outline"
+                    :label="trans('dj.setlists.builder.filters.clear')"
+                    @click="$emit('clear')"
+                />
+            </div>
 
             <ul
                 v-else
@@ -167,6 +182,22 @@ const help = computed(() =>
                     @click="$emit('shuffle')"
                 />
             </div>
+
+            <USeparator />
+
+            <UFormField :label="label('any_song')">
+                <!-- Each choice goes straight in the set, so none is kept here -->
+                <SearchPicker
+                    :model-value="[]"
+                    record="song"
+                    :placeholder="label('search')"
+                    @update:model-value="
+                        ([song]: PickedRecord[]) =>
+                            song &&
+                            $emit('add', { id: song.id, title: song.label })
+                    "
+                />
+            </UFormField>
         </template>
     </UPageCard>
 </template>

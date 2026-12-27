@@ -23,6 +23,7 @@ trait ValidatesSongPool
     protected function songPoolRules(): array
     {
         return [
+            'search' => ['nullable', 'string', 'max:255'],
             'tags' => ['array', 'list', 'max:30'],
             'tags.*' => ['integer', Rule::exists(SongTag::class, 'id')],
             'tag_match' => ['required', Rule::enum(TagMatch::class)],
@@ -45,7 +46,7 @@ trait ValidatesSongPool
      */
     protected function songPoolAttributes(): array
     {
-        $fields = ['tags', 'tag_match', 'energy', 'bpm_min', 'bpm_max', 'playlists', 'artists', 'exclude_gigs', 'preference'];
+        $fields = ['search', 'tags', 'tag_match', 'energy', 'bpm_min', 'bpm_max', 'playlists', 'artists', 'exclude_gigs', 'preference'];
 
         return array_combine($fields, array_map(fn (string $field) => __("dj.setlists.builder.fields.{$field}"), $fields));
     }
@@ -65,6 +66,7 @@ trait ValidatesSongPool
             artistIds: $this->ids('artists'),
             excludedIds: $excludedIds,
             preference: SongPreference::from((string) $this->validated('preference')),
+            search: trim((string) $this->validated('search')),
         );
     }
 

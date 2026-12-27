@@ -91,6 +91,8 @@ declare module 'vue' {
     SongTagBadges: typeof import('./resources/js/tenant/components/dj/SongTagBadges.vue')['default']
     SongTagsCard: typeof import('./resources/js/tenant/components/dj/SongTagsCard.vue')['default']
     SubmitOnEnter: typeof import('./resources/js/components/SubmitOnEnter.vue')['default']
+    SuggestionFilterBar: typeof import('./resources/js/tenant/components/dj/SuggestionFilterBar.vue')['default']
+    SuggestionFiltersPanel: typeof import('./resources/js/tenant/components/dj/SuggestionFiltersPanel.vue')['default']
     TextareaContentField: typeof import('./resources/js/tenant/components/cms/fields/TextareaContentField.vue')['default']
     TextContentField: typeof import('./resources/js/tenant/components/cms/fields/TextContentField.vue')['default']
     TextLink: typeof import('./resources/js/components/TextLink.vue')['default']

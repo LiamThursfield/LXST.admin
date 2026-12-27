@@ -17,6 +17,7 @@ readonly class SongPool
      * @param  list<int>  $playlistIds  Songs in any of the playlists
      * @param  list<int>  $artistIds  Songs by any of the artists, on their own or with others
      * @param  list<int>  $excludedIds  Songs never to pick
+     * @param  string  $search  Only songs with a title or artist like this
      */
     public function __construct(
         public array $tagIds = [],
@@ -28,5 +29,6 @@ readonly class SongPool
         public array $artistIds = [],
         public array $excludedIds = [],
         public SongPreference $preference = SongPreference::Fresh,
+        public string $search = '',
     ) {}
 }

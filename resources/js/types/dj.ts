@@ -481,6 +481,8 @@ export type SetlistAiMode = 'connected' | 'shortlist' | 'reply';
 
 /** Which songs to pick a set from. */
 export type SetlistPoolChoices = {
+    /** Part of a title or artist. Only for song suggestions. */
+    search: string;
     tags: number[];
     tagMatch: string;
     energy: number[];
