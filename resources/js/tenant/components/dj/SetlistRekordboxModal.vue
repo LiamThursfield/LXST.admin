@@ -99,13 +99,13 @@ const libraryItems = computed(() =>
                 />
                 <UButton
                     v-if="chosen"
-                    as="a"
                     :href="
                         rekordbox.url({
                             setlist: setlistId,
                             library: chosen.library_id,
                         })
                     "
+                    external
                     download
                     icon="i-lucide-download"
                     :label="label('download')"

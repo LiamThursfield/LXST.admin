@@ -202,6 +202,8 @@ function newSetlist() {
                                         query: { download: '1' },
                                     })
                                 "
+                                external
+                                download
                                 variant="link"
                                 icon="i-lucide-download"
                                 class="w-fit px-0"
