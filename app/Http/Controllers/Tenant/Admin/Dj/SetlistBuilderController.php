@@ -85,6 +85,7 @@ class SetlistBuilderController extends Controller
             'preferences' => SongPreference::asSelectItems(),
             'tagMatches' => TagMatch::asSelectItems(),
             'tagCategories' => $options->tags(),
+            'quickTags' => $options->mostUsedTags(),
             'playlistLibraries' => $options->playlists(),
             'gigs' => Gig::selectItems(),
             'gigMinutes' => $this->gigMinutes(),

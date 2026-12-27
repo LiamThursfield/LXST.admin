@@ -2,6 +2,7 @@ import { useHttp } from '@inertiajs/vue3';
 import nextSongs from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/LiveSuggestionController';
 import { NO_LIMIT } from '@/tenant/components/dj/artistRun';
 import type { PickedRecord } from '@/tenant/components/dj/SearchPicker.vue';
+import { wholeLibrary } from '@/tenant/components/dj/suggestionFilters';
 import type {
     LiveSuggestionOptions,
     LiveSuggestionSetup,
@@ -20,17 +21,7 @@ export function startingOptions(
 ): LiveSuggestionOptions {
     return {
         mode: 'quick',
-        pool: {
-            tags: [],
-            tagMatch: 'any',
-            energy: [],
-            bpmMin: null,
-            bpmMax: null,
-            playlists: [],
-            artists: [],
-            excludedGigs: [],
-            preference: 'fresh',
-        },
+        pool: wholeLibrary(),
         maxArtistRun: setup.max_artist_run,
         suggestions: setup.suggestions,
         mixingRules: null,
