@@ -16,6 +16,7 @@ use App\Services\Dj\Matching\ArtistCredits;
 use App\Services\Dj\Matching\TrackNormaliser;
 use App\Services\Dj\SongPlays;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 
 /**
@@ -94,8 +95,28 @@ class SongPicker
      */
     public function doNotPlays(SongList $setlist): array
     {
-        $ids = $setlist->items
-            ->filter(fn (SongListItem $item) => $item->type === SetlistSongType::DoNotPlay)
+        return $this->songsMeant($setlist->items->filter(fn (SongListItem $item) => $item->type === SetlistSongType::DoNotPlay));
+    }
+
+    /**
+     * The library's songs that are in a setlist's running order, including those typed in by hand. An
+     * artist without a title could mean any of their songs, so it's none of them. Expects `items` loaded.
+     *
+     * @return list<int>
+     */
+    public function planned(SongList $setlist): array
+    {
+        return $this->songsMeant($setlist->items->filter(fn (SongListItem $item) => $item->type !== SetlistSongType::DoNotPlay
+            && ($item->canonical_track_id !== null || trim((string) $item->custom_title) !== '')));
+    }
+
+    /**
+     * @param  Collection<int, SongListItem>  $items
+     * @return list<int>
+     */
+    protected function songsMeant(Collection $items): array
+    {
+        $ids = $items
             ->flatMap(fn (SongListItem $item) => $item->canonical_track_id !== null
                 ? [$item->canonical_track_id]
                 : CanonicalTrack::query()

@@ -7,6 +7,7 @@ use App\Data\Dj\Mix;
 use App\Data\Dj\MixingRules;
 use App\Data\Dj\NextSongSuggestions;
 use App\Data\Dj\SetBrief;
+use App\Data\Dj\SetSoFar;
 use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\ReplyOrder;
 use App\Enums\Dj\SetlistBuilderType;
@@ -31,6 +32,7 @@ use App\Services\Dj\Mixing\NextSongs;
 use App\Services\Dj\Mixing\SetBuilder;
 use App\Services\Dj\Mixing\Shortlist;
 use App\Services\Dj\Mixing\SongPicker;
+use App\Services\Dj\Mixing\TransitionRater;
 use App\Services\Dj\SongCopies;
 use App\Services\Dj\SongFilterOptions;
 use App\Services\Dj\SongLists;
@@ -63,16 +65,10 @@ class SetlistBuilderController extends Controller
 
         // From a link to one way of building, e.g. ?type=ai
         $type = $request->query('type');
-        // Carrying on a setlist song by song comes later (#331)
-        $types = array_values(array_filter(
-            SetlistBuilderType::cases(),
-            fn (SetlistBuilderType $type) => $setlist === null || $type !== SetlistBuilderType::SongBySong,
-        ));
-        $chosenType = is_string($type) ? SetlistBuilderType::tryFrom($type) : null;
 
         return Inertia::render('admin/dj/setlist/Build', [
-            'type' => in_array($chosenType, $types, true) ? $chosenType : null,
-            'types' => array_map(fn (SetlistBuilderType $type) => $type->toSelectItem(), $types),
+            'type' => is_string($type) ? SetlistBuilderType::tryFrom($type) : null,
+            'types' => SetlistBuilderType::asSelectItems(),
             'setlist' => $setlist === null ? null : [
                 'id' => $setlist->id,
                 'name' => $setlist->name,
@@ -156,35 +152,83 @@ class SetlistBuilderController extends Controller
     }
 
     /**
-     * A set being built song by song, and suggestions for its next song. Nothing is saved.
+     * A set being built song by song, and suggestions for its next song. With a setlist, that's its
+     * running order with the songs picked after it. Nothing is saved.
      */
-    public function next(SetlistNextSongRequest $request, SongPicker $picker, SetBuilder $builder, NextSongs $nextSongs): JsonResponse
+    public function next(SetlistNextSongRequest $request, SongPicker $picker, TransitionRater $rater, NextSongs $nextSongs): JsonResponse
     {
-        $songs = $picker->songs($request->songIds());
-        $options = $request->brief($picker, []);
-        $set = $builder->inOrder(new SetBrief(rules: $options->rules, minutes: $options->minutes, songs: $options->songs, maxArtistRun: $options->maxArtistRun), $songs);
+        $items = $request->setlistItems();
+        $picked = $picker->songs($request->songIds());
+        $songs = [...array_map(fn (SongListItem $item) => $item->asSong(), $items), ...$picked];
+        $brief = $request->brief($picker, []);
+        $rules = $brief->rules;
 
-        $suggested = count($songs) < SetBrief::MAX_SONGS
-            ? $nextSongs->suggest($songs, $request->pool($picker), $options->rules, $options->maxArtistRun, (int) $request->validated('suggestions'), $request->seenIds())
+        $set = new SetSoFar(
+            songs: $songs,
+            mixes: $rater->mixes($songs, $rules),
+            playTimes: array_map(fn (CanonicalTrack $song) => $rules->playTime($song->duration), $songs),
+        );
+
+        $suggested = count($picked) < SetBrief::MAX_SONGS
+            ? $nextSongs->suggest($songs, $request->pool($picker), $rules, $brief->maxArtistRun, (int) $request->validated('suggestions'), $request->seenIds())
             : new NextSongSuggestions;
         (new Collection($suggested->songs))->load('tagAssignments.tag');
 
-        $mustPlayIds = $this->handPickedType() === SetlistSongType::MustPlay ? $request->songIds() : [];
-
         return response()->json([
-            'set' => $this->setData($set, $mustPlayIds, count($songs)),
+            'set' => [
+                'songs' => $this->songsSoFar($set, $items),
+                'mixes' => $set->mixes,
+                'length' => $set->length(),
+                'is_short' => $set->isShortOf($brief->minutes, $brief->songs),
+            ],
             'suggestions' => array_map(fn (CanonicalTrack $song, ?Mix $mix) => [
-                'id' => $song->id,
-                'title' => $song->title,
-                'artist' => $song->artist?->name,
-                'bpm' => (float) $song->bpm > 0 ? (float) $song->bpm : null,
-                'key' => LibraryTrackResource::key($song->key),
+                ...$this->song($song),
                 'tags' => SongResource::tags($song),
                 // How the last song mixes into it
                 'mix' => $mix,
             ], $suggested->songs, $suggested->mixes),
             'mixing_count' => $suggested->mixingCount,
         ]);
+    }
+
+    /**
+     * @param  list<SongListItem>  $items  The setlist's songs the set starts with
+     * @return list<array<string, mixed>>
+     */
+    protected function songsSoFar(SetSoFar $set, array $items): array
+    {
+        $startsAt = 0;
+        $songs = [];
+
+        foreach ($set->songs as $index => $song) {
+            $item = $items[$index] ?? null;
+            $songs[] = [
+                ...$this->song($song),
+                // Null for a song that was just picked
+                'item_id' => $item?->id,
+                'is_must_play' => ($item === null ? $this->handPickedType() : $item->type) === SetlistSongType::MustPlay,
+                'starts_at' => $startsAt,
+            ];
+            $startsAt += $set->playTimes[$index];
+        }
+
+        return $songs;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function song(CanonicalTrack $song): array
+    {
+        return [
+            // Null for a song that isn't in the library
+            'id' => $song->exists ? $song->id : null,
+            'title' => $song->title,
+            'artist' => $song->artist?->name,
+            // Rekordbox gives songs it hasn't analysed a BPM of 0
+            'bpm' => (float) $song->bpm > 0 ? (float) $song->bpm : null,
+            'key' => LibraryTrackResource::key($song->key),
+        ];
     }
 
     /**
@@ -238,32 +282,20 @@ class SetlistBuilderController extends Controller
      */
     protected function builtSet(SetlistBuildRequest $request, SetBrief $brief, BuiltSet $set, int $matchingCount, array $warnings, array $copies): JsonResponse
     {
-        return response()->json($this->setData($set, $request->mustPlayIds(), $matchingCount, $request->reply() !== '', [
-            ...$warnings,
-            $brief->maxArtistRun !== null && $set->longestArtistRun > $brief->maxArtistRun
-                ? (string) __('dj.setlists.builder.warnings.artist_run', ['count' => $set->longestArtistRun])
-                : null,
-        ], $copies));
-    }
-
-    /**
-     * @param  list<int>  $mustPlayIds
-     * @param  int  $matchingCount  How many songs it was picked from
-     * @param  list<string|null>  $warnings
-     * @param  array<int, int>  $copies  The library track chosen for a song, by song ID
-     * @return array<string, mixed>
-     */
-    protected function setData(BuiltSet $set, array $mustPlayIds, int $matchingCount, bool $isFromReply = false, array $warnings = [], array $copies = []): array
-    {
-        return [
-            'songs' => $this->songs($set, $mustPlayIds, $this->copies->valid($copies)),
+        return response()->json([
+            'songs' => $this->songs($set, $request->mustPlayIds(), $this->copies->valid($copies)),
             'mixes' => $set->mixes,
             'length' => $set->length(),
             'matching_count' => $matchingCount,
-            'is_from_reply' => $isFromReply,
+            'is_from_reply' => $request->reply() !== '',
             'is_short' => $set->isShort,
-            'warnings' => array_values(array_filter($warnings)),
-        ];
+            'warnings' => array_values(array_filter([
+                ...$warnings,
+                $brief->maxArtistRun !== null && $set->longestArtistRun > $brief->maxArtistRun
+                    ? __('dj.setlists.builder.warnings.artist_run', ['count' => $set->longestArtistRun])
+                    : null,
+            ])),
+        ]);
     }
 
     protected function lengthAskedFor(SetBrief $brief): string
@@ -285,7 +317,8 @@ class SetlistBuilderController extends Controller
 
     /**
      * Saves a built set over the setlist it was built from, or as a new private one. A new one made from
-     * a setlist starts as a copy of it, so it has the same do not plays and notes.
+     * a setlist starts as a copy of it, so it has the same do not plays and notes. Songs picked one by
+     * one go after the setlist's own.
      */
     public function store(SetlistSaveSetRequest $request, SongLists $songLists): RedirectResponse
     {
@@ -309,7 +342,11 @@ class SetlistBuilderController extends Controller
                 }
             }
 
-            $songLists->applySet($setlist, $request->ids('song_ids'), $request->ids('must_play'), $request->mixingRules(), $removeItemIds, $user, $trackIds);
+            if ($source !== null && $request->boolean('add_to_end')) {
+                $songLists->addToEnd($setlist, $request->ids('song_ids'), $request->ids('must_play'), $request->mixingRules(), $user);
+            } else {
+                $songLists->applySet($setlist, $request->ids('song_ids'), $request->ids('must_play'), $request->mixingRules(), $removeItemIds, $user, $trackIds);
+            }
 
             return $setlist;
         });
@@ -350,11 +387,7 @@ class SetlistBuilderController extends Controller
 
         foreach ($set->songs as $index => $song) {
             $songs[] = [
-                'id' => $song->id,
-                'title' => $song->title,
-                'artist' => $song->artist?->name,
-                'bpm' => $song->bpm === null ? null : (float) $song->bpm,
-                'key' => LibraryTrackResource::key($song->key),
+                ...$this->song($song),
                 'is_must_play' => in_array($song->id, $mustPlayIds, true),
                 // The one chosen, if any
                 'copy' => isset($copies[$song->id]) ? $this->copies->describe($copies[$song->id]) : null,

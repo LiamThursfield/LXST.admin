@@ -138,6 +138,27 @@ class SongLists
     }
 
     /**
+     * Adds songs picked one by one after a setlist's songs, which stay as they are, with the rules they
+     * were picked by. Any added to it since are left out, rather than being on it twice.
+     *
+     * @param  list<int>  $songIds  In running order
+     * @param  list<int>  $mustPlayIds
+     */
+    public function addToEnd(SongList $list, array $songIds, array $mustPlayIds, MixingRules $rules, ?User $user = null): void
+    {
+        DB::transaction(function () use ($list, $songIds, $mustPlayIds, $rules, $user): void {
+            $planned = $list->items()->whereNot('type', SetlistSongType::DoNotPlay)->whereIn('canonical_track_id', $songIds)->pluck('canonical_track_id')->all();
+
+            $this->addMany($list, array_map(fn (int $songId) => [
+                'canonical_track_id' => $songId,
+                'type' => in_array($songId, $mustPlayIds, true) ? SetlistSongType::MustPlay : SetlistSongType::Maybe,
+            ], array_values(array_diff($songIds, $planned))), $user);
+
+            $list->fill(['mixing_rules' => $rules])->touch();
+        });
+    }
+
+    /**
      * Puts the list's songs in the given order. Songs not given keep their place after them.
      *
      * @param  list<int>  $itemIds

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BuiltSetData, MusicalKeyData, SongSuggestionData } from '@/types';
+import type { MusicalKeyData, SetSoFarData, SongSuggestionData } from '@/types';
 import SearchPicker from './SearchPicker.vue';
 import type { PickedRecord } from './SearchPicker.vue';
 import SetlistTransition from './SetlistTransition.vue';
@@ -10,7 +10,7 @@ import SongTagBadges from './SongTagBadges.vue';
  * searching for any other
  */
 const props = defineProps<{
-    set: BuiltSetData;
+    set: SetSoFarData;
     suggestions: SongSuggestionData[];
     /** How many songs mix well with the last one, whether they're suggested or not. */
     mixingCount: number;
@@ -35,6 +35,17 @@ const details = (song: { bpm: number | null; key: MusicalKeyData | null }) =>
     [song.bpm && `${song.bpm} BPM`, song.key?.value]
         .filter(Boolean)
         .join(' · ');
+
+/** What to know about the suggestions when none of them mix well, as far as anyone can tell. */
+const caution = computed(() => {
+    if (!last.value || !props.suggestions.length || props.mixingCount) {
+        return null;
+    }
+
+    return props.suggestions.every(({ mix }) => mix?.rating === 'unknown')
+        ? label('unknown_mix')
+        : label('none_mix');
+});
 
 const help = computed(() =>
     last.value === null
@@ -75,11 +86,11 @@ const help = computed(() =>
             />
 
             <UAlert
-                v-if="last && suggestions.length && mixingCount === 0"
+                v-if="caution"
                 color="warning"
                 variant="subtle"
                 icon="i-lucide-triangle-alert"
-                :description="label('none_mix')"
+                :description="caution"
             />
             <p v-if="!suggestions.length" class="text-muted text-sm">
                 {{ label('none_left') }}

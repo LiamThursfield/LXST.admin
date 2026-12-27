@@ -374,7 +374,7 @@ const songBySong = useSongBySong(
 );
 
 const { isConfirmOpen, leave, stay } = useUnsavedChanges(
-    () => songBySong.songIds.length > 0,
+    () => songBySong.picked.length > 0,
 );
 
 const saveOpen = ref(false);
@@ -382,9 +382,10 @@ const saveOpen = ref(false);
 /** The set that would be saved. */
 const finished = computed(() =>
     type.value === 'song_by_song'
-        ? songBySong.set && songBySong.mixingRules
-            ? { set: songBySong.set, mixingRules: songBySong.mixingRules }
-            : null
+        ? songBySong.mixingRules && {
+              set: { songs: songBySong.picked },
+              mixingRules: songBySong.mixingRules,
+          }
         : result.value,
 );
 
@@ -619,7 +620,14 @@ const breadcrumbs = computed(() => [
                             {{ item.label }}
                         </span>
                         <span class="text-muted text-sm">
-                            {{ label(`types.${item.value}`) }}
+                            {{
+                                setlist && item.value === 'song_by_song'
+                                    ? trans(
+                                          'dj.setlists.builder.types.song_by_song_setlist',
+                                          { name: setlist.name },
+                                      )
+                                    : label(`types.${item.value}`)
+                            }}
                         </span>
                     </button>
                 </div>
@@ -705,6 +713,7 @@ const breadcrumbs = computed(() => [
                     :title="label('songs.title')"
                     :description="label('songs.help')"
                     variant="subtle"
+                    :ui="{ container: 'min-w-0' }"
                 >
                     <SetlistPoolFields
                         v-model:choices="choices.pool"
@@ -723,7 +732,17 @@ const breadcrumbs = computed(() => [
                     </UFormField>
                 </UPageCard>
 
-                <UPageCard :title="label('length.title')" variant="subtle">
+                <UPageCard
+                    :title="label('length.title')"
+                    :description="
+                        setlist && type === 'song_by_song'
+                            ? trans('dj.setlists.builder.length.setlist_help', {
+                                  name: setlist.name,
+                              })
+                            : undefined
+                    "
+                    variant="subtle"
+                >
                     <UFormField :label="trans('dj.setlists.fields.gig')">
                         <USelectMenu
                             v-model="choices.gigId"
@@ -833,6 +852,7 @@ const breadcrumbs = computed(() => [
                     <SongBySongBuilder
                         v-if="songBySong.set"
                         :set="songBySong.set"
+                        :setlist="setlist?.name ?? null"
                         :suggestions="songBySong.suggestions"
                         :mixing-count="songBySong.mixingCount"
                         :rates-keys="songBySong.mixingRules?.key_rule !== 'off'"
@@ -902,6 +922,7 @@ const breadcrumbs = computed(() => [
             :set="finished.set"
             :mixing-rules="finished.mixingRules"
             :setlist="setlist"
+            :is-addition="setlist !== null && type === 'song_by_song'"
             :gig-id="choices.gigId"
             :gigs="gigs"
         />
@@ -909,7 +930,13 @@ const breadcrumbs = computed(() => [
         <UModal
             v-model:open="isConfirmOpen"
             :title="trans('common.editor.leave_title')"
-            :description="label('song_by_song.leave')"
+            :description="
+                setlist
+                    ? trans('dj.setlists.builder.song_by_song.leave_setlist', {
+                          name: setlist.name,
+                      })
+                    : label('song_by_song.leave')
+            "
         >
             <template #body>
                 <div class="flex justify-end gap-2">

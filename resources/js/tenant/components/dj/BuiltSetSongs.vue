@@ -1,20 +1,21 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="Song extends SetSongData">
 import { clock } from '@/tenant/components/dj/clock';
 import SetlistTransition from '@/tenant/components/dj/SetlistTransition.vue';
-import type { BuiltSetData } from '@/types';
+import type { MixData, SetSongData } from '@/types';
 
 /**
  * A set's songs in running order, with how each mixes into the next and when it starts. The slot goes
  * at the end of each song, for what can be done with it.
  */
 defineProps<{
-    set: BuiltSetData;
+    /** Each mix is into the next song. */
+    set: { songs: Song[]; mixes: MixData[] };
     /** Whether the rules it was built by look at keys. */
     ratesKeys: boolean;
 }>();
 
 defineSlots<{
-    default(props: { song: BuiltSetData['songs'][number] }): unknown;
+    default(props: { song: Song }): unknown;
 }>();
 
 const { trans } = useTrans();
@@ -22,7 +23,7 @@ const { trans } = useTrans();
 
 <template>
     <ol class="flex flex-col">
-        <li v-for="(song, index) in set.songs" :key="song.id">
+        <li v-for="(song, index) in set.songs" :key="index">
             <SetlistTransition
                 v-if="index > 0"
                 :transition="set.mixes[index - 1]"
@@ -37,9 +38,9 @@ const { trans } = useTrans();
                 <div class="min-w-0 flex-1">
                     <p class="flex flex-wrap items-center gap-x-2">
                         <span class="text-highlighted font-medium">
-                            {{ song.title }}
+                            {{ song.title || song.artist }}
                         </span>
-                        <span class="text-muted text-sm">
+                        <span v-if="song.title" class="text-muted text-sm">
                             {{ song.artist }}
                         </span>
                     </p>

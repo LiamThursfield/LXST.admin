@@ -68,7 +68,8 @@ const playlistGroups = computed<GroupedItem[][]>(() =>
 </script>
 
 <template>
-    <div class="flex flex-col gap-6">
+    <!-- min-w-0 so a long list of choices is cut short, instead of widening the card's grid -->
+    <div class="flex min-w-0 flex-col gap-6">
         <UFormField :label="label('fields.tags')" :error="errorOf('tags')">
             <USelectMenu
                 v-model="choices.tags"

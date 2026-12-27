@@ -40,16 +40,31 @@ class TransitionRater
     public function rate(array $items, MixingRules $rules): array
     {
         $transitions = [];
-        $shift = 0;
 
-        foreach (array_slice($items, 1) as $index => $to) {
-            $from = $items[$index];
-            $mix = $this->mix($from->song, $to->song, $rules, $shift);
-            $shift = $mix->key_shift;
-            $transitions[] = new Transition($from->id, $to->id, $mix->rating, $mix->bpm_change, $mix->tempo, $mix->key_match, $mix->key_shift);
+        foreach ($this->mixes(array_map(fn (SongListItem $item) => $item->song, $items), $rules) as $index => $mix) {
+            $transitions[] = new Transition($items[$index]->id, $items[$index + 1]->id, $mix->rating, $mix->bpm_change, $mix->tempo, $mix->key_match, $mix->key_shift);
         }
 
         return $transitions;
+    }
+
+    /**
+     * How each song mixes into the next, where a song moved to match the last one stays moved for its own mix
+     *
+     * @param  list<CanonicalTrack|null>  $songs  In the order they're played
+     * @return list<Mix> One fewer than the songs
+     */
+    public function mixes(array $songs, MixingRules $rules): array
+    {
+        $mixes = [];
+        $shift = 0;
+
+        foreach (array_slice($songs, 1) as $index => $song) {
+            $mixes[] = $mix = $this->mix($songs[$index], $song, $rules, $shift);
+            $shift = $mix->key_shift;
+        }
+
+        return $mixes;
     }
 
     /**

@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import type { BuiltSetData, SongSuggestionData } from '@/types';
+import type { SetSoFarData, SongSuggestionData } from '@/types';
 import BuiltSetSongs from './BuiltSetSongs.vue';
 import { clock } from './clock';
 import NextSongCard from './NextSongCard.vue';
 
 /**
- * Builds a set song by song: what to play next, and the set so far
+ * Builds a set song by song: what to play next, and the set so far. It can carry on a setlist, whose own
+ * songs stay as they are.
  */
 const props = defineProps<{
-    set: BuiltSetData;
+    set: SetSoFarData;
+    /** The name of the setlist it carries on, if any. */
+    setlist: string | null;
     suggestions: SongSuggestionData[];
     mixingCount: number;
     ratesKeys: boolean;
@@ -33,6 +36,9 @@ const label = (key: string, values: Record<string, string | number> = {}) =>
     trans(`dj.setlists.builder.song_by_song.${key}`, values);
 
 const count = computed(() => props.set.songs.length);
+const pickedCount = computed(
+    () => props.set.songs.filter((song) => song.item_id === null).length,
+);
 
 const soFar = computed(() =>
     props.minutes === null
@@ -55,6 +61,10 @@ const soFar = computed(() =>
 const reached = computed(() => {
     if (!count.value || props.set.is_short) {
         return null;
+    }
+
+    if (props.setlist && !pickedCount.value) {
+        return label('already_reached', { name: props.setlist });
     }
 
     return props.minutes === null
@@ -99,7 +109,7 @@ function add(song: { id: number; title: string }) {
                 :mixing-count="mixingCount"
                 :rates-keys="ratesKeys"
                 :loading="loading"
-                :is-full="count >= maxSongs"
+                :is-full="pickedCount >= maxSongs"
                 :reached="reached"
                 @add="add"
                 @shuffle="$emit('shuffle')"
@@ -108,7 +118,7 @@ function add(song: { id: number; title: string }) {
 
         <UPageCard
             v-if="count"
-            :title="trans('dj.setlists.builder.result.title')"
+            :title="setlist ?? trans('dj.setlists.builder.result.title')"
             variant="subtle"
         >
             <template #description>
@@ -116,18 +126,30 @@ function add(song: { id: number; title: string }) {
             </template>
 
             <BuiltSetSongs v-slot="{ song }" :set="set" :rates-keys="ratesKeys">
-                <UButton
-                    color="neutral"
-                    variant="ghost"
-                    icon="i-lucide-x"
-                    class="shrink-0"
-                    :disabled="loading"
-                    :aria-label="label('remove_song', { title: song.title })"
-                    @click="$emit('remove', song.id)"
-                />
+                <template v-if="song.id !== null && song.item_id === null">
+                    <UBadge
+                        v-if="setlist"
+                        color="primary"
+                        variant="subtle"
+                        class="shrink-0"
+                    >
+                        {{ label('new') }}
+                    </UBadge>
+                    <UButton
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-lucide-x"
+                        class="shrink-0"
+                        :disabled="loading"
+                        :aria-label="
+                            label('remove_song', { title: song.title ?? '' })
+                        "
+                        @click="$emit('remove', song.id)"
+                    />
+                </template>
             </BuiltSetSongs>
 
-            <div class="flex justify-end">
+            <div v-if="pickedCount" class="flex justify-end">
                 <UButton
                     icon="i-lucide-save"
                     :disabled="loading"
