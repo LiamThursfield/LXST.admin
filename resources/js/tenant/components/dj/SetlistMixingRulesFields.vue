@@ -8,6 +8,8 @@ import type { MixingRulesData, SelectItem } from '@/types';
 const props = defineProps<{
     keyRules: SelectItem[];
     errors: Partial<Record<keyof MixingRulesData, string>>;
+    /** Leaves out how much of each song is played. */
+    onlyMixing?: boolean;
 }>();
 
 const rules = defineModel<MixingRulesData>('rules', { required: true });
@@ -105,6 +107,7 @@ const shiftItems = computed(() =>
             />
         </UFormField>
         <UFormField
+            v-if="!onlyMixing"
             :label="trans('dj.setlists.mixing.fields.play_time')"
             :help="trans('dj.setlists.mixing.play_time_help')"
         >

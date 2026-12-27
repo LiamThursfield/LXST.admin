@@ -2,9 +2,12 @@
 
 namespace App\Http\Resources\Tenant\Admin\Dj;
 
+use App\Data\Dj\Mix;
+use App\Data\Dj\NextSongSuggestions;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Tags\SongTagger;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -56,5 +59,39 @@ class SongResource extends JsonResource
             'source_label' => $row->source->label(),
             'needs_review' => $row->isAwaitingReview(),
         ])->all();
+    }
+
+    /**
+     * A song in a set, which might not be in the library. Expects `artist` loaded.
+     *
+     * @return array{id: int|null, title: string, artist: string|null, bpm: float|null, key: array<string, mixed>|null}
+     */
+    public static function inSet(CanonicalTrack $song): array
+    {
+        return [
+            // Null for a song that isn't in the library
+            'id' => $song->exists ? $song->id : null,
+            'title' => $song->title,
+            'artist' => $song->artist?->name,
+            // Rekordbox gives songs it hasn't analysed a BPM of 0
+            'bpm' => (float) $song->bpm > 0 ? (float) $song->bpm : null,
+            'key' => LibraryTrackResource::key($song->key),
+        ];
+    }
+
+    /**
+     * Songs that could be played next, with how the last one mixes into each
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function suggestions(NextSongSuggestions $suggested): array
+    {
+        (new Collection($suggested->songs))->load('tagAssignments.tag');
+
+        return array_map(fn (CanonicalTrack $song, ?Mix $mix) => [
+            ...self::inSet($song),
+            'tags' => self::tags($song),
+            'mix' => $mix,
+        ], $suggested->songs, $suggested->mixes);
     }
 }

@@ -10,9 +10,13 @@ import type {
 /**
  * The request queue's live updates and actions, shared by the admin page and booth mode
  */
-export function useRequestQueue(gig: () => RequestQueueGig | null) {
+export function useRequestQueue(
+    gig: () => RequestQueueGig | null,
+    /** Other props to keep up to date. */
+    alsoRefresh: string[] = [],
+) {
     // New requests show within a few seconds; polling pauses while the tab is in the background
-    usePoll(5000, { only: ['gig', 'requests'] });
+    usePoll(5000, { only: ['gig', 'requests', ...alsoRefresh] });
 
     // Requests being changed, so their buttons show as busy
     const busy = ref<number[]>([]);

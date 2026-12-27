@@ -5,6 +5,11 @@ import {
     shortlist as buildShortlist,
 } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistBuilderController';
 import { index } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistController';
+import {
+    NO_LIMIT,
+    useArtistRunItems,
+    useArtistRunLimit,
+} from '@/tenant/components/dj/artistRun';
 import BuiltSetCard from '@/tenant/components/dj/BuiltSetCard.vue';
 import { chosenCopies } from '@/tenant/components/dj/chosenCopies';
 import { clock } from '@/tenant/components/dj/clock';
@@ -57,9 +62,6 @@ const { trans } = useTrans();
 const toast = useToast();
 
 const label = (key: string) => trans(`dj.setlists.builder.${key}`);
-
-/** A select can't have a blank value, so no limit on an artist's songs in a row is 0. */
-const NO_LIMIT = 0;
 
 const minutesFor = (gigId: number | null) =>
     (gigId === null ? undefined : props.gigMinutes[gigId]) ??
@@ -142,19 +144,9 @@ watch(
     },
 );
 
-// A set of only certain artists needs them back to back, unless a limit has been chosen
-watch(
-    () => choices.pool.artists.length > 0,
-    (hasArtists) => {
-        if (
-            hasArtists &&
-            choices.maxArtistRun === props.defaults.max_artist_run
-        ) {
-            choices.maxArtistRun = NO_LIMIT;
-        } else if (!hasArtists && choices.maxArtistRun === NO_LIMIT) {
-            choices.maxArtistRun = props.defaults.max_artist_run;
-        }
-    },
+useArtistRunLimit(
+    () => choices,
+    () => props.defaults.max_artist_run,
 );
 
 const payload = computed(() => ({
@@ -429,13 +421,7 @@ const lengthItems = computed(() => [
     { value: 'songs', label: label('length.by_songs') },
 ]);
 
-const artistRunItems = computed(() => [
-    ...[1, 2, 3, 4, 5, 10].map((count) => ({
-        value: count,
-        label: trans('dj.setlists.builder.up_to', { count }),
-    })),
-    { value: NO_LIMIT, label: label('no_limit') },
-]);
+const artistRunItems = useArtistRunItems();
 
 const gigItems = computed(() => [
     { value: null, label: trans('dj.setlists.no_gig') },

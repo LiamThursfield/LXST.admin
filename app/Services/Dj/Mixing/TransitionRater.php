@@ -97,6 +97,14 @@ class TransitionRater
     }
 
     /**
+     * Whether enough is known about a song to tell what mixes with it
+     */
+    public function isKnown(CanonicalTrack $song, MixingRules $rules): bool
+    {
+        return $this->bpm($song) !== null && ($song->key !== null || $rules->key_rule === KeyRule::Off);
+    }
+
+    /**
      * Half and double time only count when the BPM itself is too far off
      *
      * @return array{TempoMatch, float}|array{null, null}

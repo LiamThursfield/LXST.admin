@@ -36,6 +36,7 @@ class RequestQueueItemResource extends JsonResource
             'title' => $item->title(),
             'artist' => $item->artist(),
             'in_library' => $song !== null,
+            'song_id' => $song?->id,
             'song_url' => $song === null ? null : route('admin.dj.songs.show', $song),
             'bpm' => $song?->bpm === null ? null : (float) $song->bpm,
             'key' => LibraryTrackResource::key($song?->key),
