@@ -27,7 +27,6 @@ import {
     wholeLibrary,
     withoutFilters,
 } from '@/tenant/components/dj/suggestionFilters';
-import SuggestionFiltersPanel from '@/tenant/components/dj/SuggestionFiltersPanel.vue';
 import { useSetlistPrompt } from '@/tenant/components/dj/useSetlistPrompt';
 import { useShortlistPrompt } from '@/tenant/components/dj/useShortlistPrompt';
 import { useSongBySong } from '@/tenant/components/dj/useSongBySong';
@@ -606,7 +605,12 @@ const breadcrumbs = computed(() => [
         <div
             ref="stepPanel"
             tabindex="-1"
-            class="mx-auto flex w-full max-w-4xl scroll-mt-6 flex-col gap-6 outline-none"
+            class="mx-auto flex w-full scroll-mt-6 flex-col gap-6 outline-none"
+            :class="
+                step === 'start' && type === 'song_by_song'
+                    ? 'max-w-7xl'
+                    : 'max-w-4xl'
+            "
         >
             <UStepper
                 :model-value="step"
@@ -875,6 +879,7 @@ const breadcrumbs = computed(() => [
                 <template v-if="type === 'song_by_song'">
                     <SongBySongBuilder
                         v-if="songBySong.set"
+                        v-model:filters-open="areFiltersOpen"
                         :set="songBySong.set"
                         :setlist="setlist?.name ?? null"
                         :suggestions="songBySong.suggestions"
@@ -897,6 +902,43 @@ const breadcrumbs = computed(() => [
                                 :quick-tags="quickTags"
                                 :tag-categories="tagCategories"
                                 @open="areFiltersOpen = true"
+                            />
+                        </template>
+                        <template #filter-fields>
+                            <SetlistPoolFields
+                                v-model:choices="choices.pool"
+                                v-bind="poolFields"
+                            />
+                            <UFormField
+                                :label="label('fields.suggestions')"
+                                :error="errorOf('suggestions')"
+                            >
+                                <USelect
+                                    v-model="choices.suggestions"
+                                    :items="suggestionItems"
+                                    class="w-full"
+                                />
+                            </UFormField>
+                            <UFormField
+                                :label="label('fields.max_artist_run')"
+                                :error="errorOf('max_artist_run')"
+                            >
+                                <USelect
+                                    v-model="choices.maxArtistRun"
+                                    :items="artistRunItems"
+                                    class="w-full"
+                                />
+                            </UFormField>
+
+                            <USeparator />
+
+                            <h3 class="text-highlighted font-semibold">
+                                {{ trans('dj.setlists.mixing.title') }}
+                            </h3>
+                            <SetlistMixingRulesFields
+                                :rules="choices.mixingRules"
+                                :key-rules="keyRules"
+                                :errors="mixingErrors"
                             />
                         </template>
                     </SongBySongBuilder>
@@ -950,47 +992,6 @@ const breadcrumbs = computed(() => [
                 </div>
             </template>
         </div>
-
-        <SuggestionFiltersPanel
-            v-model:open="areFiltersOpen"
-            @clear="clearFilters"
-        >
-            <SetlistPoolFields
-                v-model:choices="choices.pool"
-                v-bind="poolFields"
-            />
-            <UFormField
-                :label="label('fields.suggestions')"
-                :error="errorOf('suggestions')"
-            >
-                <USelect
-                    v-model="choices.suggestions"
-                    :items="suggestionItems"
-                    class="w-full"
-                />
-            </UFormField>
-            <UFormField
-                :label="label('fields.max_artist_run')"
-                :error="errorOf('max_artist_run')"
-            >
-                <USelect
-                    v-model="choices.maxArtistRun"
-                    :items="artistRunItems"
-                    class="w-full"
-                />
-            </UFormField>
-
-            <USeparator />
-
-            <h3 class="text-highlighted font-semibold">
-                {{ trans('dj.setlists.mixing.title') }}
-            </h3>
-            <SetlistMixingRulesFields
-                :rules="choices.mixingRules"
-                :key-rules="keyRules"
-                :errors="mixingErrors"
-            />
-        </SuggestionFiltersPanel>
 
         <SetlistSaveModal
             v-if="finished"

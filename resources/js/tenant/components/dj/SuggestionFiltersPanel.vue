@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SuggestionFiltersFooter from './SuggestionFiltersFooter.vue';
+
 /**
  * Every filter for song suggestions, in a panel beside them. The fields go in the slot, and take effect
  * as they're changed.
@@ -26,20 +28,10 @@ const label = (key: string) => trans(`dj.setlists.builder.filters.${key}`);
         </template>
 
         <template #footer>
-            <div class="flex w-full items-center justify-between gap-2">
-                <UButton
-                    size="lg"
-                    color="neutral"
-                    variant="ghost"
-                    :label="label('clear')"
-                    @click="$emit('clear')"
-                />
-                <UButton
-                    size="lg"
-                    :label="label('done')"
-                    @click="open = false"
-                />
-            </div>
+            <SuggestionFiltersFooter
+                @clear="$emit('clear')"
+                @done="open = false"
+            />
         </template>
     </USlideover>
 </template>
