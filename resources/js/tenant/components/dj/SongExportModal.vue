@@ -176,8 +176,8 @@ const downloadUrl = computed(() => {
                 />
                 <UButton
                     v-if="downloadUrl"
-                    as="a"
                     :href="downloadUrl"
+                    external
                     download
                     icon="i-lucide-download"
                     :label="label('download')"
