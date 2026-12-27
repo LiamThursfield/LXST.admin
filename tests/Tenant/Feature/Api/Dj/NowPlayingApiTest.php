@@ -2,6 +2,7 @@
 
 use App\Enums\Api\ApiTokenAbility;
 use App\Enums\Dj\HistorySource;
+use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\RequestStatus;
 use App\Enums\TenantModule;
 use App\Models\Dj\CanonicalArtist;
@@ -152,6 +153,22 @@ test('the gig\'s played tracks show unmatched plays by their reported artist and
             ->where('played.data.0.artist', 'Daft Punk')
         );
 });
+
+test('a play keeps its reported BPM and key', function () {
+    reportPlay($this, ['artist' => 'Daft Punk', 'title' => 'One More Time', 'bpm' => 122.75, 'key' => 'Bbm'])->assertCreated();
+
+    expect(HistoryPlay::sole())->bpm->toBe('122.75')->key->toBe(MusicalKey::BFlatMinor);
+});
+
+test('a BPM or key that isn\'t known or can\'t be read is left out, without losing the play', function (array $details) {
+    reportPlay($this, ['title' => 'One More Time', ...$details])->assertCreated();
+
+    expect(HistoryPlay::sole())->bpm->toBeNull()->key->toBeNull();
+})->with([
+    'not sent' => [[]],
+    'not analysed' => [['bpm' => 0, 'key' => '']],
+    'not a key' => [['key' => 'Unknown']],
+]);
 
 test('reports are validated', function () {
     reportPlay($this, ['title' => '', 'library_id' => 999, 'played_at' => now()->addHour()->toIso8601String(), 'gig' => 'nope', 'deck' => 9])

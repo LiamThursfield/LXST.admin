@@ -32,7 +32,9 @@ Report a track **once, when it goes live** (it becomes audible on the master out
 | `library_id` | integer | No | The LXST.admin library the track's from, if there are several. Must exist |
 | `played_at` | ISO 8601 date-time | No | When it went live. Defaults to now. At most a day ago, and not in the future |
 | `gig` | string | No | A gig's public ID, to report to that gig rather than the current one |
-| `bpm`, `key`, `deck` | number, string, integer (1–8) | No | Accepted for the CLI's own records; not used for matching |
+| `bpm` | number, 0–999 | No | Recommended. Kept with the play, so booth mode can suggest what to play next after a track that isn't in the library. 0 counts as unknown. Not used for matching |
+| `key` | string, ≤ 20 | No | As for `bpm`. Camelot (`8A`), Open Key (`1m`) or standard notation (`Am`); one that can't be read is left out |
+| `deck` | integer, 1–8 | No | Accepted for the CLI's own records; not used |
 
 Example:
 
@@ -42,6 +44,8 @@ Example:
   "library_id": 1,
   "artist": "Bicep",
   "title": "Glue",
+  "bpm": 129.97,
+  "key": "8A",
   "played_at": "2026-10-19T22:41:07+01:00",
   "deck": 2
 }
@@ -53,7 +57,7 @@ Example:
 2. **Matching:**
    - the library track with that `source_track_id` (in `library_id`, if given)
    - otherwise the song (canonical track) with the same normalised artist and title
-   - otherwise it's kept as an unmatched play with its reported artist and title
+   - otherwise it's kept as an unmatched play with its reported artist, title, BPM and key
 3. **The play** is added to the gig's live history session ("Live from Rekordbox", made with the first report), so it shows in the gig's played tracks and History.
 4. **Requests:** pending or accepted requests on the gig's list for the same song are marked **played**. A request matches if it's the same library song, or it's a custom request with the same artist and title once normalised.
 

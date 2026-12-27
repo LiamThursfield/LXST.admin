@@ -58,6 +58,8 @@ class NowPlayingRecorder
                 'source_track_id' => $report->source_track_id,
                 'artist' => $report->artist,
                 'title' => $report->title,
+                'bpm' => $report->bpm,
+                'key' => $report->key,
                 'position' => (int) $session->plays()->max('position') + 1,
                 'played_at' => $report->played_at,
             ]);
