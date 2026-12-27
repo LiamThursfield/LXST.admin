@@ -234,9 +234,24 @@ return [
             'title' => 'Build a set',
             'from' => 'From :name',
             'build_from' => 'Build from this',
+            'steps' => [
+                'type' => 'How to build',
+                'options' => 'Options',
+                'start' => 'Start',
+                'automatic' => 'Your set',
+                'ai' => 'Your AI',
+            ],
+            'types' => [
+                'title' => 'How do you want to build it?',
+                'automatic' => 'The app picks songs that fit what you choose, and puts them in the order that mixes best.',
+                'ai' => 'An AI you already use picks the songs. You can also paste in a list it\'s already made.',
+            ],
+            'next' => 'Next',
+            'change_options' => 'Change options',
             'songs' => [
                 'title' => 'Songs to pick from',
                 'help' => 'Leave everything empty to pick from your whole library. Songs hidden from requests are never picked.',
+                'fill_help' => 'Only used if your AI\'s list is short and you fill the rest.',
             ],
             'must' => [
                 'title' => 'Songs it must have',
@@ -298,7 +313,6 @@ return [
             'result' => [
                 'copy' => 'Copy: :title',
                 'title' => 'Your set',
-                'empty' => 'Build a set to see it here. Nothing is saved until you say so.',
                 'summary' => ':songs songs · :length',
                 'matching' => 'Picked from :count song that fits|Picked from :count songs that fit',
                 'from_reply' => ':count song read from the AI\'s reply|:count songs read from the AI\'s reply',
@@ -339,12 +353,22 @@ return [
                 'left_over_help' => 'These are on :name. Ticked songs stay, after the set. Untick any to leave them off.',
             ],
             'prompt' => [
-                'title' => 'Use your own AI',
+                'mode' => 'How it gets your songs',
                 'modes' => [
                     'connected' => 'It\'s connected over MCP',
                     'connected_help' => 'It finds songs in your library and builds the setlist itself.',
                     'shortlist' => 'It isn\'t connected',
-                    'shortlist_help' => 'The prompt includes a list of your songs to pick from, and you paste its reply here.',
+                    'shortlist_help' => 'The prompt includes a list of your songs to pick from, and you paste its reply back.',
+                    'reply' => 'It\'s already made a list',
+                    'reply_help' => 'E.g. from your exported song library. There\'s no prompt to copy.',
+                ],
+                'start' => [
+                    'connected' => 'Give your AI the prompt',
+                    'connected_help' => 'It finds the songs, and saves the setlist once you\'re happy with it.',
+                    'shortlist' => 'Give your AI the prompt',
+                    'shortlist_help' => 'Then paste its reply below. Nothing is saved until you say so.',
+                    'reply' => 'Paste your AI\'s list',
+                    'reply_help' => 'Each song needs to start with its # number. Nothing is saved until you say so.',
                 ],
                 'shares' => 'The prompt has your songs\' titles, artists, BPMs, keys, energy, tags and play counts in it.',
                 'copied_shortlist' => 'Prompt copied, with :count songs to pick from.',

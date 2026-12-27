@@ -337,6 +337,10 @@ return [
         'fuzzy' => 'Fuzzy',
     ],
 
+    'setlist_builder_type' => [
+        'automatic' => 'Automatic',
+        'ai' => 'Your own AI',
+    ],
     'song_preference' => [
         'fresh' => 'A fresh mix each time',
         'most_played' => 'Your most played',
