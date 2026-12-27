@@ -113,6 +113,14 @@ class SongIndexQuery
                 }),
                 AllowedFilter::callback('bpm_min', fn (Builder $query, string $value) => $query->where('bpm', '>=', (float) $value)),
                 AllowedFilter::callback('bpm_max', fn (Builder $query, string $value) => $query->where('bpm', '<=', (float) $value)),
+                AllowedFilter::callback('duration_min', function (Builder $query, string $value): void {
+                    /** @var Builder<CanonicalTrack> $query */
+                    $query->lengthBetween((float) $value, null);
+                }),
+                AllowedFilter::callback('duration_max', function (Builder $query, string $value): void {
+                    /** @var Builder<CanonicalTrack> $query */
+                    $query->lengthBetween(null, (float) $value);
+                }),
             )
             ->defaultSort('title')
             ->allowedSorts(

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Tenant\Admin\Dj;
 
 use App\Enums\Dj\MusicalKey;
+use App\Http\Requests\Tenant\Admin\Dj\Concerns\ValidatesLengthRange;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryArtist;
 use App\Models\Dj\LibraryTrack;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
 
 class LibraryTrackIndexRequest extends FormRequest
 {
+    use ValidatesLengthRange;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -39,9 +42,7 @@ class LibraryTrackIndexRequest extends FormRequest
             'filter.compatible' => ['nullable', 'boolean'],
             'filter.bpm_min' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'filter.bpm_max' => ['nullable', 'numeric', 'min:0', 'max:999', Rule::when($this->filled('filter.bpm_min'), 'gte:filter.bpm_min')],
-            // In minutes
-            'filter.duration_min' => ['nullable', 'numeric', 'min:0', 'max:600'],
-            'filter.duration_max' => ['nullable', 'numeric', 'min:0', 'max:600', Rule::when($this->filled('filter.duration_min'), 'gte:filter.duration_min')],
+            ...$this->lengthRangeRules('filter.'),
             // Tracks the latest import no longer had are hidden unless asked for
             'filter.missing' => ['nullable', 'boolean'],
             // Hidden from song requests
@@ -59,8 +60,7 @@ class LibraryTrackIndexRequest extends FormRequest
         return [
             'filter.bpm_min' => __('dj.tracks.filters.bpm_min'),
             'filter.bpm_max' => __('dj.tracks.filters.bpm_max'),
-            'filter.duration_min' => __('dj.tracks.filters.duration_min'),
-            'filter.duration_max' => __('dj.tracks.filters.duration_max'),
+            ...$this->lengthRangeAttributes('filter.'),
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Tenant\Admin\Dj;
 
 use App\Enums\Dj\MusicalKey;
 use App\Enums\Dj\SongTagSource;
+use App\Http\Requests\Tenant\Admin\Dj\Concerns\ValidatesLengthRange;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongTag;
@@ -13,6 +14,8 @@ use Illuminate\Validation\Rule;
 
 class SongIndexRequest extends FormRequest
 {
+    use ValidatesLengthRange;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -57,8 +60,21 @@ class SongIndexRequest extends FormRequest
             'filter.untagged' => ['nullable', 'boolean'],
             'filter.bpm_min' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'filter.bpm_max' => ['nullable', 'numeric', 'min:0', 'max:999', Rule::when($this->filled('filter.bpm_min'), 'gte:filter.bpm_min')],
+            ...$this->lengthRangeRules('filter.'),
             'sort' => ['nullable', Rule::in(['title', '-title', 'artist', '-artist', 'bpm', '-bpm', 'library_tracks_count', '-library_tracks_count'])],
             'per_page' => ['nullable', 'integer', Rule::in([25, 50, 100])],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'filter.bpm_min' => __('dj.songs.filters.bpm_min'),
+            'filter.bpm_max' => __('dj.songs.filters.bpm_max'),
+            ...$this->lengthRangeAttributes('filter.'),
         ];
     }
 }
