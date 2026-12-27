@@ -14,6 +14,7 @@ import type {
     PlaylistLibraryData,
     SelectItem,
     SongData,
+    SongRekordboxExportData,
     SongTagOptionsData,
 } from '@/types';
 
@@ -29,6 +30,8 @@ type SongFilter = {
     energy?: Array<string | number>;
     tag_source?: string;
     playlist?: string | number;
+    bpm_min?: string | number;
+    bpm_max?: string | number;
     ai_unchecked?: boolean | string;
     untagged?: boolean | string;
 };
@@ -55,6 +58,8 @@ const props = defineProps<{
     uncheckedCount: number;
     aiTagDays: Array<{ date: string; tags_count: number }>;
     canManage: boolean;
+    /** Only loaded by the export window. */
+    rekordboxExports?: SongRekordboxExportData[];
 }>();
 
 const { trans, transChoice } = useTrans();
@@ -139,6 +144,8 @@ const showMoreFilters = ref(
         props.filter.energy?.length ||
         props.filter.tag_source ||
         props.filter.playlist ||
+        props.filter.bpm_min ||
+        props.filter.bpm_max ||
         isTrue(props.filter.ai_unchecked) ||
         isTrue(props.filter.untagged),
     ),
@@ -158,6 +165,8 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
         energy: (props.filter.energy ?? []).map(String),
         tag_source: props.filter.tag_source ?? '',
         playlist: props.filter.playlist ? String(props.filter.playlist) : '',
+        bpm_min: props.filter.bpm_min ? String(props.filter.bpm_min) : '',
+        bpm_max: props.filter.bpm_max ? String(props.filter.bpm_max) : '',
         ai_unchecked: isTrue(props.filter.ai_unchecked),
         untagged: isTrue(props.filter.untagged),
     },
@@ -188,6 +197,8 @@ const { filters, hasFilters, chips, remove, clear, goToPage } = useListFilters({
             label: trans('dj.songs.filters.playlist'),
             items: playlistItems,
         },
+        bpm_min: { label: trans('dj.songs.filters.bpm_min') },
+        bpm_max: { label: trans('dj.songs.filters.bpm_max') },
         ai_unchecked: { label: trans('dj.songs.filters.ai_unchecked') },
         untagged: { label: trans('dj.songs.filters.untagged') },
     },
@@ -280,6 +291,21 @@ const aiItems = computed(() => [
 ]);
 
 const exportOpen = ref(false);
+
+/** The tags or playlist the list is filtered by, as a name for exporting it as a playlist. */
+const exportName = computed(() => {
+    const tagIds = (props.filter.tags ?? []).map(Number);
+    const tags = props.tagCategories
+        .flatMap((category) => category.tags)
+        .filter((tag) => tagIds.includes(tag.id));
+
+    return tags.length
+        ? tags.map((tag) => tag.name).join(', ')
+        : props.playlistLibraries
+              .flatMap((library) => library.playlists)
+              .find((playlist) => playlist.id === Number(props.filter.playlist))
+              ?.name;
+});
 
 const cleanupOpen = ref(false);
 const cleaning = ref(false);
@@ -461,6 +487,24 @@ function runCleanup() {
                         {{ trans('dj.songs.filters.playlist_none') }}
                     </template>
                 </USelectMenu>
+                <div class="flex items-center gap-2">
+                    <UInput
+                        v-model="filters.bpm_min"
+                        class="w-full sm:w-28"
+                        type="number"
+                        min="0"
+                        :placeholder="trans('dj.songs.filters.bpm_min')"
+                        :aria-label="trans('dj.songs.filters.bpm_min')"
+                    />
+                    <UInput
+                        v-model="filters.bpm_max"
+                        class="w-full sm:w-28"
+                        type="number"
+                        min="0"
+                        :placeholder="trans('dj.songs.filters.bpm_max')"
+                        :aria-label="trans('dj.songs.filters.bpm_max')"
+                    />
+                </div>
                 <USelect
                     v-model="filters.energy"
                     class="w-full sm:w-36"
@@ -615,7 +659,13 @@ function runCleanup() {
             @saved="selected = []"
         />
 
-        <SongExportModal v-model:open="exportOpen" />
+        <SongExportModal
+            v-model:open="exportOpen"
+            :filter="filter"
+            :sort="props.sort"
+            :suggested-name="exportName"
+            :exports="rekordboxExports"
+        />
 
         <UModal v-model:open="cleanupOpen" :title="trans('dj.songs.cleanup')">
             <template #body>

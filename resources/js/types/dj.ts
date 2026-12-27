@@ -407,6 +407,16 @@ export type RekordboxExportData = {
     left_out: string[];
 };
 
+/** What a playlist of the song list's songs would have for a library. */
+export type SongRekordboxExportData = {
+    library_id: number;
+    library: string;
+    songs_count: number;
+    /** Every copy of the songs. */
+    tracks_count: number;
+    left_out_count: number;
+};
+
 export type SetlistItemData = {
     id: number;
     title: string;
