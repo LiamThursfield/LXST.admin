@@ -1,16 +1,20 @@
 <script setup lang="ts">
+import type { SetlistAiMode } from '@/types';
+
 /**
  * Gets a DJ's own AI to help: one connected over MCP gets a prompt to build the set itself. One that
- * isn't gets a list of songs to pick from, and its reply is pasted back to build from.
+ * isn't gets a list of songs to pick from, and its reply is pasted back to build from. One that has
+ * already made a list, e.g. from the exported library, only needs that pasting.
  */
 defineProps<{
+    mode: SetlistAiMode;
     copying: boolean;
     building: boolean;
     replyError?: string;
 }>();
 
 const emit = defineEmits<{
-    copy: [mode: 'connected' | 'shortlist'];
+    copy: [];
     build: [order: 'builder' | 'reply'];
 }>();
 
@@ -20,16 +24,6 @@ const reply = defineModel<string>('reply', { required: true });
 const { trans } = useTrans();
 
 const label = (key: string) => trans(`dj.setlists.builder.prompt.${key}`);
-
-const mode = ref<'connected' | 'shortlist'>('connected');
-
-const modeItems = computed(() =>
-    ['connected', 'shortlist'].map((value) => ({
-        value,
-        label: label(`modes.${value}`),
-        description: label(`modes.${value}_help`),
-    })),
-);
 
 /** Which of the two buttons is waiting. */
 const order = ref<'builder' | 'reply'>('builder');
@@ -41,14 +35,12 @@ function build(chosen: 'builder' | 'reply') {
 </script>
 
 <template>
-    <UPageCard :title="label('title')" variant="subtle">
-        <URadioGroup
-            v-model="mode"
-            :items="modeItems"
-            :aria-label="label('title')"
-        />
-
-        <UFormField :label="label('brief')">
+    <UPageCard
+        :title="label(`start.${mode}`)"
+        :description="label(`start.${mode}_help`)"
+        variant="subtle"
+    >
+        <UFormField v-if="mode !== 'reply'" :label="label('brief')">
             <UTextarea
                 v-model="brief"
                 :rows="2"
@@ -58,7 +50,7 @@ function build(chosen: 'builder' | 'reply') {
             />
         </UFormField>
 
-        <div class="flex flex-col gap-2">
+        <div v-if="mode !== 'reply'" class="flex flex-col gap-2">
             <p v-if="mode === 'shortlist'" class="text-muted text-sm">
                 {{ label('shares') }}
             </p>
@@ -69,11 +61,11 @@ function build(chosen: 'builder' | 'reply') {
                 class="self-start"
                 :loading="copying"
                 :label="label('copy')"
-                @click="emit('copy', mode)"
+                @click="emit('copy')"
             />
         </div>
 
-        <template v-if="mode === 'shortlist'">
+        <template v-if="mode !== 'connected'">
             <UFormField :label="label('reply')" :error="replyError">
                 <UTextarea
                     v-model="reply"

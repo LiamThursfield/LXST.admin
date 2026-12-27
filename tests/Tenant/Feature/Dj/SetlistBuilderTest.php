@@ -99,6 +99,21 @@ test('the builder starts with the defaults, or a setlist\'s songs and rules', fu
     $this->get(route('admin.dj.setlists.builder.show', ['setlist' => $requests->id]))->assertNotFound();
 });
 
+test('a link can open the builder at a way of building', function (array $query, ?string $type) {
+    $this->get(route('admin.dj.setlists.builder.show', $query))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('type', $type)
+            ->where('types.0.value', 'automatic')
+            ->where('types.1.value', 'ai')
+        );
+})->with([
+    'none chosen' => [[], null],
+    'their own AI' => [['type' => 'ai'], 'ai'],
+    'one that doesn\'t exist' => [['type' => 'nope'], null],
+    'not text' => [['type' => ['ai']], null],
+]);
+
 test('building and saving need permission to manage setlists', function () {
     $song = playableSongs(1)->sole();
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewGigs]));

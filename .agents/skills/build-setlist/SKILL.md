@@ -37,7 +37,7 @@ Songs are known by number. The script writes `#123`, but leave the `#` out when 
 6. **Put them in order.** Start with the first song, and use `next --after` with the whole set so far, and the same filters as your searches, to choose what follows. It says how long the set is so far, so stop when it's long enough. Think about the brief as well as the mix: how the energy builds, and which songs suit the moment. Two remixes of the same song are different songs to the script, so only use one of them. Work towards the must plays and last song a few songs ahead, so their BPM is in reach.
 7. **Run `check`** with every song in order, the mixing rules, and what was asked for (`--minutes` or `--songs`, `--must`, `--start`, `--end`). Fix what it lists by swapping, moving or adding songs, and check again. If a problem can't be fixed after a few tries, keep the best version and say what's left.
 8. **Show the DJ** the running order, the length and any mixes that need care, and change what they ask for.
-9. **Finish with the code block** `check` writes at the end, copied exactly. Tell them to paste it into the setlist builder in the admin: DJ › Setlists › Build a set, then under "Use your own AI" choose "It isn't connected". "Keep the AI's order" keeps it as it is, and "Let the app order them" mixes it as well as it can.
+9. **Finish with the code block** `check` writes at the end, copied exactly. Tell them to paste it into the setlist builder in the admin: DJ › Setlists › Build a set › Your own AI, then choose "It's already made a list". "Keep the AI's order" keeps it as it is, and "Let the app order them" mixes it as well as it can.
 
 ## Options
 

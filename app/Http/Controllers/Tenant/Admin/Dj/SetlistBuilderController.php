@@ -7,6 +7,7 @@ use App\Data\Dj\MixingRules;
 use App\Data\Dj\SetBrief;
 use App\Enums\Dj\KeyRule;
 use App\Enums\Dj\ReplyOrder;
+use App\Enums\Dj\SetlistBuilderType;
 use App\Enums\Dj\SongListKind;
 use App\Enums\Dj\SongListVisibility;
 use App\Enums\Dj\SongPreference;
@@ -54,7 +55,12 @@ class SetlistBuilderController extends Controller
         $setlistId = $request->validate(['setlist' => ['nullable', 'integer']])['setlist'] ?? null;
         $setlist = $setlistId === null ? null : SongList::query()->setlists()->with(['items.song.artist'])->findOrFail((int) $setlistId);
 
+        // From a link to one way of building, e.g. ?type=ai
+        $type = $request->query('type');
+
         return Inertia::render('admin/dj/setlist/Build', [
+            'type' => is_string($type) ? SetlistBuilderType::tryFrom($type) : null,
+            'types' => SetlistBuilderType::asSelectItems(),
             'setlist' => $setlist === null ? null : [
                 'id' => $setlist->id,
                 'name' => $setlist->name,
