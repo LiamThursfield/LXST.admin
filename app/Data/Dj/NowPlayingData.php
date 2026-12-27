@@ -2,6 +2,7 @@
 
 namespace App\Data\Dj;
 
+use App\Enums\Dj\MusicalKey;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
@@ -16,5 +17,7 @@ class NowPlayingData extends Data
         public ?string $artist,
         public string $title,
         public CarbonImmutable $played_at,
+        public ?float $bpm = null,
+        public ?MusicalKey $key = null,
     ) {}
 }

@@ -41,14 +41,15 @@ class LiveSet
     }
 
     /**
-     * The song played, or an unsaved one with what's known about it when it isn't one of the DJ's songs
+     * The song played, or an unsaved one with what's known about it when it isn't one of the DJ's
+     * songs: from its library track, or else as it was reported
      */
     public function song(HistoryPlay $play): CanonicalTrack
     {
         return $play->playedSong() ?? new CanonicalTrack([
             'title' => $play->displayTitle(),
-            'bpm' => $play->track?->bpm,
-            'key' => $play->track?->key,
+            'bpm' => $play->track->bpm ?? $play->bpm,
+            'key' => $play->track->key ?? $play->key,
         ])->setRelation('artist', new CanonicalArtist(['name' => $play->displayArtist()]));
     }
 

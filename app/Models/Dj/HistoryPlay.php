@@ -2,6 +2,7 @@
 
 namespace App\Models\Dj;
 
+use App\Enums\Dj\MusicalKey;
 use Carbon\CarbonImmutable;
 use Database\Factories\Dj\HistoryPlayFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $source_track_id Kept in case the track arrives in a later import
  * @property string|null $artist As reported live, for plays that don't match a library track
  * @property string|null $title As reported live, for plays that don't match a library track
+ * @property string|null $bpm As reported live
+ * @property MusicalKey|null $key As reported live
  * @property int $position
  * @property CarbonImmutable|null $played_at (UTC)
  * @property CarbonImmutable $created_at
@@ -46,6 +49,8 @@ class HistoryPlay extends Model
         'source_track_id',
         'artist',
         'title',
+        'bpm',
+        'key',
         'position',
         'played_at',
     ];
@@ -56,6 +61,8 @@ class HistoryPlay extends Model
     protected function casts(): array
     {
         return [
+            'bpm' => 'decimal:2',
+            'key' => MusicalKey::class,
             'position' => 'integer',
             'played_at' => 'datetime',
         ];
