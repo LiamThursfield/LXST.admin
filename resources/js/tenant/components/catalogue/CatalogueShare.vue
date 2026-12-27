@@ -58,6 +58,8 @@ async function copyLink() {
                 />
                 <UButton
                     :href="downloadUrl"
+                    external
+                    download
                     variant="link"
                     icon="i-lucide-download"
                     class="px-0"
