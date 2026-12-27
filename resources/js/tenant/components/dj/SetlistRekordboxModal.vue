@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import rekordbox from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/SetlistRekordboxController';
+import RekordboxImportSteps from '@/tenant/components/dj/RekordboxImportSteps.vue';
 import type { RekordboxExportData } from '@/types';
 
 /** Downloads a setlist as a playlist for Rekordbox, and says how to import it. */
@@ -29,8 +30,6 @@ const libraryItems = computed(() =>
         label: library,
     })),
 );
-
-const steps = ['file', 'show', 'import', 'no'];
 </script>
 
 <template>
@@ -87,16 +86,7 @@ const steps = ['file', 'show', 'import', 'no'];
                     </template>
                 </div>
 
-                <div class="flex flex-col gap-2 text-sm">
-                    <p class="text-highlighted font-medium">
-                        {{ label('steps_title') }}
-                    </p>
-                    <ol class="flex list-decimal flex-col gap-1 pl-5">
-                        <li v-for="step in steps" :key="step">
-                            {{ label(`steps.${step}`) }}
-                        </li>
-                    </ol>
-                </div>
+                <RekordboxImportSteps />
             </div>
         </template>
         <template #footer>

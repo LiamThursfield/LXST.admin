@@ -63,6 +63,7 @@ declare module 'vue' {
     RecordFacts: typeof import('./resources/js/components/RecordFacts.vue')['default']
     RecordLayout: typeof import('./resources/js/components/RecordLayout.vue')['default']
     RecordTable: typeof import('./resources/js/components/RecordTable.vue')['default']
+    RekordboxImportSteps: typeof import('./resources/js/tenant/components/dj/RekordboxImportSteps.vue')['default']
     RepeaterContentField: typeof import('./resources/js/tenant/components/cms/fields/RepeaterContentField.vue')['default']
     RepeaterRow: typeof import('./resources/js/tenant/components/cms/fields/RepeaterRow.vue')['default']
     RequestCard: typeof import('./resources/js/tenant/components/dj/RequestCard.vue')['default']

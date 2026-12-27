@@ -23,6 +23,7 @@ use App\Models\Dj\SongTagAssignment;
 use App\Services\Dj\Matching\CanonicalCleaner;
 use App\Services\Dj\Matching\SongDeleter;
 use App\Services\Dj\Matching\TrackNormaliser;
+use App\Services\Dj\RekordboxPlaylist;
 use App\Services\Dj\SongFilterOptions;
 use App\Services\Dj\Tags\AiTagReview;
 use App\Services\Dj\Tags\PlaylistTags;
@@ -41,7 +42,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class SongController extends Controller
 {
-    public function index(SongIndexRequest $request, SongIndexQuery $query, AiTagReview $review, SongFilterOptions $options): Response
+    public function index(SongIndexRequest $request, SongIndexQuery $query, AiTagReview $review, SongFilterOptions $options, RekordboxPlaylist $rekordbox): Response
     {
         /** @var array<string, mixed> $filter */
         $filter = $request->validated('filter') ?? [];
@@ -64,6 +65,8 @@ class SongController extends Controller
             'tagSources' => SongTagSource::asSelectItems(),
             'playlistLibraries' => $options->playlists(),
             'artist' => $artistId === null ? null : CanonicalArtist::query()->whereKey($artistId)->value('name'),
+            // Only when the export window asks, as it goes through every song the filters match
+            'rekordboxExports' => Inertia::optional(fn () => $rekordbox->songSummaries($query->ids($request))),
             'removableCount' => CanonicalCleaner::removableTracks(CanonicalTrack::query())->count(),
             // AI tags to check, and the days they can be undone from
             'uncheckedCount' => $review->songsCount(),
