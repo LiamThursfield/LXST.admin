@@ -21,13 +21,24 @@ class SongSearch
      */
     public function search(Builder $songs, string $search, int $limit): Collection
     {
-        $ids = array_slice($this->rankedIds($songs, SearchText::from($search)), 0, $limit);
+        $ids = array_slice($this->ids($songs, $search), 0, $limit);
         $positions = array_flip($ids);
 
         return $songs->whereKey($ids)
             ->get()
             ->sortBy(fn (CanonicalTrack $song): int => $positions[$song->id])
             ->values();
+    }
+
+    /**
+     * The IDs of every song that matches
+     *
+     * @param  Builder<CanonicalTrack>  $songs  The songs to look in
+     * @return list<int>
+     */
+    public function ids(Builder $songs, string $search): array
+    {
+        return $this->rankedIds($songs, SearchText::from($search));
     }
 
     /**

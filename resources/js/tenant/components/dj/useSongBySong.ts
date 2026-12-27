@@ -51,7 +51,11 @@ export function useSongBySong(
         }
 
         const sent = JSON.stringify(options());
-        const seenHere = ids.at(-1) === songIds.value.at(-1) ? seen : [];
+        // Other songs only come first when it's the same suggestions being shuffled, not filtered
+        const seenHere =
+            ids.at(-1) === songIds.value.at(-1) && sent === loadedWith
+                ? seen
+                : [];
         isLoading.value = true;
         hasFailed.value = false;
 

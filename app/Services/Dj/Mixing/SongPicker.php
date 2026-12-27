@@ -14,6 +14,7 @@ use App\Models\Dj\SongListItem;
 use App\Models\Dj\SongTag;
 use App\Services\Dj\Matching\ArtistCredits;
 use App\Services\Dj\Matching\TrackNormaliser;
+use App\Services\Dj\Search\SongSearch;
 use App\Services\Dj\SongPlays;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,7 +28,7 @@ class SongPicker
     /** The most songs a set is picked from: more than this takes long to build, and mixes no better */
     public const int MAX_CANDIDATES = 400;
 
-    public function __construct(protected ArtistCredits $credits, protected TrackNormaliser $normaliser, protected SongPlays $plays) {}
+    public function __construct(protected ArtistCredits $credits, protected TrackNormaliser $normaliser, protected SongPlays $plays, protected SongSearch $search) {}
 
     /**
      * The songs in the pool, those to favour first
@@ -36,7 +37,9 @@ class SongPicker
      */
     public function songIds(SongPool $pool): array
     {
-        $ids = array_values(array_map(intval(...), $this->query($pool)->orderBy('dj_canonical_tracks.id')->pluck('dj_canonical_tracks.id')->all()));
+        $ids = $pool->search === ''
+            ? array_values(array_map(intval(...), $this->query($pool)->orderBy('dj_canonical_tracks.id')->pluck('dj_canonical_tracks.id')->all()))
+            : $this->search->ids($this->query($pool), $pool->search);
 
         if ($pool->preference === SongPreference::Fresh) {
             return array_values(Arr::shuffle($ids));

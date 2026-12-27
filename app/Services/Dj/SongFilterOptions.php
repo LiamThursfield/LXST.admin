@@ -6,12 +6,16 @@ use App\Enums\Dj\SongTagCategory;
 use App\Models\Dj\Library;
 use App\Models\Dj\LibraryPlaylist;
 use App\Models\Dj\SongTag;
+use App\Models\Dj\SongTagAssignment;
 
 /**
  * What songs can be narrowed down by, for the pages that offer it
  */
 class SongFilterOptions
 {
+    /** How many of the most used tags are offered to tap */
+    protected const int QUICK_TAGS = 5;
+
     /**
      * Every tag by category, to filter by or add to songs
      *
@@ -29,6 +33,32 @@ class SongFilterOptions
                 ->map(fn (SongTag $tag) => ['id' => $tag->id, 'name' => $tag->name, 'is_hidden' => $tag->is_hidden])
                 ->all()),
         ], SongTagCategory::cases());
+    }
+
+    /**
+     * The tags on the most songs, most used first, for filtering with one tap
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    public function mostUsedTags(): array
+    {
+        $songsCounts = SongTagAssignment::query()
+            ->counted()
+            ->toBase()
+            ->selectRaw('song_tag_id, count(distinct canonical_track_id) as songs_count')
+            ->groupBy('song_tag_id')
+            ->pluck('songs_count', 'song_tag_id');
+
+        return array_values(SongTag::query()
+            ->whereKey($songsCounts->keys()->all())
+            ->where('is_hidden', false)
+            ->ordered()
+            ->get()
+            ->reject(fn (SongTag $tag) => $tag->category->isSingle())
+            ->sortByDesc(fn (SongTag $tag) => (int) $songsCounts[$tag->id])
+            ->take(self::QUICK_TAGS)
+            ->map(fn (SongTag $tag) => ['id' => $tag->id, 'name' => $tag->name])
+            ->all());
     }
 
     /**
