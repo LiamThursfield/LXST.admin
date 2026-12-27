@@ -17,6 +17,8 @@ use Illuminate\Validation\Rule;
  */
 trait ValidatesSongPool
 {
+    use ValidatesLengthRange;
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -31,6 +33,7 @@ trait ValidatesSongPool
             'energy.*' => ['integer', 'between:1,5'],
             'bpm_min' => ['nullable', 'numeric', 'between:1,999'],
             'bpm_max' => ['nullable', 'numeric', 'between:1,999', Rule::when($this->filled('bpm_min'), 'gte:bpm_min')],
+            ...$this->lengthRangeRules(),
             'playlists' => ['array', 'list', 'max:20'],
             'playlists.*' => ['integer', Rule::exists(LibraryPlaylist::class, 'id')],
             'artists' => ['array', 'list', 'max:20'],
@@ -46,7 +49,7 @@ trait ValidatesSongPool
      */
     protected function songPoolAttributes(): array
     {
-        $fields = ['search', 'tags', 'tag_match', 'energy', 'bpm_min', 'bpm_max', 'playlists', 'artists', 'exclude_gigs', 'preference'];
+        $fields = ['search', 'tags', 'tag_match', 'energy', 'bpm_min', 'bpm_max', 'duration_min', 'duration_max', 'playlists', 'artists', 'exclude_gigs', 'preference'];
 
         return array_combine($fields, array_map(fn (string $field) => __("dj.setlists.builder.fields.{$field}"), $fields));
     }
@@ -62,6 +65,8 @@ trait ValidatesSongPool
             energy: $this->ids('energy'),
             bpmMin: $this->validated('bpm_min') === null ? null : (float) $this->validated('bpm_min'),
             bpmMax: $this->validated('bpm_max') === null ? null : (float) $this->validated('bpm_max'),
+            minMinutes: $this->validated('duration_min') === null ? null : (float) $this->validated('duration_min'),
+            maxMinutes: $this->validated('duration_max') === null ? null : (float) $this->validated('duration_max'),
             playlistIds: $this->ids('playlists'),
             artistIds: $this->ids('artists'),
             excludedIds: $excludedIds,

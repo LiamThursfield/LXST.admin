@@ -102,7 +102,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     - A song can have several tags in each category (genre, mood, moment, setting, and general for anything else) and one energy level, from 1 to 5. They come from the DJ, Rekordbox and AI, and count together. The DJ's own choices always win.
     - list_songs_to_tag gives songs with a category missing, and tag_songs tags up to 100 at a time, using only the names on list_song_tags. The tags count straight away, marked as from AI.
     - Only tag recordings you recognise: skip the rest rather than guess from the title. remove_song_tags takes back tags added by AI, and nothing else.
-    - search_songs finds songs by tag, energy, BPM and key, e.g. for a setlist.
+    - search_songs finds songs by tag, energy, BPM, length and key, e.g. for a setlist.
 
     Setlists:
 
