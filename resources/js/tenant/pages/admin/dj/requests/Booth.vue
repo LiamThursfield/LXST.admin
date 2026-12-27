@@ -1,29 +1,60 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+// Imported explicitly, as the generated component types don't include UTabs
+import UTabs from '@nuxt/ui/components/Tabs.vue';
 import { index } from '@/actions/App/Http/Controllers/Tenant/Admin/Dj/RequestQueueController';
 import BoothLayout from '@/layouts/BoothLayout.vue';
+import LiveSuggestions from '@/tenant/components/dj/LiveSuggestions.vue';
 import RequestCard from '@/tenant/components/dj/RequestCard.vue';
 import RequestModeControl from '@/tenant/components/dj/RequestModeControl.vue';
 import { useRequestQueue } from '@/tenant/composables/dj/useRequestQueue';
-import type { RequestQueueData, RequestQueueGig } from '@/types';
+import type {
+    LiveSuggestionSetup,
+    PlayingSongData,
+    RequestQueueData,
+    RequestQueueGig,
+    SelectItem,
+} from '@/types';
 
 defineOptions({ layout: BoothLayout });
 
 const props = defineProps<{
     gig: RequestQueueGig | null;
     requests: RequestQueueData | null;
+    gigs: SelectItem[];
+    /** The latest song reported, if any. */
+    playing: PlayingSongData | null;
+    /** Null when there's no gig, or the user can't see the library to suggest from. */
+    suggestionOptions: LiveSuggestionSetup | null;
 }>();
 
 const { trans } = useTrans();
-const { busy, setStatus, setMode } = useRequestQueue(() => props.gig);
+const { busy, setStatus, setMode } = useRequestQueue(
+    () => props.gig,
+    ['playing'],
+);
 
 const exitUrl = computed(() =>
     index.url(props.gig ? { query: { gig: props.gig.id } } : {}),
 );
+
+// On a phone, there's only room for one at a time
+const tab = ref<'requests' | 'next'>('requests');
+const tabs = computed(() => [
+    {
+        value: 'requests',
+        label: trans('dj.queue.title'),
+        badge: props.requests?.pending.length || undefined,
+    },
+    { value: 'next', label: trans('dj.queue.live.title') },
+]);
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
+    <div
+        class="mx-auto flex w-full flex-col gap-6 p-4 sm:p-6"
+        :class="suggestionOptions ? 'max-w-7xl' : 'max-w-3xl'"
+    >
         <Head :title="trans('dj.queue.booth')" />
 
         <header class="flex flex-wrap items-center justify-between gap-3">
@@ -46,47 +77,85 @@ const exitUrl = computed(() =>
         </p>
 
         <template v-else>
-            <RequestModeControl :gig="gig" large @mode="setMode" />
-
-            <section
-                v-for="status in ['pending', 'accepted'] as const"
-                :key="status"
-                class="flex flex-col gap-4"
+            <UTabs
+                v-if="suggestionOptions"
+                v-model="tab"
+                :items="tabs"
+                :content="false"
+                size="xl"
+                class="w-full md:hidden"
+            />
+            <div
+                class="grid grid-cols-1 items-start gap-8"
+                :class="{ 'md:grid-cols-2': suggestionOptions }"
             >
-                <h2 class="text-highlighted text-xl font-semibold">
-                    {{ trans(`dj.queue.sections.${status}`) }}
-                    <span class="text-muted font-normal">{{
-                        requests[status].length
-                    }}</span>
-                </h2>
-                <RequestCard
-                    v-for="item in requests[status]"
-                    :key="item.id"
-                    :item="item"
-                    :timezone="gig.timezone"
-                    :busy="busy.includes(item.id)"
-                    large
-                    @status="(next) => setStatus(item, next)"
+                <LiveSuggestions
+                    v-if="suggestionOptions"
+                    :key="gig.id"
+                    class="min-w-0"
+                    :class="{ 'max-md:hidden': tab !== 'next' }"
+                    :gig="gig"
+                    :playing="playing"
+                    :requests="requests"
+                    :setup="suggestionOptions"
+                    :gigs="gigs"
                 />
-                <p v-if="!requests[status].length" class="text-muted text-lg">
-                    {{ trans('dj.queue.empty') }}
-                </p>
-            </section>
+                <div
+                    class="flex min-w-0 flex-col gap-6"
+                    :class="{
+                        'max-md:hidden':
+                            suggestionOptions && tab !== 'requests',
+                    }"
+                >
+                    <RequestModeControl :gig="gig" large @mode="setMode" />
 
-            <section v-if="requests.played.length" class="flex flex-col gap-4">
-                <h2 class="text-highlighted text-xl font-semibold">
-                    {{ trans('dj.queue.sections.played') }}
-                </h2>
-                <RequestCard
-                    v-for="item in requests.played.slice(0, 5)"
-                    :key="item.id"
-                    :item="item"
-                    :timezone="gig.timezone"
-                    :busy="busy.includes(item.id)"
-                    large
-                    @status="(next) => setStatus(item, next)"
-                />
-            </section>
+                    <section
+                        v-for="status in ['pending', 'accepted'] as const"
+                        :key="status"
+                        class="flex flex-col gap-4"
+                    >
+                        <h2 class="text-highlighted text-xl font-semibold">
+                            {{ trans(`dj.queue.sections.${status}`) }}
+                            <span class="text-muted font-normal">{{
+                                requests[status].length
+                            }}</span>
+                        </h2>
+                        <RequestCard
+                            v-for="item in requests[status]"
+                            :key="item.id"
+                            :item="item"
+                            :timezone="gig.timezone"
+                            :busy="busy.includes(item.id)"
+                            large
+                            @status="(next) => setStatus(item, next)"
+                        />
+                        <p
+                            v-if="!requests[status].length"
+                            class="text-muted text-lg"
+                        >
+                            {{ trans('dj.queue.empty') }}
+                        </p>
+                    </section>
+
+                    <section
+                        v-if="requests.played.length"
+                        class="flex flex-col gap-4"
+                    >
+                        <h2 class="text-highlighted text-xl font-semibold">
+                            {{ trans('dj.queue.sections.played') }}
+                        </h2>
+                        <RequestCard
+                            v-for="item in requests.played.slice(0, 5)"
+                            :key="item.id"
+                            :item="item"
+                            :timezone="gig.timezone"
+                            :busy="busy.includes(item.id)"
+                            large
+                            @status="(next) => setStatus(item, next)"
+                        />
+                    </section>
+                </div>
+            </div>
         </template>
     </div>
 </template>

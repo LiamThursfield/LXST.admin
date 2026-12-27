@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Tenant\Admin\Dj;
 
 use App\Data\Dj\BuiltSet;
-use App\Data\Dj\Mix;
 use App\Data\Dj\MixingRules;
 use App\Data\Dj\NextSongSuggestions;
 use App\Data\Dj\SetBrief;
@@ -20,7 +19,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistBuildRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistNextSongRequest;
 use App\Http\Requests\Tenant\Admin\Dj\SetlistSaveSetRequest;
-use App\Http\Resources\Tenant\Admin\Dj\LibraryTrackResource;
 use App\Http\Resources\Tenant\Admin\Dj\SongResource;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
@@ -172,7 +170,6 @@ class SetlistBuilderController extends Controller
         $suggested = count($picked) < SetBrief::MAX_SONGS
             ? $nextSongs->suggest($songs, $request->pool($picker), $rules, $brief->maxArtistRun, (int) $request->validated('suggestions'), $request->seenIds())
             : new NextSongSuggestions;
-        (new Collection($suggested->songs))->load('tagAssignments.tag');
 
         return response()->json([
             'set' => [
@@ -181,12 +178,7 @@ class SetlistBuilderController extends Controller
                 'length' => $set->length(),
                 'is_short' => $set->isShortOf($brief->minutes, $brief->songs),
             ],
-            'suggestions' => array_map(fn (CanonicalTrack $song, ?Mix $mix) => [
-                ...$this->song($song),
-                'tags' => SongResource::tags($song),
-                // How the last song mixes into it
-                'mix' => $mix,
-            ], $suggested->songs, $suggested->mixes),
+            'suggestions' => SongResource::suggestions($suggested),
             'mixing_count' => $suggested->mixingCount,
         ]);
     }
@@ -203,7 +195,7 @@ class SetlistBuilderController extends Controller
         foreach ($set->songs as $index => $song) {
             $item = $items[$index] ?? null;
             $songs[] = [
-                ...$this->song($song),
+                ...SongResource::inSet($song),
                 // Null for a song that was just picked
                 'item_id' => $item?->id,
                 'is_must_play' => ($item === null ? $this->handPickedType() : $item->type) === SetlistSongType::MustPlay,
@@ -213,22 +205,6 @@ class SetlistBuilderController extends Controller
         }
 
         return $songs;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function song(CanonicalTrack $song): array
-    {
-        return [
-            // Null for a song that isn't in the library
-            'id' => $song->exists ? $song->id : null,
-            'title' => $song->title,
-            'artist' => $song->artist?->name,
-            // Rekordbox gives songs it hasn't analysed a BPM of 0
-            'bpm' => (float) $song->bpm > 0 ? (float) $song->bpm : null,
-            'key' => LibraryTrackResource::key($song->key),
-        ];
     }
 
     /**
@@ -387,7 +363,7 @@ class SetlistBuilderController extends Controller
 
         foreach ($set->songs as $index => $song) {
             $songs[] = [
-                ...$this->song($song),
+                ...SongResource::inSet($song),
                 'is_must_play' => in_array($song->id, $mustPlayIds, true),
                 // The one chosen, if any
                 'copy' => isset($copies[$song->id]) ? $this->copies->describe($copies[$song->id]) : null,

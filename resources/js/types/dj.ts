@@ -624,6 +624,7 @@ export type RequestQueueItemData = {
     title: string;
     artist: string | null;
     in_library: boolean;
+    song_id: number | null;
     song_url: string | null;
     bpm: number | null;
     key: MusicalKeyData | null;
@@ -651,6 +652,64 @@ export type RequestQueueGig = {
     requests_mode: 'open' | 'closed' | 'scheduled' | null;
     default_requests_mode: string;
     edit_url: string;
+};
+
+/** The latest song a gig played (see backend `RequestQueueController`). */
+export type PlayingSongData = {
+    play_id: number;
+    /** Null for a song that isn't in the library. */
+    id: number | null;
+    title: string;
+    artist: string | null;
+    bpm: number | null;
+    key: MusicalKeyData | null;
+    played_at: string | null;
+    /** Whether it started recently enough to still be playing. */
+    is_on_now: boolean;
+};
+
+/** What live suggestions start with and can be narrowed down by. */
+export type LiveSuggestionSetup = {
+    /** The gig's setlist's, or the defaults. */
+    mixing_rules: MixingRulesData;
+    key_rules: SelectItem[];
+    preferences: Array<SelectItem & { description?: string }>;
+    tag_matches: SelectItem[];
+    tag_categories: SongTagOptionsData[];
+    playlist_libraries: PlaylistLibraryData[];
+    max_artist_run: number;
+    suggestions: number;
+    suggestion_counts: number[];
+};
+
+/** The options chosen for live suggestions, as remembered on the device. */
+export type LiveSuggestionOptions = {
+    mode: 'quick' | 'full';
+    pool: SetlistPoolChoices;
+    maxArtistRun: number;
+    suggestions: number;
+    /** Null to go by the gig's setlist. */
+    mixingRules: MixingRulesData | null;
+};
+
+/** What to play next during a gig (see backend `LiveSuggestionController`). */
+export type LiveSuggestionsData = {
+    /** The play these were suggested during, or null before any. */
+    play_id: number | null;
+    /** The song they follow, or null when they're songs to start with. */
+    after: {
+        id: number | null;
+        title: string;
+        artist: string | null;
+        bpm: number | null;
+        key: MusicalKeyData | null;
+    } | null;
+    /** False when too little is known about the latest song, or another was chosen. */
+    is_after_latest: boolean;
+    suggestions: Array<
+        SongSuggestionData & { setlist_type: 'must_play' | 'maybe' | null }
+    >;
+    mixing_count: number;
 };
 
 /** A gig's requests by status. */

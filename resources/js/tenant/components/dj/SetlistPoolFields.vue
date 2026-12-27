@@ -17,6 +17,8 @@ const props = defineProps<{
     gigs: SelectItem[];
     preferences: Array<SelectItem & { description?: string }>;
     preferenceHelp: string;
+    /** Leaves out the artists, playlists and gigs. */
+    quick?: boolean;
     /** The problem with a field, if any. */
     errorOf: (field: string) => string | undefined;
 }>();
@@ -144,6 +146,7 @@ const playlistGroups = computed<GroupedItem[][]>(() =>
         </div>
 
         <UFormField
+            v-if="!quick"
             :label="label('fields.artists')"
             :help="label('artists_help')"
             :error="errorOf('artists')"
@@ -156,7 +159,7 @@ const playlistGroups = computed<GroupedItem[][]>(() =>
         </UFormField>
 
         <UFormField
-            v-if="playlistLibraries.length"
+            v-if="!quick && playlistLibraries.length"
             :label="label('fields.playlists')"
             :error="errorOf('playlists')"
         >
@@ -180,7 +183,7 @@ const playlistGroups = computed<GroupedItem[][]>(() =>
         </UFormField>
 
         <UFormField
-            v-if="gigs.length"
+            v-if="!quick && gigs.length"
             :label="label('fields.exclude_gigs')"
             :error="errorOf('exclude_gigs')"
         >
