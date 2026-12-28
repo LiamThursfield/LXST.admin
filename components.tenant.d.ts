@@ -59,6 +59,7 @@ declare module 'vue' {
     NumberContentField: typeof import('./resources/js/tenant/components/cms/fields/NumberContentField.vue')['default']
     OpeningHourExceptionsFields: typeof import('./resources/js/tenant/components/crm/OpeningHourExceptionsFields.vue')['default']
     OpeningPeriodFields: typeof import('./resources/js/tenant/components/crm/OpeningPeriodFields.vue')['default']
+    PlayedSongs: typeof import('./resources/js/tenant/components/dj/PlayedSongs.vue')['default']
     PublicRequestList: typeof import('./resources/js/tenant/components/dj/public/PublicRequestList.vue')['default']
     RecordFacts: typeof import('./resources/js/components/RecordFacts.vue')['default']
     RecordLayout: typeof import('./resources/js/components/RecordLayout.vue')['default']

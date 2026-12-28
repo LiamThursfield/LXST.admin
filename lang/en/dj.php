@@ -707,6 +707,17 @@ return [
             'filters_help' => 'Suggestions update as you change these. Remembered on this device for this gig.',
             'usual_rules' => 'Back to the gig\'s usual rules',
         ],
+        'history' => [
+            'title' => 'Played',
+            'search' => 'Have I played...',
+            'clear_search' => 'Clear search',
+            'count' => ':count song|:count songs',
+            'count_since' => ':count song since :time|:count songs since :time',
+            'matches' => ':count match|:count matches',
+            'no_matches' => 'Not played yet at this gig.',
+            'empty' => 'Nothing\'s been played yet.',
+            'earlier' => 'Show earlier songs',
+        ],
         'flash' => [
             'opened' => 'Requests are open.',
             'closed' => 'Requests are closed.',
