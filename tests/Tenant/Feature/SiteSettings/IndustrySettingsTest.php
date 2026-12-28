@@ -160,7 +160,8 @@ describe('saving', function () {
         $this->getJson(route('api.v1.site'))
             ->assertJsonPath('data.industry', 'health')
             ->assertJsonPath('data.terminology.customer', ['singular' => 'patient', 'plural' => 'patients'])
-            ->assertJsonPath('data.terminology.location', ['singular' => 'practice', 'plural' => 'practices']);
+            ->assertJsonPath('data.terminology.location.singular', 'practice')
+            ->assertJsonPath('data.terminology.location.plural', 'practices');
     });
 });
 
