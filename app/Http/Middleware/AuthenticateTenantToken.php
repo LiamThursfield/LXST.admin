@@ -55,7 +55,7 @@ class AuthenticateTenantToken
         $token = $user instanceof User ? $user->currentAccessToken() : null;
 
         abort_unless(
-            $user instanceof User && $token instanceof ApiToken && $user->can(SettingsPermission::ManageApiTokens),
+            $token instanceof ApiToken && $user->can(SettingsPermission::ManageApiTokens),
             Response::HTTP_UNAUTHORIZED,
             __('site_settings.api_tokens.api.unauthenticated'),
         );

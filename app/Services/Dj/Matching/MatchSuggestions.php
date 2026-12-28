@@ -106,10 +106,12 @@ class MatchSuggestions
      */
     protected function dismissed(CanonicalRecord $record): array
     {
-        return MatchDismissal::query()
+        $pairs = MatchDismissal::query()
             ->where('record', $record)
             ->get(['first_id', 'second_id'])
-            ->mapWithKeys(fn (MatchDismissal $dismissal) => [$dismissal->first_id.'|'.$dismissal->second_id => true])
+            ->map(fn (MatchDismissal $dismissal) => $dismissal->first_id.'|'.$dismissal->second_id)
             ->all();
+
+        return array_fill_keys($pairs, true);
     }
 }

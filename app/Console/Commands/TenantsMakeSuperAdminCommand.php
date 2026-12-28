@@ -32,7 +32,6 @@ class TenantsMakeSuperAdminCommand extends Command
         }
 
         $tenantId = $this->argument('tenant');
-        $tenantId = is_string($tenantId) ? $tenantId : '';
         $tenant = Tenant::query()->find($tenantId);
 
         if (! $tenant instanceof Tenant) {
