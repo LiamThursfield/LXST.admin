@@ -17,6 +17,7 @@ use App\Http\Resources\Tenant\Admin\Dj\RequestQueueItemResource;
 use App\Http\Resources\Tenant\Admin\Dj\SongResource;
 use App\Models\Dj\CanonicalTrack;
 use App\Models\Dj\Gig;
+use App\Models\Dj\HistoryPlay;
 use App\Models\Dj\SongListItem;
 use App\Models\Settings\DjSettings;
 use App\Services\Dj\CurrentGig;
@@ -52,13 +53,14 @@ class RequestQueueController extends Controller
     {
         $gig = $this->gig($request);
 
-        // Suggestions show the library's songs, so they're only for those who can see it
+        // What's played and suggested are the library's songs, so they're only for those who can see it
         if ($gig === null || Gate::denies('viewAny', CanonicalTrack::class)) {
-            return $this->render('admin/dj/requests/Booth', $request, $gig, ['playing' => null, 'suggestionOptions' => null]);
+            return $this->render('admin/dj/requests/Booth', $request, $gig, ['playing' => null, 'plays' => null, 'suggestionOptions' => null]);
         }
 
         return $this->render('admin/dj/requests/Booth', $request, $gig, [
             'playing' => fn () => $this->playing($set, $gig),
+            'plays' => fn () => $this->plays($set, $gig),
             // Only needed once: the page asks for everything else again every few seconds
             'suggestionOptions' => fn () => [
                 'mixing_rules' => $set->mixingRules($gig),
@@ -85,10 +87,30 @@ class RequestQueueController extends Controller
         $play = $set->latest($gig);
 
         return $play === null ? null : [
+            ...$this->play($set, $play),
+            'is_on_now' => $play->played_at?->addMinutes((int) config('dj.now_playing.current_minutes'))->isFuture() ?? false,
+        ];
+    }
+
+    /**
+     * Everything played at the gig, latest first. Plays added by hand without a time come last.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function plays(LiveSet $set, Gig $gig): array
+    {
+        return array_values($set->plays($gig)->reverse()->map(fn (HistoryPlay $play) => $this->play($set, $play))->all());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function play(LiveSet $set, HistoryPlay $play): array
+    {
+        return [
             'play_id' => $play->id,
             ...SongResource::inSet($set->song($play)),
             'played_at' => $play->played_at?->toIso8601String(),
-            'is_on_now' => $play->played_at?->addMinutes((int) config('dj.now_playing.current_minutes'))->isFuture() ?? false,
         ];
     }
 

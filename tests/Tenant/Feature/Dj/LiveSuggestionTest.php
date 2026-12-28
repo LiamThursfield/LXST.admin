@@ -288,6 +288,30 @@ test('booth mode shows what\'s playing, and starts with the gig\'s mixing rules'
         ->assertInertia(fn (Assert $page) => $page->where('playing.title', 'Playing now')->where('playing.is_on_now', false));
 });
 
+test('booth mode lists everything the gig has played, latest first', function () {
+    $opener = liveSong('Opener');
+    played($opener, 30);
+    HistoryPlay::factory()->for($this->session, 'session')->reported('Streamed tonight', 124, MusicalKey::AMinor)->create(['played_at' => now()->subMinutes(3)]);
+    $byHand = played(liveSong('Added by hand'), 0);
+    $byHand->update(['played_at' => null]);
+    // Neither another gig's plays nor a live session an import covers
+    played(liveSong('Played elsewhere'), 1, HistorySession::factory()->create(['gig_id' => Gig::factory()->create()->id]));
+    played(liveSong('Covered'), 2, HistorySession::factory()->create(['gig_id' => $this->gig->id, 'is_superseded' => true]));
+
+    $this->get(route('admin.dj.requests.booth', ['gig' => $this->gig->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('plays', 3)
+            ->where('plays.0.id', null)
+            ->where('plays.0.title', 'Streamed tonight')
+            ->where('plays.0.bpm', 124)
+            ->where('plays.0.key.camelot', '8A')
+            ->where('plays.1.id', $opener->id)
+            ->where('plays.1.played_at', now()->subMinutes(30)->toIso8601String())
+            ->where('plays.2.title', 'Added by hand')
+            ->where('plays.2.played_at', null)
+        );
+});
+
 test('suggestions need the library as well as requests, and booth mode works without them', function () {
     played(liveSong('Playing now'), 3);
     $this->actingAs($this->createUserWithPermissions([DjPermission::ManageRequests]));
@@ -295,7 +319,7 @@ test('suggestions need the library as well as requests, and booth mode works wit
     whatNext()->assertForbidden();
     $this->get(route('admin.dj.requests.booth'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('playing', null)->where('suggestionOptions', null)->has('requests'));
+        ->assertInertia(fn (Assert $page) => $page->where('playing', null)->where('plays', null)->where('suggestionOptions', null)->has('requests'));
 
     $this->actingAs($this->createUserWithPermissions([DjPermission::ViewLibrary]));
 

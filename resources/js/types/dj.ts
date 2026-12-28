@@ -669,8 +669,8 @@ export type RequestQueueGig = {
     edit_url: string;
 };
 
-/** The latest song a gig played (see backend `RequestQueueController`). */
-export type PlayingSongData = {
+/** A song a gig played (see backend `RequestQueueController`). */
+export type GigPlayData = {
     play_id: number;
     /** Null for a song that isn't in the library. */
     id: number | null;
@@ -678,7 +678,12 @@ export type PlayingSongData = {
     artist: string | null;
     bpm: number | null;
     key: MusicalKeyData | null;
+    /** Null for one added by hand without a time. */
     played_at: string | null;
+};
+
+/** The latest song a gig played. */
+export type PlayingSongData = GigPlayData & {
     /** Whether it started recently enough to still be playing. */
     is_on_now: boolean;
 };
