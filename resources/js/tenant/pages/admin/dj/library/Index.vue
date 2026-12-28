@@ -340,30 +340,37 @@ function changeImportsPage(page: number) {
                         </template>
 
                         <template #status-cell="{ row }">
-                            <div class="flex min-w-32 flex-col gap-1">
-                                <UBadge
-                                    :color="
-                                        statusColors[
-                                            row.original
-                                                .status as LibraryImportStatus
-                                        ]
-                                    "
-                                    variant="subtle"
-                                    class="w-fit"
-                                >
-                                    {{ row.original.status_label }}
-                                </UBadge>
-                                <UProgress
-                                    v-if="row.original.is_running"
-                                    :model-value="row.original.progress"
-                                    size="xs"
-                                />
-                            </div>
+                            <UBadge
+                                :color="
+                                    statusColors[
+                                        row.original
+                                            .status as LibraryImportStatus
+                                    ]
+                                "
+                                variant="subtle"
+                            >
+                                {{ row.original.status_label }}
+                            </UBadge>
                         </template>
 
                         <template #results-cell="{ row }">
+                            <div
+                                v-if="row.original.is_running"
+                                class="flex min-w-40 max-w-sm items-center gap-3"
+                            >
+                                <UProgress
+                                    :model-value="row.original.progress"
+                                    size="sm"
+                                    :aria-label="row.original.status_label"
+                                />
+                                <span
+                                    class="text-muted w-9 shrink-0 text-right text-xs tabular-nums"
+                                >
+                                    {{ row.original.progress }}%
+                                </span>
+                            </div>
                             <span
-                                v-if="row.original.error"
+                                v-else-if="row.original.error"
                                 class="text-error whitespace-normal text-sm"
                             >
                                 {{ row.original.error }}
