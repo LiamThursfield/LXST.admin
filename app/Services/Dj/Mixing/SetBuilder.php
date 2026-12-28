@@ -563,7 +563,7 @@ class SetBuilder
     {
         [$tempo, $bpmChange] = $this->rater->tempo($this->bpms[$from], $this->bpms[$to], $this->rules);
 
-        if ($tempo === null || $bpmChange === null) {
+        if ($tempo === null) {
             return self::UNKNOWN;
         }
 

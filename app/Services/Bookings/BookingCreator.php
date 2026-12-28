@@ -178,11 +178,14 @@ class BookingCreator
      */
     public function move(Booking $booking, string $date, string $time, ?int $resourceId = null): void
     {
-        if (! $booking->isMovable() || $booking->starts_at === null || $booking->ends_at === null) {
+        $startsAt = $booking->starts_at;
+        $endsAt = $booking->ends_at;
+
+        if (! $booking->isMovable() || $startsAt === null || $endsAt === null) {
             throw ValidationException::withMessages(['booking' => app(Terminology::class)->translate('bookings.bookings.validation.not_movable')]);
         }
 
-        DB::transaction(function () use ($booking, $date, $time, $resourceId) {
+        DB::transaction(function () use ($booking, $startsAt, $endsAt, $date, $time, $resourceId) {
             $resourceIds = array_values($booking->resources()->pluck('bookings_resources.id')->map(intval(...))->all());
 
             if ($resourceId !== null && ! in_array($resourceId, $resourceIds, true)) {
@@ -192,9 +195,9 @@ class BookingCreator
             $this->lockResources(array_values(array_unique([...$resourceIds, ...$booking->resources()->pluck('bookings_resources.id')->map(intval(...))->all()])));
 
             $start = CarbonImmutable::parse("{$date} {$time}", $booking->timezone);
-            $end = $start->addSeconds((int) $booking->starts_at->diffInSeconds($booking->ends_at));
-            $blockedFrom = $start->subSeconds((int) ($booking->blocked_from ?? $booking->starts_at)->diffInSeconds($booking->starts_at));
-            $blockedUntil = $end->addSeconds((int) $booking->ends_at->diffInSeconds($booking->blocked_until ?? $booking->ends_at));
+            $end = $start->addSeconds((int) $startsAt->diffInSeconds($endsAt));
+            $blockedFrom = $start->subSeconds((int) ($booking->blocked_from ?? $startsAt)->diffInSeconds($startsAt));
+            $blockedUntil = $end->addSeconds((int) $endsAt->diffInSeconds($booking->blocked_until ?? $endsAt));
 
             if (! $this->availability->isFree($resourceIds, $blockedFrom, $blockedUntil, exceptBookingId: $booking->id)) {
                 throw ValidationException::withMessages(['time' => __('bookings.bookings.validation.time_taken')]);
