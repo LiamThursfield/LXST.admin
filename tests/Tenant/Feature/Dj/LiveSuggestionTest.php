@@ -289,6 +289,8 @@ test('booth mode shows what\'s playing, and starts with the gig\'s mixing rules'
 });
 
 test('booth mode lists everything the gig has played, latest first', function () {
+    $this->freezeSecond();
+
     $opener = liveSong('Opener');
     played($opener, 30);
     HistoryPlay::factory()->for($this->session, 'session')->reported('Streamed tonight', 124, MusicalKey::AMinor)->create(['played_at' => now()->subMinutes(3)]);
