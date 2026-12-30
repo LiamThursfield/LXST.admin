@@ -68,7 +68,7 @@ return [
     'dj' => 'DJ',
     'gigs' => 'Gigs',
     'setlists' => 'Setlists',
-    'tag_sets' => 'Gig tag sets',
+    'tag_sets' => 'Gig Tags',
     'history' => 'History',
     'requests' => 'Requests',
     'annual_drop' => 'The Annual Drop',

@@ -937,7 +937,7 @@ return [
     ],
 
     'tag_sets' => [
-        'title' => 'Gig tag sets',
+        'title' => 'Gig Tags',
         'description' => 'Named sets of tags, e.g. the genres for a club night or a wedding, to add to a gig in one go.',
         'create' => 'New gig tag set',
         'create_submit' => 'Create gig tag set',
