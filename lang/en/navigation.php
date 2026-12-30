@@ -66,6 +66,7 @@ return [
     'view_organisation_units' => 'View Organisation Units',
 
     'dj' => 'DJ',
+    'dj_dashboard' => 'Dashboard',
     'gigs' => 'Gigs',
     'setlists' => 'Setlists',
     'tag_sets' => 'Gig Tags',

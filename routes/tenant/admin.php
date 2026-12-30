@@ -48,6 +48,7 @@ use App\Http\Controllers\Tenant\Admin\Dj\CanonicalArtistBulkController;
 use App\Http\Controllers\Tenant\Admin\Dj\CanonicalArtistController;
 use App\Http\Controllers\Tenant\Admin\Dj\CanonicalMergeController;
 use App\Http\Controllers\Tenant\Admin\Dj\CanonicalTrackController;
+use App\Http\Controllers\Tenant\Admin\Dj\DashboardController as DjDashboardController;
 use App\Http\Controllers\Tenant\Admin\Dj\DjSettingsController;
 use App\Http\Controllers\Tenant\Admin\Dj\GigController;
 use App\Http\Controllers\Tenant\Admin\Dj\GigPinController;
@@ -236,6 +237,7 @@ Route::name('crm.')->prefix('crm')->middleware(['tenant.module:crm', 'content.ch
 
 // Requests and stats are added here as they're built
 Route::name('dj.')->prefix('dj')->middleware(['tenant.module:dj', 'content.changed:dj'])->group(function () {
+    Route::get('/', [DjDashboardController::class, 'index'])->name('dashboard');
     Route::resource('gigs', GigController::class)->except('show');
     Route::post('gigs/{gig}/pin', [GigPinController::class, 'store'])->name('gigs.pin');
     Route::delete('gigs/{gig}/pin', [GigPinController::class, 'destroy'])->name('gigs.unpin');
