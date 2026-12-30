@@ -31,3 +31,11 @@ test('each module page has its copy', function (string $module) {
     // Every module it works with must have a page of its own
     expect(array_keys($copy['works_with']))->each->toBeIn(MarketingController::MODULES);
 })->with(MarketingController::MODULES);
+
+test('a shared link shows the app\'s name, tagline and default image', function () {
+    $this->get(route('central.home'))
+        ->assertOk()
+        ->assertSee('<meta property="og:title" content="'.e(config('app.name')).'">', false)
+        ->assertSee('<meta property="og:description" content="'.e(__('marketing.footer.tagline')).'">', false)
+        ->assertSee('<meta property="og:image" content="'.asset('share-image.png').'">', false);
+});

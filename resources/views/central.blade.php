@@ -36,6 +36,11 @@
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+        @include('partials.link-preview', [
+            'title' => config('app.name', 'Laravel'),
+            'description' => __('marketing.footer.tagline'),
+        ])
+
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=Onest:400,500,600,700" rel="stylesheet" />
 
