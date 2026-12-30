@@ -46,6 +46,16 @@ test('the DJ menu section lists its items in order', function () {
     ]);
 });
 
+test('the DJ dashboard is only active on its own page, as the other DJ pages are under its URL', function () {
+    $user = $this->createUserWithPermissions(DjPermission::cases());
+
+    $dashboard = app(NavigationService::class)->resolveMenuForUser(TenantMenu::MENU_MAIN, $user)
+        ->flatten(1)
+        ->first(fn (MenuItem $item) => $item->key === TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_DASHBOARD);
+
+    expect($dashboard->exact)->toBeTrue();
+});
+
 test('the DJ menu section is hidden from users with no DJ permissions', function () {
     expect(visibleDjMenuKeys($this->createUserWithPermissions([])))->toBe([]);
 });
