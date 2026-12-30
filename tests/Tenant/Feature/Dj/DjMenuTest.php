@@ -25,6 +25,23 @@ test('the DJ menu section shows the library to users who can view it', function 
     expect(visibleDjMenuKeys($user))->toBe([
         TenantMenu::MENU_MAIN_SECTION_DJ_LABEL,
         TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARIES,
+    ]);
+});
+
+test('the DJ menu section lists its items in order', function () {
+    $user = $this->createUserWithPermissions(DjPermission::cases());
+
+    expect(visibleDjMenuKeys($user))->toBe([
+        TenantMenu::MENU_MAIN_SECTION_DJ_LABEL,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_REQUESTS,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_GIGS,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_SETLISTS,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_HISTORY,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_TAG_SETS,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_ANNUAL_DROP,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARIES,
     ]);
 });
 
