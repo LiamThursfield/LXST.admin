@@ -47,8 +47,15 @@ class HistoryBulkController extends Controller
 
     public function stats(HistoryBulkRequest $request, HistoryLinker $linker): RedirectResponse
     {
-        $linker->setIncludeInStats($request->sessions(), $request->boolean('include_in_stats'));
+        $sessions = $request->sessions();
+        $include = $request->boolean('include_in_stats');
 
-        return redirect()->back()->with('success', __('dj.history.flash.stats_updated'));
+        $linker->setIncludeInStats($sessions, $include);
+
+        return redirect()->back()->with('success', trans_choice(
+            $include ? 'dj.history.flash.stats_included' : 'dj.history.flash.stats_excluded',
+            $sessions->count(),
+            ['count' => $sessions->count()],
+        ));
     }
 }
