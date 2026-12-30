@@ -142,6 +142,27 @@ test('sessions close together are suggested as one gig, and those during a gig a
         );
 });
 
+test('suggestions marked as not gigs are no longer suggested, and are left out of stats', function () {
+    config(['dj.history.gig_gap_minutes' => 60]);
+
+    $practice = historySession('2026-08-01 20:00');
+    $relaunch = historySession('2026-08-01 21:30');
+    $gig = historySession('2026-08-10 20:00');
+
+    $this->post(route('admin.dj.history.bulk.stats'), ['session_ids' => [$practice->id, $relaunch->id], 'include_in_stats' => false])
+        ->assertRedirect()
+        ->assertSessionHas('success', '2 sessions left out of stats and suggestions.');
+
+    expect(app(HistoryLinker::class)->suggestedGigs()->map->modelKeys()->all())->toBe([[$gig->id]])
+        ->and($practice->refresh()->include_in_stats)->toBeFalse();
+
+    // Counting it in stats again brings the suggestion back
+    $this->post(route('admin.dj.history.bulk.stats'), ['session_ids' => [$practice->id], 'include_in_stats' => true])
+        ->assertSessionHas('success', '1 session counted in stats.');
+
+    expect(app(HistoryLinker::class)->suggestedGigs()->map->modelKeys()->all())->toBe([[$gig->id], [$practice->id]]);
+});
+
 test('a gig shows the plays of its linked sessions in time order', function () {
     $gig = Gig::factory()->create();
     $later = historySession('2026-09-01 22:00', attributes: ['gig_id' => $gig->id]);

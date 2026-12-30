@@ -84,6 +84,12 @@ const shownSuggestions = 3;
 const showAllLinks = ref(false);
 const showAllGigs = ref(false);
 
+const shownGigs = computed(() =>
+    showAllGigs.value
+        ? (props.suggestedGigs ?? [])
+        : (props.suggestedGigs ?? []).slice(0, shownSuggestions),
+);
+
 // Rows ticked on this page, for the bulk actions
 const selected = ref<Array<string | number>>([]);
 
@@ -131,6 +137,27 @@ function openCreate(ids: number[]) {
     createIds.value = ids;
     createName.value = '';
     createOpen.value = true;
+}
+
+// Suggestions that weren't gigs, e.g. practice: leaving them out of stats stops them being suggested
+const notGigsOpen = ref(false);
+const markingIds = ref<number[]>([]);
+
+const shownGigIds = computed(() =>
+    shownGigs.value.flatMap((group) => group.session_ids),
+);
+
+function markNotGigs(ids: number[]) {
+    router.post(
+        stats.url(),
+        { session_ids: ids, include_in_stats: false },
+        {
+            preserveScroll: true,
+            onStart: () => (markingIds.value = ids),
+            onSuccess: () => (notGigsOpen.value = false),
+            onFinish: () => (markingIds.value = []),
+        },
+    );
 }
 </script>
 
@@ -254,21 +281,42 @@ function openCreate(ids: number[]) {
                             v-if="suggestedGigs?.length"
                             class="flex flex-col gap-2"
                         >
-                            <div class="flex flex-col">
-                                <h3
-                                    class="text-highlighted text-sm font-medium"
-                                >
-                                    {{ trans('dj.history.suggestions.gigs') }}
-                                </h3>
-                                <span class="text-muted text-xs">{{
-                                    trans('dj.history.suggestions.gigs_help')
-                                }}</span>
+                            <div
+                                class="flex flex-wrap items-center justify-between gap-2"
+                            >
+                                <div class="flex flex-col">
+                                    <h3
+                                        class="text-highlighted text-sm font-medium"
+                                    >
+                                        {{
+                                            trans('dj.history.suggestions.gigs')
+                                        }}
+                                    </h3>
+                                    <span class="text-muted text-xs">{{
+                                        trans(
+                                            'dj.history.suggestions.gigs_help',
+                                        )
+                                    }}</span>
+                                </div>
+                                <UButton
+                                    v-if="shownGigs.length > 1"
+                                    size="sm"
+                                    color="neutral"
+                                    variant="ghost"
+                                    icon="i-lucide-calendar-x"
+                                    :label="
+                                        trans(
+                                            'dj.history.suggestions.not_gigs',
+                                            { count: shownGigs.length },
+                                        )
+                                    "
+                                    :disabled="markingIds.length > 0"
+                                    @click="notGigsOpen = true"
+                                />
                             </div>
                             <div
-                                v-for="(group, groupIndex) in showAllGigs
-                                    ? suggestedGigs
-                                    : suggestedGigs.slice(0, shownSuggestions)"
-                                :key="groupIndex"
+                                v-for="group in shownGigs"
+                                :key="group.session_ids.join('-')"
                                 class="border-default flex flex-wrap items-center justify-between gap-2 rounded-md border p-3"
                             >
                                 <div class="flex min-w-0 flex-col">
@@ -293,7 +341,30 @@ function openCreate(ids: number[]) {
                                         }}
                                     </span>
                                 </div>
-                                <div class="flex gap-2">
+                                <div class="flex flex-wrap gap-2">
+                                    <UButton
+                                        size="sm"
+                                        color="neutral"
+                                        variant="ghost"
+                                        icon="i-lucide-calendar-x"
+                                        :label="
+                                            trans(
+                                                'dj.history.suggestions.not_gig',
+                                            )
+                                        "
+                                        :title="
+                                            trans(
+                                                'dj.history.suggestions.not_gig_help',
+                                            )
+                                        "
+                                        :loading="
+                                            markingIds.includes(
+                                                group.session_ids[0],
+                                            )
+                                        "
+                                        :disabled="markingIds.length > 0"
+                                        @click="markNotGigs(group.session_ids)"
+                                    />
                                     <UButton
                                         size="sm"
                                         color="neutral"
@@ -535,6 +606,45 @@ function openCreate(ids: number[]) {
                                 name: createName || null,
                             })
                         "
+                    />
+                </div>
+            </template>
+        </UModal>
+
+        <UModal
+            v-model:open="notGigsOpen"
+            :title="
+                trans('dj.history.suggestions.not_gigs', {
+                    count: shownGigs.length,
+                })
+            "
+            :description="trans('dj.history.suggestions.not_gigs_help')"
+        >
+            <template #body>
+                <ul class="list-disc ps-5 text-sm">
+                    <li
+                        v-for="group in shownGigs"
+                        :key="group.session_ids.join('-')"
+                    >
+                        {{ group.names.join(', ') }} ·
+                        {{ transChoice('dj.history.plays', group.plays_count) }}
+                    </li>
+                </ul>
+            </template>
+            <template #footer>
+                <div class="flex w-full justify-end gap-2">
+                    <UButton
+                        color="neutral"
+                        variant="ghost"
+                        :label="trans('common.actions.cancel')"
+                        @click="notGigsOpen = false"
+                    />
+                    <UButton
+                        :loading="markingIds.length > 0"
+                        :label="
+                            trans('dj.history.suggestions.confirm_not_gigs')
+                        "
+                        @click="markNotGigs(shownGigIds)"
                     />
                 </div>
             </template>
