@@ -106,7 +106,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         label: 'navigation.bookings',
                         type: MenuItemType::LABEL,
                     ),
-                    (new MenuItem(
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_CALENDAR,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_CALENDAR]),
                         label: 'navigation.calendar',
@@ -114,8 +114,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.bookings.calendar.index',
                         icon: 'i-lucide-calendar-range',
                         activePatterns: ['admin.bookings.calendar.*'],
-                    ))->gate(BookingsPermission::ViewBookings),
-                    (new MenuItem(
+                    )->gate(BookingsPermission::ViewBookings),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_BOOKINGS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_BOOKINGS]),
                         label: 'navigation.booking_list',
@@ -123,8 +123,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.bookings.bookings.index',
                         icon: 'i-lucide-calendar-check',
                         activePatterns: ['admin.bookings.bookings.*'],
-                    ))->gate(BookingsPermission::ViewBookings),
-                    (new MenuItem(
+                    )->gate(BookingsPermission::ViewBookings),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_SESSIONS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_SESSIONS]),
                         label: 'navigation.timetable',
@@ -132,8 +132,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.bookings.sessions.index',
                         icon: 'i-lucide-calendar-clock',
                         activePatterns: ['admin.bookings.sessions.*'],
-                    ))->gate(fn (?Authenticatable $user) => ($user?->can(BookingsPermission::ViewBookings->value) ?? false) && $this->tenantRunsSessions()),
-                    (new MenuItem(
+                    )->gate(fn (?Authenticatable $user) => ($user?->can(BookingsPermission::ViewBookings->value) ?? false) && $this->tenantRunsSessions()),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_WAITLIST,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_WAITLIST]),
                         label: 'navigation.waitlist',
@@ -141,7 +141,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.bookings.waitlist.index',
                         icon: 'i-lucide-list-ordered',
                         activePatterns: ['admin.bookings.waitlist.*'],
-                    ))->gate(BookingsPermission::ViewBookings),
+                    )->gate(BookingsPermission::ViewBookings),
                     new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MONEY,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MONEY]),
@@ -156,36 +156,36 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                             'admin.bookings.reports.*',
                         ],
                         children: Collection::wrap([
-                            (new MenuChildItem(
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_PAYMENTS,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MONEY, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_PAYMENTS]),
                                 label: 'navigation.payments',
                                 to: 'admin.bookings.payments.index',
-                            ))->gate(BookingsPermission::ViewPayments),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewPayments),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_QUOTES,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MONEY, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_QUOTES]),
                                 label: 'navigation.quotes',
                                 to: 'admin.bookings.quotes.index',
-                            ))->gate(BookingsPermission::ViewPayments),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewPayments),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_INVOICES,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MONEY, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_INVOICES]),
                                 label: 'navigation.invoices',
                                 to: 'admin.bookings.invoices.index',
-                            ))->gate(BookingsPermission::ViewPayments),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewPayments),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_GIFT_CARDS,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MONEY, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_GIFT_CARDS]),
                                 label: 'navigation.gift_cards',
                                 to: 'admin.bookings.gift-cards.index',
-                            ))->gate(BookingsPermission::ViewPayments),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewPayments),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_PAYMENT_REPORT,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MONEY, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_PAYMENT_REPORT]),
                                 label: 'navigation.payment_report',
                                 to: 'admin.bookings.reports.payments',
-                            ))->gate(BookingsPermission::ViewPayments),
+                            )->gate(BookingsPermission::ViewPayments),
                         ]),
                     ),
                     new MenuItem(
@@ -200,24 +200,24 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                             'admin.bookings.resources.*',
                         ],
                         children: Collection::wrap([
-                            (new MenuChildItem(
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_SERVICES,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_SERVICES, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_SERVICES]),
                                 label: 'navigation.all_services',
                                 to: 'admin.bookings.services.index',
-                            ))->gate(BookingsPermission::ViewServices),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewServices),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_SERVICE_CATEGORIES,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_SERVICES, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_SERVICE_CATEGORIES]),
                                 label: 'navigation.service_categories',
                                 to: 'admin.bookings.service-categories.index',
-                            ))->gate(BookingsPermission::ViewServices),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewServices),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_RESOURCES,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_SERVICES, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_RESOURCES]),
                                 label: 'navigation.resources',
                                 to: 'admin.bookings.resources.index',
-                            ))->gate(BookingsPermission::ViewResources),
+                            )->gate(BookingsPermission::ViewResources),
                         ]),
                     ),
                     new MenuItem(
@@ -233,30 +233,30 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                             'admin.bookings.staff-hours.*',
                         ],
                         children: Collection::wrap([
-                            (new MenuChildItem(
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_STAFF,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_TEAM, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_STAFF]),
                                 label: 'navigation.staff',
                                 to: 'admin.bookings.staff.index',
-                            ))->gate(BookingsPermission::ViewResources),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewResources),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_ROTA,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_TEAM, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_ROTA]),
                                 label: 'navigation.rota',
                                 to: 'admin.bookings.rota.index',
-                            ))->gate(BookingsPermission::ViewResources),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ViewResources),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_TIME_OFF,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_TEAM, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_TIME_OFF]),
                                 label: 'navigation.time_off',
                                 to: 'admin.bookings.time-off.index',
-                            ))->gate(fn (?Authenticatable $user) => $user?->can('viewAny', TimeOff::class) ?? false),
-                            (new MenuChildItem(
+                            )->gate(fn (?Authenticatable $user) => $user?->can('viewAny', TimeOff::class) ?? false),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_STAFF_HOURS,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_TEAM, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_STAFF_HOURS]),
                                 label: 'navigation.staff_hours',
                                 to: 'admin.bookings.staff-hours.index',
-                            ))->gate(BookingsPermission::ViewStaffReports),
+                            )->gate(BookingsPermission::ViewStaffReports),
                         ]),
                     ),
                     new MenuItem(
@@ -270,18 +270,18 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                             'admin.bookings.message-log.*',
                         ],
                         children: Collection::wrap([
-                            (new MenuChildItem(
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_MESSAGES,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MESSAGES, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_MESSAGES]),
                                 label: 'navigation.automatic_messages',
                                 to: 'admin.bookings.messages.index',
-                            ))->gate(BookingsPermission::ManageMessages),
-                            (new MenuChildItem(
+                            )->gate(BookingsPermission::ManageMessages),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_MESSAGE_LOG,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_GROUP_MESSAGES, TenantMenu::MENU_MAIN_SECTION_BOOKINGS_ITEM_MESSAGE_LOG]),
                                 label: 'navigation.message_log',
                                 to: 'admin.bookings.message-log.index',
-                            ))->gate(BookingsPermission::ViewBookings),
+                            )->gate(BookingsPermission::ViewBookings),
                         ]),
                     ),
                 ])->each(fn (MenuItem $item) => $item->module(TenantModule::Bookings)),
@@ -334,7 +334,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         label: 'navigation.catalogue',
                         type: MenuItemType::LABEL,
                     ),
-                    (new MenuItem(
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_CATALOGUE_ITEM_CATALOGUES,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_CATALOGUE_ITEM_CATALOGUES]),
                         label: 'navigation.catalogues',
@@ -342,8 +342,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.catalogue.catalogues.index',
                         icon: 'i-lucide-book-open',
                         activePatterns: ['admin.catalogue.catalogues.*'],
-                    ))->gate(CataloguePermission::ViewCatalogues),
-                    (new MenuItem(
+                    )->gate(CataloguePermission::ViewCatalogues),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_CATALOGUE_ITEM_TAGS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_CATALOGUE_ITEM_TAGS]),
                         label: 'navigation.catalogue_tags',
@@ -351,7 +351,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.catalogue.tags.index',
                         icon: 'i-lucide-tags',
                         activePatterns: ['admin.catalogue.tags.*'],
-                    ))->gate(CataloguePermission::ViewCatalogues),
+                    )->gate(CataloguePermission::ViewCatalogues),
                 ])->each(fn (MenuItem $item) => $item->module(TenantModule::Catalogue)),
                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey])
             ),
@@ -597,7 +597,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         label: 'navigation.dj',
                         type: MenuItemType::LABEL,
                     ),
-                    (new MenuItem(
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_REQUESTS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_REQUESTS]),
                         label: 'navigation.requests',
@@ -605,8 +605,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.dj.requests.index',
                         icon: 'i-lucide-inbox',
                         activePatterns: ['admin.dj.requests.*'],
-                    ))->gate(DjPermission::ManageRequests),
-                    (new MenuItem(
+                    )->gate(DjPermission::ManageRequests),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_GIGS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_GIGS]),
                         label: 'navigation.gigs',
@@ -614,8 +614,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.dj.gigs.index',
                         icon: 'i-lucide-calendar-days',
                         activePatterns: ['admin.dj.gigs.*'],
-                    ))->gate(DjPermission::ViewGigs),
-                    (new MenuItem(
+                    )->gate(DjPermission::ViewGigs),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_SETLISTS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_SETLISTS]),
                         label: 'navigation.setlists',
@@ -623,8 +623,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.dj.setlists.index',
                         icon: 'i-lucide-list-music',
                         activePatterns: ['admin.dj.setlists.*'],
-                    ))->gate(DjPermission::ViewGigs),
-                    (new MenuItem(
+                    )->gate(DjPermission::ViewGigs),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_HISTORY,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_HISTORY]),
                         label: 'navigation.history',
@@ -632,8 +632,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.dj.history.index',
                         icon: 'i-lucide-history',
                         activePatterns: ['admin.dj.history.*'],
-                    ))->gate(DjPermission::ViewGigs),
-                    (new MenuItem(
+                    )->gate(DjPermission::ViewGigs),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_ANNUAL_DROP,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_ANNUAL_DROP]),
                         label: 'navigation.annual_drop',
@@ -641,8 +641,8 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.dj.annual-drop',
                         icon: 'i-lucide-sparkles',
                         activePatterns: ['admin.dj.annual-drop'],
-                    ))->gate(DjPermission::ViewStats),
-                    (new MenuItem(
+                    )->gate(DjPermission::ViewStats),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_TAG_SETS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_TAG_SETS]),
                         label: 'navigation.tag_sets',
@@ -650,16 +650,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.dj.tag-sets.index',
                         icon: 'i-lucide-tags',
                         activePatterns: ['admin.dj.tag-sets.*'],
-                    ))->gate(DjPermission::ViewGigs),
-                    (new MenuItem(
-                        key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_SETTINGS,
-                        sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_SETTINGS]),
-                        label: 'navigation.dj_settings',
-                        type: MenuItemType::LINK,
-                        to: 'admin.site-settings.dj.edit',
-                        icon: 'i-lucide-settings-2',
-                        activePatterns: ['admin.site-settings.dj.*'],
-                    ))->gate(DjPermission::ViewGigs),
+                    )->gate(DjPermission::ViewGigs),
                     new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY]),
@@ -740,7 +731,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         label: 'navigation.tracker',
                         type: MenuItemType::LABEL,
                     ),
-                    (new MenuItem(
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_TRACKER_ITEM_TODAY,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_TRACKER_ITEM_TODAY]),
                         label: 'navigation.today',
@@ -748,7 +739,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         to: 'admin.tracker.today',
                         icon: 'i-lucide-calendar-check',
                         exact: true,
-                    ))->gate(TrackerPermission::ViewTasks),
+                    )->gate(TrackerPermission::ViewTasks),
                     new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_TRACKER_ITEM_TASKS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_TRACKER_ITEM_TASKS]),
@@ -824,14 +815,14 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         label: 'navigation.tools',
                         type: MenuItemType::LABEL,
                     ),
-                    (new MenuItem(
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_TOOLS_ITEM_FILES,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_TOOLS_ITEM_FILES]),
                         label: 'navigation.files',
                         type: MenuItemType::LINK,
                         to: 'admin.file-manager.index',
                         icon: 'i-lucide-folder-open',
-                    ))->gate(FileManagerPermission::ViewFiles),
+                    )->gate(FileManagerPermission::ViewFiles),
                 ]),
                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey])
             ),
@@ -914,18 +905,18 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                                 label: 'navigation.mail_settings',
                                 to: 'admin.site-settings.mail.edit',
                             )->gate(SettingsPermission::ViewSettings),
-                            (new MenuChildItem(
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_PAYMENTS,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_PAYMENTS]),
                                 label: 'navigation.payment_settings',
                                 to: 'admin.site-settings.payments.edit',
-                            ))->gate(SettingsPermission::ViewSettings)->module(TenantModule::Bookings),
-                            (new MenuChildItem(
+                            )->gate(SettingsPermission::ViewSettings)->module(TenantModule::Bookings),
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_MESSAGING,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_MESSAGING]),
                                 label: 'navigation.messaging_settings',
                                 to: 'admin.site-settings.messaging.edit',
-                            ))->gate(SettingsPermission::ViewSettings)->module(TenantModule::Bookings),
+                            )->gate(SettingsPermission::ViewSettings)->module(TenantModule::Bookings),
                             new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_INTEGRATIONS,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_INTEGRATIONS]),
@@ -938,12 +929,12 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                                 label: 'navigation.email_previews',
                                 to: 'admin.site-settings.email-previews.index',
                             )->gate(SettingsPermission::ViewSettings),
-                            (new MenuChildItem(
+                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_DJ,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_DJ]),
                                 label: 'navigation.site_settings_dj',
                                 to: 'admin.site-settings.dj.edit',
-                            ))->gate(DjPermission::ViewGigs)->module(TenantModule::Dj),
+                            )->gate(DjPermission::ViewGigs)->module(TenantModule::Dj),
                             new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_API_TOKENS,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS, TenantMenu::MENU_MAIN_SECTION_ADMIN_ITEM_SITE_SETTINGS_API_TOKENS]),
