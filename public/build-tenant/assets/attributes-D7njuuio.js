@@ -1,0 +1,1 @@
+import{aH as e,aI as a}from"./app-C8Ts0szQ.js";const t=["onPointermove","onPointerenter","onPointerleave","data-grace-area-trigger"];function i(r,o){return o==="root"?e(r,t):a(r,["data-state",...t])}export{i as g};

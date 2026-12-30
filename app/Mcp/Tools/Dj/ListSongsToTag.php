@@ -85,13 +85,7 @@ class ListSongsToTag extends McpTool
             return array_map(SongTagCategory::from(...), $sent);
         }
 
-        $lookup = new SongTagLookup;
-
-        // Nor those the DJ has hidden every tag of, as nothing could fill them
-        return array_values(array_filter(
-            SongTagCategory::cases(),
-            fn (SongTagCategory $category) => ! $category->isOptional() && $lookup->offered($category)->isNotEmpty(),
-        ));
+        return (new SongTagLookup)->categoriesToTag();
     }
 
     /**

@@ -15,12 +15,17 @@ export function userTimezone(user?: User | null): string {
     return user?.timezone || browserTimezone();
 }
 
+/** The calendar date (Y-m-d) of a moment in the given timezone. */
+export function dateIn(moment: Date | string, timezone: string): string {
+    // en-CA formats dates as YYYY-MM-DD. It's for working with, not showing.
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(
+        new Date(moment),
+    );
+}
+
 /** Today's calendar date (Y-m-d) in the given timezone. */
 export function todayIn(timezone: string): string {
-    // en-CA formats dates as YYYY-MM-DD.
-    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(
-        new Date(),
-    );
+    return dateIn(new Date(), timezone);
 }
 
 /** Shift a calendar date (Y-m-d) by whole days, independent of timezone. */
