@@ -5,7 +5,7 @@ Welcome to the LXST.admin platform, a robust multitenant application built for m
 ## Tech Stack
 - **Backend**: [Laravel](https://laravel.com/)
 - **Multitenancy**: [Tenancy for Laravel v4](https://v4.tenancyforlaravel.com/)
-- **Frontend**: [Vue 3](https://vuejs.org/) + [Inertia.js v2](https://inertiajs.com/) (using strictly **TypeScript**)
+- **Frontend**: [Vue 3](https://vuejs.org/) + [Inertia.js v3](https://inertiajs.com/) (using strictly **TypeScript**)
 - **UI Library**: [Nuxt UI (Vue/Inertia adaptation)](https://ui.nuxt.com/)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
 - **Provider Environment**: Laravel Sail (MySQL, Redis, MinIO, Mailpit)
@@ -29,41 +29,73 @@ The core product experience used by individual tenants.
 
 Since this project features **Laravel Sail**, you should run your backend services using Sail. The stack includes MySQL, Redis, MinIO, and Mailpit.
 
-1. Install backend dependencies (if you haven't already aliased sail, you may need a workaround to install composer first, or just run it via PHP locally):
+You also need PHP 8.4 or later, Composer and pnpm on your machine.
+
+1. Install backend dependencies:
    ```bash
    composer install
    ```
-2. Start the Sail environment:
+2. Set up your `.env` file. Do this before starting Sail, which reads the database details from it:
+   ```bash
+   cp .env.example .env
+   ```
+3. In `.env`, point the app at Sail's services (the example file defaults to SQLite, and only logs mail):
+   ```ini
+   DB_CONNECTION=mysql
+   DB_HOST=mysql
+   DB_PORT=3306
+   DB_DATABASE=laravel
+   DB_USERNAME=sail
+   DB_PASSWORD=password
+
+   REDIS_HOST=redis
+
+   MAIL_MAILER=smtp
+   MAIL_HOST=mailpit
+   MAIL_PORT=1025
+   ```
+4. Start the Sail environment, and generate the app key:
    ```bash
    ./vendor/bin/sail up -d
+   ./vendor/bin/sail artisan key:generate
    ```
-3. Install frontend dependencies:
+5. Install frontend dependencies:
    ```bash
    pnpm install
    ```
-4. Set up your `.env` file:
-   ```bash
-   cp .env.example .env
-   ./vendor/bin/sail artisan key:generate
-   ```
-5. Run migrations for the central database:
+6. Run migrations for the central database:
    ```bash
    ./vendor/bin/sail artisan migrate
    ```
-6. *(Optional)* Run migrations for tenant databases:
+7. Create a user for the central admin:
    ```bash
-   ./vendor/bin/sail artisan tenants:migrate
+   ./vendor/bin/sail artisan central:make:super-user
    ```
+8. Create a tenant. It asks for a name, its modules and a domain (e.g. `demo.localhost`), and creates and migrates its database:
+   ```bash
+   ./vendor/bin/sail artisan central:make:tenant
+   ```
+9. Create a test admin user in that tenant, using the tenant ID the last command printed. Its email is printed, and its password is in `Database\Seeders\RoleUserSeeder`:
+   ```bash
+   ./vendor/bin/sail artisan tenants:make-super-admin {tenant}
+   ```
+
+The central app is at `APP_URL` (`http://localhost` by default), and each tenant is at its own domain.
+
+After pulling new changes, run the tenant migrations as well as the central ones:
+```bash
+./vendor/bin/sail artisan tenants:migrate
+```
 
 ### Running the asset dev servers
 
-Since there are two Vite configs, you can start the development servers independently or concurrently.
+Since there are two Vite configs, you can start the development servers independently or concurrently. Run them on your machine, not inside Sail: Sail only exposes the tenant server's port (5173), not the central one (5174).
 
 To run both concurrently:
 ```bash
 pnpm run dev
 ```
-**Note: There is a [known issue](/issues/3) where running both like this will apply the styling/vite config from the run/edited vite config file**
+**Note:** there is a [known issue](https://github.com/LiamThursfield/LXST.admin/issues/3) where the central and tenant styles conflict when both servers run at once.
 
 To run them individually:
 - **Central App**: `pnpm run dev:central`
@@ -138,8 +170,8 @@ Steps 3 and 4 are safe to run when nothing has changed, so run them on every dep
 
 ### One-off server setup
 
-- **Scheduler**: run `php artisan schedule:run` every minute (e.g. from cron). The Tracker's occurrence commands rely on it.
-- **Queue worker**: keep `php artisan queue:work` running. CRM form submission emails are sent from the queue. Jobs are stored in the central database, even when they're dispatched for a tenant.
+- **Scheduler**: run `php artisan schedule:run` every minute (e.g. from cron). The Tracker's occurrences, booking reminders and follow-ups, and MCP audit log pruning rely on it.
+- **Queue worker**: keep `php artisan queue:work` running. CRM form submission and gift card emails, booking messages, DJ library imports and page view recording all go through the queue. Jobs are stored in the central database, even when they're dispatched for a tenant.
 - **File Manager storage**: files are stored per tenant on the local disk by default. Set `FILE_MANAGER_DISK_DRIVER=s3` (with the `AWS_*` variables) to use S3 instead.
 - **Upload limits**: nginx's `client_max_body_size` and PHP's `upload_max_filesize` and `post_max_size` must be at least the app's largest upload: 100 MB for DJ library imports (`DJ_IMPORTS_MAX_SIZE_KB`), and 20 MB for File Manager uploads (`FILE_MANAGER_MAX_SIZE_KB`). Otherwise uploads fail with a 413 before reaching the app.
 - **Settings cache**: leave `SETTINGS_CACHE_ENABLED` off. Every tenant uses the same settings classes, so a shared cache could show one tenant's settings to another.
@@ -149,10 +181,10 @@ Steps 3 and 4 are safe to run when nothing has changed, so run them on every dep
 This project was built with inspiration and code from several open-source repositories:
 
 - [laravel-nuxt-ui-starter-kit (unofficial)](https://github.com/jkque/laravel-nuxt-ui-starter-kit/) - Used to help get the auth/dashboard setup
-- [dashboard-vue](https://github.com/nuxt-ui-templates/dashboard-vue) - Used to help  get the auth/dashboard setup
+- [dashboard-vue](https://github.com/nuxt-ui-templates/dashboard-vue) - Used to help get the auth/dashboard setup
 
 And GitHub collaborators:
-- [sdsmith19810(https://github.com/sdsmith1981) - Used/adapted their testing code to get pest tests running efficiently with tenancy
+- [sdsmith1981](https://github.com/sdsmith1981) - Used/adapted their testing code to get pest tests running efficiently with tenancy
 
 ## Screenshots
 
@@ -165,4 +197,4 @@ Admin - Settings Page
 ![Tenant - Admin - Settings Page](.github/assets/screenshots/tenant-admin-settings-security-optimized.png)
 
 ## License
-This project is open-sourced software licensed under the MIT license.
+This project is open-sourced software licensed under the [MIT license](LICENSE).
