@@ -604,7 +604,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         type: MenuItemType::LINK,
                         to: 'admin.dj.dashboard',
                         icon: 'i-lucide-layout-dashboard',
-                        activePatterns: ['admin.dj.dashboard'],
+                        exact: true,
                     )->gate(DjPermission::ViewGigs),
                     new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_REQUESTS,
