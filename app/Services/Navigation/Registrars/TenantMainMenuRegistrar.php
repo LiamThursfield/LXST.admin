@@ -657,7 +657,7 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         label: 'navigation.library',
                         type: MenuItemType::LINK,
                         icon: 'i-lucide-library',
-                        activePatterns: ['admin.dj.songs.*', 'admin.dj.canonical-artists.*', 'admin.dj.song-tags.*', 'admin.dj.tracks.*', 'admin.dj.artists.*', 'admin.dj.libraries.*', 'admin.dj.matching.*'],
+                        activePatterns: ['admin.dj.songs.*', 'admin.dj.canonical-artists.*', 'admin.dj.song-tags.*', 'admin.dj.tracks.*', 'admin.dj.artists.*', 'admin.dj.matching.*'],
                         children: Collection::wrap([
                             new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_SONGS,
@@ -690,12 +690,6 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                                 to: 'admin.dj.artists.index',
                             )->gate(DjPermission::ViewLibrary),
                             new MenuChildItem(
-                                key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_LIBRARIES,
-                                sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_LIBRARIES]),
-                                label: 'navigation.libraries',
-                                to: 'admin.dj.libraries.index',
-                            )->gate(DjPermission::ViewLibrary),
-                            new MenuChildItem(
                                 key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_MATCHING,
                                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_MATCHING]),
                                 label: 'navigation.matching',
@@ -703,6 +697,15 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                             )->gate(DjPermission::ViewLibrary),
                         ]),
                     ),
+                    new MenuItem(
+                        key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARIES,
+                        sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARIES]),
+                        label: 'navigation.libraries',
+                        type: MenuItemType::LINK,
+                        to: 'admin.dj.libraries.index',
+                        icon: 'i-lucide-hard-drive',
+                        activePatterns: ['admin.dj.libraries.*'],
+                    )->gate(DjPermission::ViewLibrary),
                 ])->each(fn (MenuItem $item) => $item->module(TenantModule::Dj)),
                 sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey])
             ),

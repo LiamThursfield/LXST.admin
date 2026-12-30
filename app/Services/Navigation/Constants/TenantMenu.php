@@ -181,7 +181,7 @@ class TenantMenu
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_ANNUAL_DROP = 'annual-drop';
 
-    public const string MENU_MAIN_SECTION_DJ_ITEM_SETTINGS = 'dj-settings';
+    public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARIES = 'libraries';
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_SONGS = 'songs';
 
@@ -192,8 +192,6 @@ class TenantMenu
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_TRACKS = 'tracks';
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_ARTISTS = 'artists';
-
-    public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_LIBRARIES = 'libraries';
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY_MATCHING = 'matching';
 
