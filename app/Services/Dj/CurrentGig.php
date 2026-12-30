@@ -24,6 +24,14 @@ class CurrentGig
     }
 
     /**
+     * Whether the gig is being played: pinned as live, or on at the given moment
+     */
+    public function isLive(Gig $gig, ?CarbonInterface $at = null): bool
+    {
+        return $gig->is_pinned || $gig->isOnAt($at ?? CarbonImmutable::now());
+    }
+
+    /**
      * Pins the gig as live, unpinning any other, so it's current whatever the time
      */
     public function pin(Gig $gig): void

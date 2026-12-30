@@ -36,6 +36,7 @@ namespace App\Services\Navigation\Constants;
  * │   ├── Submissions
  * │   └── Organisation Units
  * ├── DJ
+ * │   ├── Dashboard
  * │   ├── Library (Songs, Artists, Library tracks, Library artists, Libraries, Matching)
  * │   ├── Gigs
  * │   ├── Requests
@@ -166,6 +167,8 @@ class TenantMenu
     public const string MENU_MAIN_SECTION_DJ = 'dj';
 
     public const string MENU_MAIN_SECTION_DJ_LABEL = 'dj-label';
+
+    public const string MENU_MAIN_SECTION_DJ_ITEM_DASHBOARD = 'dj-dashboard';
 
     public const string MENU_MAIN_SECTION_DJ_ITEM_LIBRARY = 'library';
 

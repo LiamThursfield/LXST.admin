@@ -598,6 +598,15 @@ class TenantMainMenuRegistrar implements MenuRegistrar
                         type: MenuItemType::LABEL,
                     ),
                     new MenuItem(
+                        key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_DASHBOARD,
+                        sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_DASHBOARD]),
+                        label: 'navigation.dj_dashboard',
+                        type: MenuItemType::LINK,
+                        to: 'admin.dj.dashboard',
+                        icon: 'i-lucide-layout-dashboard',
+                        activePatterns: ['admin.dj.dashboard'],
+                    )->gate(DjPermission::ViewGigs),
+                    new MenuItem(
                         key: TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_REQUESTS,
                         sortOrder: NavigationConfig::getSortOrderForKeyParts([$this->menuKey, $sectionKey, TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_REQUESTS]),
                         label: 'navigation.requests',

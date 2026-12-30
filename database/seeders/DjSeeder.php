@@ -63,7 +63,8 @@ use Illuminate\Database\Seeder;
  * - Gigs: a past one with its history and requests, a past private party whose requests needed a
  *   guest pass, one on now (pinned, requests open, now playing set) and an upcoming wedding. The
  *   public ones are on the website, with tags, a description and a ticket link; the private ones
- *   and those made from history aren't.
+ *   and those made from history aren't. Two made from history are at the live gig's venue, so it
+ *   has sets to compare.
  * - Tag sets: "Club night" (the default) and "Wedding"
  * - Song tags: songs tagged by hand (see SONG_TAGS), by the My Tags and genres in the exports, with
  *   one taken off by hand, three by AI (one accepted, one
@@ -648,8 +649,11 @@ class DjSeeder extends Seeder
      */
     protected function seedHistoryGigs(): void
     {
-        $this->linker->createGig($this->sessions('warehouse'), 'Warehouse Night');
-        $this->linker->createGig($this->sessions('garden'), 'Garden Party');
+        // Both at the live gig's venue, so the dashboard has songs overplayed there
+        $venue = ['venue' => 'The Basement', 'location' => 'Manchester'];
+
+        $this->linker->createGig($this->sessions('warehouse'), 'Warehouse Night')->update($venue);
+        $this->linker->createGig($this->sessions('garden'), 'Garden Party')->update($venue);
     }
 
     /**

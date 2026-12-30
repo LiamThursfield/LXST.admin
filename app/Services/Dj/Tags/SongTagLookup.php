@@ -29,6 +29,20 @@ class SongTagLookup
     }
 
     /**
+     * The categories a song is expected to have a tag in: all but the optional ones, and those the
+     * DJ has hidden every tag of, as nothing could fill them
+     *
+     * @return list<SongTagCategory>
+     */
+    public function categoriesToTag(): array
+    {
+        return array_values(array_filter(
+            SongTagCategory::cases(),
+            fn (SongTagCategory $category) => ! $category->isOptional() && $this->offered($category)->isNotEmpty(),
+        ));
+    }
+
+    /**
      * The tags still offered in a category
      *
      * @return Collection<int, SongTag>

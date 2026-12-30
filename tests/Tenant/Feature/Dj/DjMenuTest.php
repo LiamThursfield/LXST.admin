@@ -34,6 +34,7 @@ test('the DJ menu section lists its items in order', function () {
 
     expect(visibleDjMenuKeys($user))->toBe([
         TenantMenu::MENU_MAIN_SECTION_DJ_LABEL,
+        TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_DASHBOARD,
         TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_LIBRARY,
         TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_REQUESTS,
         TenantMenu::MENU_MAIN_SECTION_DJ_ITEM_GIGS,

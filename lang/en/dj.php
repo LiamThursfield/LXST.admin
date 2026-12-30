@@ -11,6 +11,71 @@
 */
 
 return [
+    'dashboard' => [
+        'title' => 'Dashboard',
+        'annual_drop' => 'The Annual Drop',
+        'live' => [
+            'title' => 'On now',
+            'tracks' => 'Tracks played',
+            'latest' => 'Latest song',
+            'nothing' => 'Nothing played yet.',
+            'pending' => ':count pending request|:count pending requests',
+            'booth' => 'Booth mode',
+        ],
+        'finished' => [
+            'title' => 'Just finished',
+            'unlinked' => 'No play history is linked to this gig yet.',
+            'history' => 'Go to history',
+            'linked' => 'Play history is linked.',
+            'recap' => ':count track played over :length.|:count tracks played over :length.',
+            'nothing_counted' => 'Play history is linked, but none of it counts towards stats.',
+        ],
+        'upcoming' => [
+            'title' => 'Coming up',
+            'now' => 'Starting now',
+            'in_minutes' => 'In :count minute|In :count minutes',
+            'in_hours' => 'In :count hour|In :count hours',
+            'tomorrow' => 'Tomorrow',
+            'in_days' => 'In :count day|In :count days',
+            'setlist' => 'Setlist',
+            'setlist_songs' => ':count song|:count songs',
+            'requests_open' => 'Requests open',
+            'requests_closed' => 'Requests closed',
+            'last_time' => 'Last gig at :venue: :date',
+        ],
+        'nothing' => [
+            'title' => 'Nothing booked',
+            'description' => 'There\'s no upcoming gig.',
+            'last_played' => 'You last played at :place on :date.',
+            'add' => 'Add gig',
+        ],
+        'stats' => 'Full stats',
+        'edit' => 'Gig page',
+        'to_sort' => [
+            'title' => 'To sort',
+            'without_history' => 'Past gig with no play history|Past gigs with no play history',
+            'unlinked' => 'Set in your history that may be a gig|Sets in your history that may be gigs',
+        ],
+        'tagging' => [
+            'label' => ':tagged of :total songs fully tagged',
+            'songs' => 'Songs',
+        ],
+        'last_gig' => [
+            'title' => 'Last gig',
+            'tracks' => 'Tracks played',
+            'length' => 'Set length',
+            'bpm' => 'Average BPM',
+            'repeated' => 'Repeated',
+            'repeated_help' => 'Of the songs, also played at your set there before',
+        ],
+        'repeats' => [
+            'title' => 'Overplayed at :venue',
+            'description' => 'In every one of your last :count sets there.',
+            'none' => 'No song was in all of your last :count sets there.',
+            'more' => 'and :count more|and :count more',
+        ],
+    ],
+
     'gigs' => [
         'title' => 'Gigs',
         'description' => 'Requests, setlists and stats hang off gigs. Request pages always point at the current gig.',
