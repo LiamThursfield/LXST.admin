@@ -47,6 +47,18 @@ describe('general settings', function () {
     });
 });
 
+test('a shared link shows the site name and the default image', function () {
+    $general = app(GeneralSettings::class);
+    $general->site_name = 'Moss & Field';
+    $general->save();
+
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('<meta property="og:title" content="Moss &amp; Field">', false)
+        ->assertSee('<meta property="og:image" content="'.asset('share-image.png').'">', false)
+        ->assertDontSee('og:description', false);
+});
+
 describe('theme settings', function () {
     beforeEach(function () {
         $this->actingAs($this->createUserWithPermissions(SettingsPermission::cases()));

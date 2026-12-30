@@ -41,6 +41,8 @@
         @endif
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+        @include('partials.link-preview', ['title' => $page['props']['site']['name'] ?? config('app.name', 'Laravel')])
+
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=Onest:400,500,600,700" rel="stylesheet" />
 
